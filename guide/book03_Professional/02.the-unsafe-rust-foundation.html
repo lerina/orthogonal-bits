@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 2: The Unsafe Rust Foundation &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="01.rusts-memory-model-and-performance-characteristics.html">&larr; Chapter 1</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="03.profiling-benchmarking-and-performance-analysis.html">Chapter 3 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 2: The Unsafe Rust Foundation</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#what-unsafe-really-means">What Unsafe Really Means</a>
+                    <ul>
+                        <li><a href="#the-five-unsafe-capabilities">The Five Unsafe Capabilities</a></li>
+                        <li><a href="#safe-vs-unsafe-a-type-system-perspective">Safe vs. Unsafe: A Type System Perspective</a></li>
+                    </ul>
+                </li>
+                <li><a href="#undefined-behavior-in-rust-what-the-compiler-assumes">Undefined Behavior in Rust: What the Compiler Assumes</a></li>
+                <li><a href="#the-unsafe-contract-caller-vs-callee-responsibilities">The Unsafe Contract: Caller vs. Callee Responsibilities</a></li>
+                <li>
+                    <a href="#raw-pointers-and-references">Raw Pointers and References</a>
+                    <ul>
+                        <li><a href="#creating-and-using-raw-pointers">Creating and Using Raw Pointers</a></li>
+                        <li><a href="#converting-between-references-and-raw-pointers">Converting Between References and Raw Pointers</a></li>
+                        <li><a href="#pointer-provenance-and-validity">Pointer Provenance and Validity</a></li>
+                        <li><a href="#null-dangling-and-unaligned-pointer-dangers">Null, Dangling, and Unaligned Pointer Dangers</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#unsafe-blocks-and-functions">Unsafe Blocks and Functions</a>
+                    <ul>
+                        <li><a href="#when-to-mark-functions-unsafe">When to Mark Functions Unsafe</a></li>
+                        <li><a href="#encapsulating-unsafe-code-in-safe-abstractions">Encapsulating Unsafe Code in Safe Abstractions</a></li>
+                        <li><a href="#documenting-safety-invariants">Documenting Safety Invariants</a></li>
+                        <li><a href="#code-review-strategies-for-unsafe-code">Code Review Strategies for Unsafe Code</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#undefined-behavior-catalog">Undefined Behavior Catalog</a>
+                    <ul>
+                        <li><a href="#data-races-and-aliasing-violations">Data Races and Aliasing Violations</a></li>
+                        <li><a href="#use-after-free-and-double-free">Use-After-Free and Double-Free</a></li>
+                        <li><a href="#invalid-values">Invalid Values</a></li>
+                        <li><a href="#uninitialized-memory">Uninitialized Memory</a></li>
+                        <li><a href="#breaking-pointer-aliasing-rules-stacked-borrows">Breaking Pointer Aliasing Rules (Stacked Borrows)</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we examined the physical realities of memory and the strict rules the Rust compiler enforces to maintain safety. Now we turn to the situations where those rules are not sufficient. When building low-level systems such as allocators, device drivers, concurrent data structures, or foreign function interfaces, you must step beyond the safe subset of the language and work within unsafe Rust.</p>
+
+        <p>There is a prevalent misconception that the unsafe keyword turns off the borrow checker. This is false. The unsafe keyword does not disable the borrow checker, nor does it disable move semantics or lifetime analysis. Code inside an unsafe block is still subject to the same rigorous checks as safe code. The unsafe keyword strictly permits access to five specific operations that the compiler cannot verify statically.</p>
+
+        <p>Entering an unsafe block represents a transfer of responsibility. In safe Rust, the compiler guarantees that your program is free of undefined behavior. In unsafe Rust, that guarantee becomes your responsibility. You are telling the compiler: "I possess knowledge about the system state that you cannot prove, and I stake the correctness of this program on that knowledge."</p>
+
+        <p>This chapter establishes the rigorous theoretical and practical foundation required to write unsafe code that is robust, correct, and performant.</p>
+
+        <h2 id="what-unsafe-really-means">What Unsafe Really Means</h2>
+
+        <p>Unsafe Rust is not a separate language; it is a superset of Safe Rust. It allows you to express logic that is logically valid but formally unprovable by the compiler's heuristics. When you use the unsafe keyword, you unlock five specific capabilities that are otherwise forbidden.</p>
+
+        <h3 id="the-five-unsafe-capabilities">The Five Unsafe Capabilities</h3>
+
+        <p>The compiler restricts the following operations to unsafe blocks because they can fundamentally violate memory safety if misused:</p>
+
+        <ol>
+            <li>Dereferencing Raw Pointers: You can create raw pointers (<code>*const T</code>, <code>*mut T</code>) in safe Rust, but you cannot read from or write to the memory they point to. The compiler cannot track the liveness or validity of the memory behind a raw pointer.</li>
+            <li>Calling Unsafe Functions: Functions marked with <code>unsafe fn</code> (including C-ABI functions via FFI) have preconditions that the compiler cannot verify. Calling them requires you to certify that those preconditions are met.</li>
+            <li>Accessing or Modifying Mutable Static Variables: Global mutable state (<code>static mut</code>) is accessible from any thread. Accessing it introduces potential data races which the borrow checker cannot prevent globally.</li>
+            <li>Implementing Unsafe Traits: Traits like <code>Send</code> and <code>Sync</code> are unsafe to implement. By implementing them, you are asserting that your type satisfies their invariants (e.g., thread safety), which the compiler cannot verify automatically for raw pointer wrappers.</li>
+            <li>Accessing Union Fields: Rust union types (similar to C unions) allow multiple fields to overlap in memory. The compiler cannot know which field is currently valid (if any), so reading a field is an unsafe operation that implies type punning.</li>
+        </ol>
+
+        <h3 id="safe-vs-unsafe-a-type-system-perspective">Safe vs. Unsafe: A Type System Perspective</h3>
+
+        <p>From a type theory perspective, Safe Rust is a proof system. If a program compiles, it constitutes a proof that the program adheres to memory safety properties. However, The incompleteness theorems suggest that for any consistent formal system capable of expressing arithmetic, there are true statements that cannot be proven within the system.</p>
+
+        <p>In the context of Rust, there are programs that are perfectly memory safe but which the borrow checker rejects because it cannot prove their safety. <code>unsafe</code> is the escape hatch that allows us to write these programs.</p>
+
+        <p>Consider splitting a mutable slice into two disjoint mutable slices:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut data = [1, 2, 3, 4];
+let (left, right) = data.split_at_mut(2);</code></pre>
+
+        <p>The <code>split_at_mut</code> function takes <code>&amp;mut self</code> and returns two <code>&amp;mut [T]</code>. In naive safe Rust, this is impossible. You cannot borrow data mutably twice. However, we know geometrically that if the indices are disjoint, the pointers are disjoint. The implementation of <code>split_at_mut</code> uses unsafe code to perform pointer arithmetic and cast the results back to safe references, relying on the runtime check of the index to guarantee safety.</p>
+
+        <h2 id="undefined-behavior-in-rust-what-the-compiler-assumes">Undefined Behavior in Rust: What the Compiler Assumes</h2>
+
+        <p>The most critical concept in systems programming is Undefined Behavior (UB). UB is not merely a crash or a bug; it is a breakdown of the contract between the programmer and the compiler.</p>
+
+        <p>Compilers like LLVM operate on a set of axioms. For example:</p>
+
+        <ul>
+            <li>"A reference <code>&amp;T</code> always points to valid, aligned memory."</li>
+            <li>"A reference <code>&amp;mut T</code> is exclusive; no other pointer accesses this memory."</li>
+            <li>"A pointer is never null if it is converted to a reference."</li>
+        </ul>
+
+        <p>If you violate these axioms, the compiler's optimizations become invalid. The compiler does not stop to check if you violated them; it assumes you did not.</p>
+
+        <p>Consider this example where we violate the exclusivity of a mutable reference:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe fn trigger_ub(x: &amp;mut i32) {
+    let y: &amp;mut i32 = &amp;mut *x;
+    let z: &amp;i32 = &amp;*x; // Violation: x is aliased by z while y (derived from x) exists
+    *y = 10;
+    println!("{}", *z);
+}</code></pre>
+
+        <p>In this scenario, the compiler sees <code>*y = 10</code>. It also sees <code>println!("{}", *z)</code>. Because <code>y</code> is a mutable reference, the compiler assumes strict aliasing: nothing else can read that memory. Therefore, it might reorder the read of <code>z</code> to occur before the write to <code>y</code> to optimize pipeline usage, printing the old value. Or, seeing that <code>y</code> and <code>z</code> must be disjoint (by definition of <code>&amp;mut</code>), it might assume the code path leading to this state is unreachable and delete the entire function.</p>
+
+        <p>In Rust, UB allows the compiler to arbitrarily corrupt your program logic, not just at the point of the error, but backwards in time. This is why "it works on my machine" is never a valid defense for unsafe code.</p>
+
+        <h2 id="the-unsafe-contract-caller-vs-callee-responsibilities">The Unsafe Contract: Caller vs. Callee Responsibilities</h2>
+
+        <p>Every unsafe function defines a contract. This contract splits responsibility into two parts:</p>
+
+        <ol>
+            <li>Preconditions (Caller's Duty): The conditions that must be true before calling the function. The caller must verify these.</li>
+            <li>Postconditions (Callee's Duty): The guarantees the function makes assuming the preconditions were met.</li>
+        </ol>
+
+        <p>For example, consider <code>Vec::set_len(new_len)</code>.</p>
+
+        <ul>
+            <li>Signature: <code>pub unsafe fn set_len(&amp;mut self, new_len: usize)</code></li>
+            <li>Preconditions: The caller must ensure that <code>new_len</code> is less than or equal to <code>capacity()</code>, and that the elements between <code>old_len</code> and <code>new_len</code> are initialized.</li>
+            <li>Postconditions: The <code>Vec</code> will treat the new length as valid.</li>
+        </ul>
+
+        <p>If the caller passes a <code>new_len</code> greater than <code>capacity</code>, the <code>Vec</code> will eventually write out of bounds, causing heap corruption. This is not a bug in <code>Vec</code>; it is a violation of the contract by the caller.</p>
+
+        <h2 id="raw-pointers-and-references">Raw Pointers and References</h2>
+
+        <p>Raw pointers (<code>*const T</code> and <code>*mut T</code>) are the primitives of memory access. Unlike references (<code>&amp;T</code> and <code>&amp;mut T</code>), raw pointers:</p>
+
+        <ul>
+            <li>Are allowed to be null.</li>
+            <li>Are allowed to be unaligned.</li>
+            <li>Are allowed to dangle (point to freed memory).</li>
+            <li>Are not automatically dereferenced.</li>
+            <li>Do not have lifetimes tracked by the compiler.</li>
+        </ul>
+
+        <h3 id="creating-and-using-raw-pointers">Creating and Using Raw Pointers</h3>
+
+        <p>You can create raw pointers from references safely. This is a common operation when preparing to interface with C code or when starting a pointer arithmetic chain.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let val = 42;
+let ptr_const: *const i32 = &amp;val;
+
+let mut mut_val = 100;
+let ptr_mut: *mut i32 = &amp;mut mut_val;</code></pre>
+
+        <p>However, creating a raw pointer to a field requires care to avoid creating an intermediate reference that might violate aliasing rules. The <code>ptr::addr_of!</code> and <code>ptr::addr_of_mut!</code> macros are preferred for this purpose.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct MyStruct {
+    field: i32,
+}
+
+let mut s = MyStruct { field: 0 };
+
+// Safe creation using macros - avoids creating &amp;mut s.field
+let field_ptr = std::ptr::addr_of_mut!(s.field);
+
+unsafe {
+    *field_ptr = 20;
+}</code></pre>
+
+        <p>This is crucial in packed structs or when dealing with uninitialized memory, where creating a reference to a field (even to get its address) would immediately trigger undefined behavior if the field is unaligned or uninitialized.</p>
+
+        <h3 id="converting-between-references-and-raw-pointers">Converting Between References and Raw Pointers</h3>
+
+        <p>The transition from reference to pointer is safe (<code>&amp;T -&gt; *const T</code>). The transition back (<code>*const T -&gt; &amp;T</code>) is unsafe.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe {
+    let reference: &amp;i32 = &amp;*ptr_const;
+}</code></pre>
+
+        <p>When you perform this cast, you are asserting to the compiler:</p>
+
+        <ol>
+            <li>The pointer is not null.</li>
+            <li>The pointer is properly aligned for type T.</li>
+            <li>The memory is initialized.</li>
+            <li>The pointer is valid for the duration of the reference's lifetime.</li>
+            <li>The aliasing rules are respected (no mutable references exist if creating a shared reference).</li>
+        </ol>
+
+        <h3 id="pointer-provenance-and-validity">Pointer Provenance and Validity</h3>
+
+        <p>A raw pointer in Rust is more than a simple 64-bit memory address. It carries provenance, which represents the origin and history of the pointer, including the specific allocation from which it was derived.</p>
+
+        <p>Consider two separate allocations that happen to be adjacent in memory.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let x = [1, 2];
+let y = [3, 4];
+let p_x = x.as_ptr();
+let p_y = y.as_ptr();</code></pre>
+
+        <p>If <code>p_x</code> is at address <code>0x1000</code> and <code>p_y</code> is at <code>0x1008</code> (assuming 4-byte integers), arithmetically <code>p_x.add(2)</code> equals <code>p_y</code>. However, in the formal memory model, <code>p_x.add(2)</code> has the provenance of <code>x</code>. Using it to access <code>y</code> is Undefined Behavior.</p>
+
+        <p>This is why casting pointers to integers (<code>usize</code>) and back is risky. It can strip provenance information, confusing the compiler's alias analysis. While current hardware does not track provenance, optimization passes in LLVM do. Systems programmers should use pointer manipulation methods (<code>offset</code>, <code>add</code>, <code>wrapping_add</code>) rather than casting to <code>usize</code> for arithmetic whenever possible.</p>
+
+        <h3 id="null-dangling-and-unaligned-pointer-dangers">Null, Dangling, and Unaligned Pointer Dangers</h3>
+
+        <p><strong>Null Pointers:</strong></p>
+
+        <p>Rust references are never null. <code>Option&lt;&amp;T&gt;</code> is optimized such that <code>None</code> is represented as the null pointer (<code>0x0</code>), taking advantage of the "niche" value. When working with raw pointers, you must manually check for null before dereferencing if the API allows nulls (common in FFI).</p>
+
+        <p><strong>Dangling Pointers:</strong></p>
+
+        <p>A pointer dangles when the memory it points to is freed. Accessing a dangling pointer is a use-after-free error.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let p: *const i32;
+{
+    let x = 10;
+    p = &amp;x;
+}
+// x is dropped here. p is now dangling.
+unsafe {
+    println!("{}", *p); // UB: Use-after-free
+}</code></pre>
+
+        <p><strong>Unaligned Pointers:</strong></p>
+
+        <p>Hardware requirements dictate alignment. <code>read_unaligned</code> and <code>write_unaligned</code> exist for cases where you must access packed data (e.g., parsing a network packet or a binary file header). Normal dereferencing (<code>*p</code>) assumes alignment.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Reading 4 bytes from an odd address
+let data = [0u8; 10];
+let ptr = data.as_ptr().add(1) as *const u32;
+
+unsafe {
+    // let val = *ptr; // UB: strict alignment violation
+    let val = ptr.read_unaligned(); // Safe (as long as memory is valid)
+}</code></pre>
+
+        <h2 id="unsafe-blocks-and-functions">Unsafe Blocks and Functions</h2>
+
+        <p>Structuring unsafe code is an architectural decision. You generally have two choices: mark the entire function unsafe, or use an unsafe block inside a safe function.</p>
+
+        <h3 id="when-to-mark-functions-unsafe">When to Mark Functions Unsafe</h3>
+
+        <p>Mark a function unsafe when the function itself cannot guarantee safety without help from the caller. The function has preconditions that must be manually satisfied.</p>
+
+        <p>Examples:</p>
+
+        <ul>
+            <li><code>Vec::set_len</code>: Caller must ensure length validity.</li>
+            <li><code>String::from_utf8_unchecked</code>: Caller must ensure the bytes are valid UTF-8.</li>
+        </ul>
+
+        <p>If a function can check all necessary invariants internally (e.g., by performing bounds checks or returning a <code>Result</code>), it should be safe, even if it uses unsafe blocks internally.</p>
+
+        <h3 id="encapsulating-unsafe-code-in-safe-abstractions">Encapsulating Unsafe Code in Safe Abstractions</h3>
+
+        <p>This is the core design pattern of Rust systems programming. You build a "safe abstraction" that wraps unsafe operations. The abstraction acts as a firewall.</p>
+
+        <p>Consider a simple atomic counter. The internal implementation uses unsafe atomic intrinsics or FFI calls, but the public API (increment, get) is safe. The unsafe block is where you verify the invariants.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct SafeWrapper {
+    ptr: *mut i32,
+}
+
+impl SafeWrapper {
+    /// Creates a wrapper.
+    ///
+    /// # Safety
+    ///
+    /// The pointer must be valid, aligned, and initialized.
+    pub unsafe fn new(ptr: *mut i32) -&gt; Self {
+        Self { ptr }
+    }
+
+    /// Reads the value.
+    /// This is safe because we verified the pointer in `new`.
+    pub fn get(&amp;self) -&gt; i32 {
+        unsafe { *self.ptr }
+    }
+}</code></pre>
+
+        <p>In this pattern, <code>new</code> is unsafe because the caller must provide a valid pointer. Once <code>SafeWrapper</code> is created, <code>get</code> can be safe because the type acts as a witness that the invariant (valid pointer) holds.</p>
+
+        <h3 id="documenting-safety-invariants">Documenting Safety Invariants</h3>
+
+        <p>Every unsafe block and function must have a corresponding safety comment. The standard convention is a doc comment section titled <code># Safety</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>/// Performs a raw memory copy.
+///
+/// # Safety
+///
+/// * `src` and `dst` must be valid for reads/writes of `count * size_of::&lt;T&gt;()` bytes.
+/// * `src` and `dst` must be properly aligned.
+/// * The memory regions must not overlap.
+pub unsafe fn copy_nonoverlapping&lt;T&gt;(src: *const T, dst: *mut T, count: usize) { ... }</code></pre>
+
+        <p>Inside functions, use comments to explain why an unsafe block is valid.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let idx = 5;
+if idx &lt; slice.len() {
+    unsafe {
+        // SAFETY: We checked that `idx` is within the bounds of `slice`
+        // immediately above.
+        let val = slice.get_unchecked(idx);
+    }
+}</code></pre>
+
+        <h3 id="code-review-strategies-for-unsafe-code">Code Review Strategies for Unsafe Code</h3>
+
+        <p>Reviewing unsafe code requires a different mindset.</p>
+
+        <ol>
+            <li>Isolate: Grep for unsafe. Ideally, it should be minimized and concentrated in specific modules.</li>
+            <li>Verify Preconditions: For every unsafe block, ask: "What are the assumptions here?" and "Where are they checked?"</li>
+            <li>Check Panics: Does panic handling (unwinding) violate invariants? If an unsafe block modifies a data structure and then panics before restoring it to a consistent state, a subsequent usage (in a <code>catch_unwind</code> block or <code>Drop</code> implementation) could trigger UB. This is "exception safety."</li>
+            <li>Lints: Enable <code>#![deny(unsafe_op_in_unsafe_fn)]</code>. This forces you to write <code>unsafe {}</code> blocks even inside <code>unsafe fn</code>, making the exact location of dereferences explicit.</li>
+        </ol>
+
+        <h2 id="undefined-behavior-catalog">Undefined Behavior Catalog</h2>
+
+        <p>To avoid UB, you must recognize it. Here is a catalog of the specific behaviors that cause the compiler to invalidate your code.</p>
+
+        <h3 id="data-races-and-aliasing-violations">Data Races and Aliasing Violations</h3>
+
+        <p>A data race is strictly defined in Rust as:</p>
+
+        <ul>
+            <li>Two or more accesses to the same memory location.</li>
+            <li>At least one is a write.</li>
+            <li>At least one is unsynchronized.</li>
+        </ul>
+
+        <p>If this happens, the compiler is allowed to assume the write never happened, or that the read sees a value from the future, or any other artifact of instruction reordering.</p>
+
+        <p>Aliasing violations occur when you violate the <code>&amp;mut</code> exclusivity rule. Even if you don't write to the pointer, merely creating two mutable references to the same data at the same time is UB.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut x = 10;
+let r1 = &amp;mut x;
+let r2 = &amp;mut x; // UB: Two mutable references to x exist simultaneously.</code></pre>
+
+        <p>Note: The borrow checker prevents this in safe code. In unsafe code using raw pointers, you must ensure you do not turn two raw pointers into mutable references simultaneously.</p>
+
+        <h3 id="use-after-free-and-double-free">Use-After-Free and Double-Free</h3>
+
+        <ul>
+            <li>Use-After-Free: Accessing memory after it has been returned to the allocator. The allocator may have reused that memory for a different object. You might be reading a secret key where you thought you were reading an integer.</li>
+            <li>Double-Free: Calling drop twice on the same memory. This corrupts the allocator's internal free list, usually leading to a crash on the next allocation.</li>
+        </ul>
+
+        <p>This often happens when copying types that manage resources (like <code>Box</code> or <code>Vec</code>) using <code>ptr::copy</code> without using <code>std::mem::forget</code> on the original.</p>
+
+        <h3 id="invalid-values">Invalid Values</h3>
+
+        <p>Rust types have strict validity invariants. It is UB to ever produce a value that violates these, even if you never use it.</p>
+
+        <ul>
+            <li><code>bool</code>: Must be strictly <code>0x00</code> (false) or <code>0x01</code> (true). A byte with value <code>0x02</code> interpreted as <code>bool</code> is UB.</li>
+            <li><code>enum</code>: The discriminant must match one of the defined variants.</li>
+            <li><code>char</code>: Must be a valid Unicode Scalar Value (no surrogates, max <code>0x10FFFF</code>).</li>
+            <li><code>reference</code>: Must strictly be non-null and aligned.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe {
+    let b: bool = std::mem::transmute(2u8); // UB immediately
+}</code></pre>
+
+        <p>The compiler uses these invariants for "niche optimization." If <code>bool</code> could be 2, <code>Option&lt;bool&gt;</code> would need to take up 2 bytes. Because <code>bool</code> is strictly 0 or 1, <code>Option&lt;bool&gt;</code> fits in 1 byte (using 2 for None). Violating this corrupts the <code>Option</code> logic.</p>
+
+        <h3 id="uninitialized-memory">Uninitialized Memory</h3>
+
+        <p>Reading uninitialized memory is UB. It is not just "random junk data." On some architectures, reading uninitialized memory (like unwritten registers) can trap the CPU. In LLVM, uninitialized memory is a specific state called poison or undef.</p>
+
+        <p>If you perform arithmetic on undef, the result is undef. If you branch on undef (e.g., <code>if x &gt; 0</code> where <code>x</code> is uninitialized), execution can proceed down both branches or neither.</p>
+
+        <p>Never use <code>std::mem::uninitialized()</code>; it is deprecated and dangerous. Use <code>std::mem::MaybeUninit</code> to handle uninitialized memory safely.</p>
+
+        <h3 id="breaking-pointer-aliasing-rules-stacked-borrows">Breaking Pointer Aliasing Rules (Stacked Borrows)</h3>
+
+        <p>"Stacked Borrows" is the formal model (currently experimental but the de facto standard) used by tools like <code>Miri</code> to define aliasing rules.</p>
+
+        <p>It imagines a stack of permissions for every location in memory.</p>
+
+        <ol>
+            <li>When you create <code>&amp;mut T</code>, you push a "Unique" permission onto the stack.</li>
+            <li>When you create <code>&amp;T</code>, you push a "Shared" permission.</li>
+            <li>When you use a pointer, it must have a permission on the stack.</li>
+            <li>Using a permission pops all permissions above it.</li>
+        </ol>
+
+        <p>If you create a raw pointer from a mutable reference, then use the original reference again, the raw pointer's permission is popped (invalidated). Using the raw pointer afterwards is UB.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut x = 10;
+let ptr = &amp;mut x as *mut i32; // Permission pushed for ptr
+let r = &amp;mut x; // Permission pushed for r (invalidates ptr!)
+unsafe {
+    *ptr = 20; // UB: ptr was invalidated when r was created
+}</code></pre>
+
+        <p>Understanding Stacked Borrows is essential for writing complex unsafe data structures. It explains why you cannot just keep raw pointers around and mix them freely with references.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>Unsafe Rust is a powerful tool, but it is a tool of precision, not brute force. It allows us to extend the capabilities of the language to interact with hardware, optimize critical paths, and build new abstractions. However, it requires a deep respect for the compiler's assumptions.</p>
+
+        <p>The "unsafe capabilities" are actually "unsafe obligations." Every time you write unsafe, you are manually taking over the job of the compiler's static analysis. You must check alignment, validity, initialization, and aliasing.</p>
+
+        <p>In the next chapter, we will learn how to verify our assumptions. We will verify that our optimizations are actually faster and that our unsafe code is actually correct using profiling tools and sanitizers. We move from the theory of safety to the empirical analysis of performance.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="01.rusts-memory-model-and-performance-characteristics.html">&larr; Chapter 1</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="03.profiling-benchmarking-and-performance-analysis.html">Chapter 3 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

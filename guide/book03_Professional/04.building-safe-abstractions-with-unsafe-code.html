@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 4: Building Safe Abstractions with Unsafe Code &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="II.unsafe-code-patterns-and-abstractions.html">&larr; Part II</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="05.memory-layout-optimization.html">Chapter 5 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 4: Building Safe Abstractions with Unsafe Code</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#the-unsafe-sandwich-pattern">The Unsafe Sandwich Pattern</a>
+                    <ul>
+                        <li><a href="#unsafe-internals-with-safe-public-apis">Unsafe Internals with Safe Public APIs</a></li>
+                        <li><a href="#maintaining-invariants-across-function-boundaries">Maintaining Invariants Across Function Boundaries</a></li>
+                        <li><a href="#documenting-safety-contracts-clearly">Documenting Safety Contracts Clearly</a></li>
+                        <li><a href="#testing-strategies-for-unsafe-abstractions">Testing Strategies for Unsafe Abstractions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#implementing-custom-smart-pointers">Implementing Custom Smart Pointers</a>
+                    <ul>
+                        <li><a href="#building-a-simple-box-like-type">Building a Simple Box-like Type</a></li>
+                        <li><a href="#implementing-drop-correctly">Implementing Drop Correctly</a></li>
+                        <li><a href="#variance-and-lifetime-relationships">Variance and Lifetime Relationships</a></li>
+                        <li><a href="#phantomdata-and-drop-check">PhantomData and Drop Check</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#raw-pointer-techniques">Raw Pointer Techniques</a>
+                    <ul>
+                        <li><a href="#offset-calculations-and-pointer-arithmetic">Offset Calculations and Pointer Arithmetic</a></li>
+                        <li><a href="#transmuting-between-types-safely">Transmuting Between Types Safely</a></li>
+                        <li><a href="#handling-alignment-requirements">Handling Alignment Requirements</a></li>
+                        <li><a href="#working-with-opaque-types-and-type-erasure">Working with Opaque Types and Type Erasure</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#validating-unsafe-code">Validating Unsafe Code</a>
+                    <ul>
+                        <li><a href="#miri-the-unsafe-code-interpreter">Miri: The Unsafe Code Interpreter</a></li>
+                        <li><a href="#understanding-and-fixing-stacked-borrows-violations">Understanding and Fixing Stacked Borrows Violations</a></li>
+                        <li><a href="#address-sanitizer-and-memory-sanitizer">Address Sanitizer and Memory Sanitizer</a></li>
+                        <li><a href="#formal-verification-approaches">Formal Verification Approaches</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>The transition from consumer to creator of systems software is marked by the ability to encapsulate unsafety. In the previous chapters, we dissected the memory model and learned to measure performance with precision. We established that unsafe is not a mechanism for bypassing the compiler's rules, but rather a mechanism for extending them.</p>
+
+        <p>Now, we apply this knowledge to build the structural components of high-performance systems. We will learn to construct "Safe Abstractions." A safe abstraction is a type or function that uses unsafe code internally to achieve performance or functionality that safe Rust cannot express, while exposing an interface that is impossible to misuse in a way that causes undefined behavior.</p>
+
+        <p>This is the essence of the Rust ecosystem. When you use <code>Vec</code>, <code>HashMap</code>, or <code>Mutex</code>, you are standing on a foundation of carefully reviewed unsafe code. In this chapter, you will learn to build that foundation yourself. We will cover the design patterns for verifying invariants, the intricacies of manual memory management, the subtle semantics of variance and subtyping, and the tools required to validate your work.</p>
+
+        <h2 id="the-unsafe-sandwich-pattern">The Unsafe Sandwich Pattern</h2>
+
+        <p>The primary architectural pattern for systems programming in Rust is the "Unsafe Sandwich." This pattern dictates that unsafe code should never be the default state of your logic. Instead, unsafe operations should be sandwiched between layers of safe, invariant-checking code.</p>
+
+        <p>The structure typically follows this flow:</p>
+
+        <ol>
+            <li>Preparation (Safe): Perform checks, calculate sizes, and verify preconditions (e.g., bounds checks).</li>
+            <li>The Core (Unsafe): Perform the raw pointer manipulation, unchecked indexing, or FFI call.</li>
+            <li>The Cleanup (Safe/Unsafe): Re-establish invariants, wrap raw pointers in safe types, and handle potential panics.</li>
+        </ol>
+
+        <h3 id="unsafe-internals-with-safe-public-apis">Unsafe Internals with Safe Public APIs</h3>
+
+        <p>Consider the standard library function <code>slice::split_at_mut</code>. It takes a mutable slice and an index, returning two disjoint mutable slices.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub fn split_at_mut(&amp;mut self, mid: usize) -&gt; (&amp;mut [T], &amp;mut [T])</code></pre>
+
+        <p>Safe Rust forbids aliasing mutable references. You cannot borrow <code>self</code> twice. However, logically, if <code>mid</code> is within bounds, the two resulting slices do not overlap. The implementation uses unsafe code to bypass the borrow checker, but the public API is entirely safe because it performs a bounds check first.</p>
+
+        <p>Here is a simplified implementation demonstrating the pattern:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::slice;
+
+pub fn split_at_mut_manual&lt;T&gt;(slice: &amp;mut [T], mid: usize) -&gt; (&amp;mut [T], &amp;mut [T]) {
+    let len = slice.len();
+    let ptr = slice.as_mut_ptr();
+
+    // 1. Preparation: Safe verification of the contract
+    assert!(mid &lt;= len);
+
+    unsafe {
+        // 2. The Core: Unsafe pointer arithmetic
+        // SAFETY:
+        // 1. `mid` is checked to be &lt;= len, so `offset` is in bounds.
+        // 2. The resulting slices are disjoint, maintaining exclusivity.
+        // 3. The original slice guarantees valid, aligned, initialized memory.
+
+        let left = slice::from_raw_parts_mut(ptr, mid);
+        let right = slice::from_raw_parts_mut(ptr.add(mid), len - mid);
+
+        (left, right)
+    }
+}</code></pre>
+
+        <p>If the <code>assert!</code> was missing, this function would be unsound. By including it, we narrow the scope of trust. The caller does not need to worry about memory safety; the function handles it.</p>
+
+        <h3 id="maintaining-invariants-across-function-boundaries">Maintaining Invariants Across Function Boundaries</h3>
+
+        <p>An invariant is a truth about your data that must hold during the lifetime of the object or across public function calls. When writing unsafe code, you must identify these invariants explicitly.</p>
+
+        <p>Common invariants include:</p>
+
+        <ul>
+            <li>Capacity: <code>len &lt;= capacity</code> in a vector.</li>
+            <li>Initialization: Elements <code>0..len</code> are initialized; elements <code>len..capacity</code> are uninitialized memory.</li>
+            <li>Gap: In a gap buffer, the gap contains uninitialized memory, and no active slice points to it.</li>
+        </ul>
+
+        <p>When an unsafe block executes, it often temporarily breaks these invariants to perform a mutation, then restores them.</p>
+
+        <p><strong>Exception Safety (Panic Safety):</strong></p>
+
+        <p>A critical and often overlooked aspect of maintaining invariants is panic safety. If your unsafe code calls a closure or a trait method (like <code>Clone::clone</code> or <code>PartialEq::eq</code>) that panics, execution unwinds. If you have broken an invariant (e.g., duplicated a pointer but haven't incremented the refcount yet) and a panic occurs, the <code>Drop</code> implementation might run on invalid state, causing a double-free.</p>
+
+        <p>Pattern: Use "Guard" types that implement <code>Drop</code> to restore invariants or abort the process if a panic occurs during a critical section.</p>
+
+        <h3 id="documenting-safety-contracts-clearly">Documenting Safety Contracts Clearly</h3>
+
+        <p>If you cannot avoid unsafe in your public API, you must document the contract using the <code># Safety</code> header. This is not optional. It serves as a warning label for the user and a specification for the reviewer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>/// Reads the value at `index` without bounds checking.
+///
+/// # Safety
+///
+/// The caller must ensure that `index &lt; self.len()`. Calling this with an
+/// out-of-bounds index is undefined behavior.
+pub unsafe fn get_unchecked(&amp;self, index: usize) -&gt; &amp;T { ... }</code></pre>
+
+        <p>When reviewing code, if an unsafe function lacks this documentation, it is technically debt. If a safe function contains an unsafe block without a <code>// SAFETY:</code> comment explaining why the specific operation is sound, it is a bug waiting to be discovered.</p>
+
+        <h3 id="testing-strategies-for-unsafe-abstractions">Testing Strategies for Unsafe Abstractions</h3>
+
+        <p>Testing unsafe code requires more than unit tests; it requires fuzzing and property-based testing.</p>
+
+        <ol>
+            <li>Boundary Testing: Explicitly test the edge cases. Length 0, Length MAX, unaligned pointers (if applicable).</li>
+            <li>Type Injection: Test your collection with types that panic on clone or drop. This verifies exception safety.</li>
+            <li>Sanitizers: Run your test suite with Address Sanitizer (ASan) enabled to catch off-by-one errors that might not crash the program immediately but corrupt memory silently.</li>
+        </ol>
+
+        <h2 id="implementing-custom-smart-pointers">Implementing Custom Smart Pointers</h2>
+
+        <p>To truly understand ownership, you must implement it. We will build a simplified <code>Unique&lt;T&gt;</code>, a smart pointer similar to <code>Box&lt;T&gt;</code>, to demonstrate memory layout, variance, and the Drop check.</p>
+
+        <h3 id="building-a-simple-box-like-type">Building a Simple Box-like Type</h3>
+
+        <p>A naive implementation might store <code>*mut T</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct NaiveBox&lt;T&gt; {
+    ptr: *mut T,
+}</code></pre>
+
+        <p>This has two problems:</p>
+
+        <ol>
+            <li><code>*mut T</code> is invariant (we will explain this shortly).</li>
+            <li>It does not signal to the compiler that it owns the <code>T</code>.</li>
+            <li>It allows null pointers if not carefully checked.</li>
+        </ol>
+
+        <p>The standard library uses <code>std::ptr::NonNull&lt;T&gt;</code> for this purpose. <code>NonNull</code> guarantees the pointer is not null (allowing <code>Option&lt;MyBox&lt;T&gt;&gt;</code> to be the same size as <code>MyBox&lt;T&gt;</code>) and provides covariance.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::ptr::NonNull;
+use std::alloc::{alloc, dealloc, Layout};
+use std::marker::PhantomData;
+
+pub struct MyBox&lt;T&gt; {
+    ptr: NonNull&lt;T&gt;,
+    _marker: PhantomData&lt;T&gt;,
+}
+
+impl&lt;T&gt; MyBox&lt;T&gt; {
+    pub fn new(val: T) -&gt; Self {
+        let layout = Layout::new::&lt;T&gt;();
+        unsafe {
+            // Allocate memory using the global allocator
+            let ptr = alloc(layout) as *mut T;
+
+            // Handle allocation failure
+            if ptr.is_null() {
+                std::alloc::handle_alloc_error(layout);
+            }
+
+            // Write the value into the memory.
+            // We use ptr::write because the memory is uninitialized.
+            // Assignment (*ptr = val) would try to drop the old garbage value.
+            ptr.write(val);
+
+            MyBox {
+                ptr: NonNull::new_unchecked(ptr),
+                _marker: PhantomData,
+            }
+        }
+    }
+}</code></pre>
+
+        <h3 id="implementing-drop-correctly">Implementing Drop Correctly</h3>
+
+        <p>The <code>Drop</code> trait is where ownership ends. For a smart pointer, <code>Drop</code> must:</p>
+
+        <ol>
+            <li>Call the destructor of the <code>T</code> being pointed to (<code>drop_in_place</code>).</li>
+            <li>Deallocate the memory (<code>dealloc</code>).</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;T&gt; Drop for MyBox&lt;T&gt; {
+    fn drop(&amp;mut self) {
+        let layout = Layout::new::&lt;T&gt;();
+        unsafe {
+            // 1. Call Drop for T
+            std::ptr::drop_in_place(self.ptr.as_ptr());
+
+            // 2. Free the memory
+            dealloc(self.ptr.as_ptr() as *mut u8, layout);
+        }
+    }
+}</code></pre>
+
+        <p>If we omitted <code>drop_in_place</code>, the memory for the struct <code>T</code> would be freed, but if <code>T</code> itself managed resources (like a <code>File</code> or another <code>Vec</code>), those resources would leak.</p>
+
+        <h3 id="variance-and-lifetime-relationships">Variance and Lifetime Relationships</h3>
+
+        <p>Variance is arguably the most confusing topic in Rust's type system, but it is critical for unsafe code. Variance describes how subtypes relate to each other.</p>
+
+        <ul>
+            <li>Covariant: If <code>A</code> is a subtype of <code>B</code>, then <code>Wrapper&lt;A&gt;</code> is a subtype of <code>Wrapper&lt;B&gt;</code>.
+                <ul>
+                    <li>Example: <code>&amp;'static T</code> is a subtype of <code>&amp;'a T</code>. You can pass a long-lived reference where a short-lived one is expected.</li>
+                </ul>
+            </li>
+            <li>Invariant: No subtyping relationship allowed. <code>Wrapper&lt;A&gt;</code> is not compatible with <code>Wrapper&lt;B&gt;</code>.
+                <ul>
+                    <li>Example: <code>&amp;mut T</code>. You cannot pass <code>&amp;mut &amp;'static T</code> to a function expecting <code>&amp;mut &amp;'a T</code>. If you did, the function could overwrite the static reference with a short-lived one, causing a dangling pointer when the caller reads it back.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <p>The Rules for Pointers:</p>
+
+        <ul>
+            <li><code>*const T</code>: Covariant. Safe to treat as "read-only."</li>
+            <li><code>*mut T</code>: Invariant. Treated as read-write, so strict exact matching is required.</li>
+            <li><code>NonNull&lt;T&gt;</code>: Covariant.</li>
+        </ul>
+
+        <p>For a smart pointer like <code>MyBox&lt;T&gt;</code>, we want Covariance. If <code>Student</code> is a subtype of <code>Person</code>, we should be able to pass <code>MyBox&lt;Student&gt;</code> to a function expecting <code>MyBox&lt;Person&gt;</code> (conceptually, though Rust traits work differently, lifetime subtyping applies here).</p>
+
+        <p>Because <code>NonNull&lt;T&gt;</code> behaves like <code>*const T</code> for variance purposes, it is covariant. If we had used <code>*mut T</code>, our box would be invariant, making it annoying to use with lifetimes.</p>
+
+        <h3 id="phantomdata-and-drop-check">PhantomData and Drop Check</h3>
+
+        <p>Why did we include <code>_marker: PhantomData&lt;T&gt;</code>?</p>
+
+        <ol>
+            <li>Variance: It tells the compiler "I behave as if I store a <code>T</code>". This ensures <code>MyBox</code> derives the variance properties of <code>T</code>.</li>
+            <li>Drop Check: This is the critical one. The compiler needs to know if <code>MyBox&lt;T&gt;</code> "owns" a <code>T</code> to determine if a specific drop order is valid.</li>
+        </ol>
+
+        <p>Consider:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Inspector&lt;'a&gt;(&amp;'a u8);
+impl&lt;'a&gt; Drop for Inspector&lt;'a&gt; { ... }
+
+let x;
+let y;
+// x contains a MyBox&lt;Inspector&lt;'y&gt;&gt;</code></pre>
+
+        <p>If <code>x</code> is dropped, it drops the <code>Inspector</code>. The <code>Inspector</code> might access <code>y</code>. If <code>y</code> has already been dropped, this is invalid. <code>PhantomData&lt;T&gt;</code> informs the compiler strictly: "I own a <code>T</code>, so don't drop me after any references contained inside <code>T</code> have expired."</p>
+
+        <p>Without <code>PhantomData</code>, the compiler might assume <code>MyBox</code> doesn't strictly own the data, leading to unsound generic drop implementations (the "May Dangle" problem).</p>
+
+        <h2 id="raw-pointer-techniques">Raw Pointer Techniques</h2>
+
+        <p>When safe abstractions fail, we resort to raw pointers. Using them requires understanding the machine model.</p>
+
+        <h3 id="offset-calculations-and-pointer-arithmetic">Offset Calculations and Pointer Arithmetic</h3>
+
+        <p>Pointer arithmetic in Rust follows the C model (GEP in LLVM).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let ptr = slice.as_ptr();
+unsafe {
+    let element = ptr.add(3); // Equivalent to ptr + 3 * sizeof(T)
+}</code></pre>
+
+        <p>The "Inbounds" Rule:</p>
+
+        <p>The <code>add</code> and <code>offset</code> methods are unsafe not just because they dereference nothing, but because creating an out-of-bounds pointer is undefined behavior even if you never dereference it.</p>
+
+        <p>LLVM assumes that any pointer arithmetic results in a pointer that stays within the same allocated object (or one byte past the end). If you calculate an offset that goes outside the allocation, LLVM considers the pointer "poison."</p>
+
+        <p>If you need to iterate arbitrarily through memory (e.g., in a memory allocator implementation), you must use <code>wrapping_add</code> or <code>wrapping_offset</code>. These do not enforce the inbounds rule and treat the pointer purely as an integer address.</p>
+
+        <h3 id="transmuting-between-types-safely">Transmuting Between Types Safely</h3>
+
+        <p><code>std::mem::transmute</code> is the hammer of unsafe code. It reinterprets the bits of one type as another.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe fn crazy_cast(x: f32) -&gt; i32 {
+    std::mem::transmute(x)
+}</code></pre>
+
+        <p>Safety Constraints:</p>
+
+        <ol>
+            <li>Size: The source and destination types must have exactly the same size. Transmuting <code>u16</code> to <code>u32</code> is a compile-time error.</li>
+            <li>Validity: The bit pattern of the source must be a valid instance of the destination. Transmuting <code>3u8</code> to <code>bool</code> is UB.</li>
+        </ol>
+
+        <p>Alternatives:</p>
+
+        <p><code>transmute</code> is incredibly powerful but hard to audit. Prefer specific casts:</p>
+
+        <ul>
+            <li>Use <code>ptr::cast()</code> to change pointer types (<code>*const A</code> to <code>*const B</code>).</li>
+            <li>Use <code>bytemuck</code> crate for safe casting of "Plain Old Data" (POD) types.</li>
+            <li>Use pointer reads: <code>*(ptr as *const NewType)</code>.</li>
+        </ul>
+
+        <h3 id="handling-alignment-requirements">Handling Alignment Requirements</h3>
+
+        <p>Alignment is silent but critical. A <code>u64</code> writes to an address divisible by 8.</p>
+
+        <p>When working with serialized data (network buffers, files), data is often packed.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// A buffer from the network
+let buffer: [u8; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+// We want to read a u32 from index 1.
+// Address of buffer[0] is 0x1000 (aligned).
+// Address of buffer[1] is 0x1001 (unaligned for u32).
+
+unsafe {
+    let ptr = buffer.as_ptr().add(1) as *const u32;
+    // let val = *ptr; // CRASH on ARM, UB on x86
+    let val = ptr.read_unaligned(); // Safe, creates a copy
+}</code></pre>
+
+        <p>When building custom allocators or data structures, you must calculate alignment manually.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn align_up(addr: usize, align: usize) -&gt; usize {
+    (addr + align - 1) &amp; !(align - 1)
+}</code></pre>
+
+        <h3 id="working-with-opaque-types-and-type-erasure">Working with Opaque Types and Type Erasure</h3>
+
+        <p>Systems programming often involves erasing types to store heterogeneous data (like a generic callback system or a custom object system).</p>
+
+        <p>In C, this is <code>void*</code>. In Rust, we use <code>*mut ()</code> or <code>*mut std::ffi::c_void</code>.</p>
+
+        <p>To erase:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let data: Box&lt;MyType&gt; = Box::new(MyType::new());
+let ptr: *mut () = Box::into_raw(data) as *mut ();</code></pre>
+
+        <p>To recover (Safe Wrapper):</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe {
+    let raw: *mut MyType = ptr as *mut MyType;
+    let recovered: Box&lt;MyType&gt; = Box::from_raw(raw);
+}</code></pre>
+
+        <p>This pattern relies entirely on the programmer tracking the type. A common pattern is to store a vtable pointer or a type ID alongside the <code>void*</code> so the runtime knows how to cast it back safely.</p>
+
+        <h2 id="validating-unsafe-code">Validating Unsafe Code</h2>
+
+        <p>You have written your unsafe abstraction. It compiles. It runs. Is it correct? Probably not. The human brain is poor at tracking the invisible state of aliasing and provenance. We need tools.</p>
+
+        <h3 id="miri-the-unsafe-code-interpreter">Miri: The Unsafe Code Interpreter</h3>
+
+        <p><code>Miri</code> is an interpreter for Rust's Mid-level Intermediate Representation (MIR). It runs your code virtually, tracking every memory byte's initialization state and every pointer's permissions.</p>
+
+        <p>If you trigger UB, even if it does not crash your machine, <code>Miri</code> will halt execution and produce a detailed error report explaining the violation.</p>
+
+        <p>How to use:</p>
+
+        <ol>
+            <li>Install: <code>rustup component add miri</code></li>
+            <li>Run tests: <code>cargo miri test</code></li>
+        </ol>
+
+        <p><code>Miri</code> can detect:</p>
+
+        <ul>
+            <li>Out-of-bounds memory access.</li>
+            <li>Use-after-free.</li>
+            <li>Invalid use of uninitialized memory.</li>
+            <li>Data races (experimental).</li>
+            <li>Stacked Borrows violations.</li>
+        </ul>
+
+        <p><code>Miri</code> is extremely slow (100x-1000x slowdown), so it is not for profiling. It is for correctness verification. Every library using unsafe should run its test suite under <code>Miri</code> in CI.</p>
+
+        <h3 id="understanding-and-fixing-stacked-borrows-violations">Understanding and Fixing Stacked Borrows Violations</h3>
+
+        <p>Stacked Borrows is the model <code>Miri</code> uses to check aliasing. It enforces the rule that <code>&amp;mut T</code> must be unique.</p>
+
+        <p>Common Violation: "Invalidating a raw pointer."</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut x = 42;
+let ptr = &amp;mut x as *mut i32; // ptr created.
+let reference = &amp;mut x; // reference created. Stack pushes permission for `reference`.
+                        // `ptr` is now below `reference` on the stack.
+*reference = 10; // Access via reference. Valid.
+unsafe {
+    *ptr = 20; // ERROR: Borrow stack violation.
+}</code></pre>
+
+        <p>When <code>reference</code> was used, it "popped" the permissions of <code>ptr</code> off the stack because <code>ptr</code> was created before <code>reference</code>. To fix this, you must ensure that raw pointers derived from a reference are not used after the original reference is used again.</p>
+
+        <p>Fix: Re-derive the raw pointer, or ensure the reference lifetime ends before the raw pointer is used.</p>
+
+        <h3 id="address-sanitizer-and-memory-sanitizer">Address Sanitizer and Memory Sanitizer</h3>
+
+        <p>For runtime verification on real hardware (closer to production speeds), use LLVM sanitizers.</p>
+
+        <ol>
+            <li>AddressSanitizer (ASan): Detects buffer overflows and use-after-free.
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>RUSTFLAGS="-Z sanitizer=address" cargo run --target x86_64-unknown-linux-gnu</code></pre>
+            </li>
+            <li>MemorySanitizer (MSan): Detects reads of uninitialized memory. Requires recompiling the standard library to avoid false positives (<code>-Z build-std</code>).</li>
+            <li>ThreadSanitizer (TSan): Detects data races. Essential for concurrent unsafe code.</li>
+        </ol>
+
+        <p>Sanitizers add runtime overhead (2x-5x) but are fast enough for integration tests.</p>
+
+        <h3 id="formal-verification-approaches">Formal Verification Approaches</h3>
+
+        <p>For critical infrastructure (crypto, kernel code), testing is insufficient. Formal verification proves correctness mathematically.</p>
+
+        <p><strong>Kani:</strong></p>
+
+        <p>The Kani Rust Verifier (by AWS) uses model checking to verify properties. Unlike fuzzing, which tries random inputs, Kani symbolically executes the code to prove that no input can cause a panic or assertion failure.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[kani::proof]
+fn verify_my_unsafe_arithmetic() {
+    let a: u8 = kani::any();
+    let b: u8 = kani::any();
+    // Prove that logic holds for ALL u8 pairs
+    let result = my_unsafe_add(a, b);
+    assert!(result == a.wrapping_add(b));
+}</code></pre>
+
+        <p>While formal verification has a steep learning curve, applying it to the small, critical unsafe cores of your system provides the highest level of assurance possible.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>Building safe abstractions is a craft. It requires balancing the raw power of the hardware with the strict guarantees of the type system.</p>
+
+        <p>We have learned the "Unsafe Sandwich" pattern, ensuring that unsafety is contained. We have implemented a custom smart pointer, grappling with the realities of <code>Drop</code> and variance. We have explored the advanced complexities of pointer arithmetic and type erasure. Finally, we have seen that writing the code is only half the battle; validating it with <code>Miri</code> and sanitizers is what separates professional systems engineering from hacking.</p>
+
+        <p>In the next chapter, we will turn our attention to the shape of data. We will move away from code logic and focus on memory layout, exploring how the physical arrangement of bytes in structures and enums impacts performance and how to optimize it for modern cache hierarchies.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="II.unsafe-code-patterns-and-abstractions.html">&larr; Part II</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="05.memory-layout-optimization.html">Chapter 5 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

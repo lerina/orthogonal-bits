@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 8: Concurrent Data Structures &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="III.concurrency-and-parallelism.html">&larr; Part III</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="09.thread-synchronization-primitives.html">Chapter 9 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 8: Concurrent Data Structures</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#lock-free-programming-foundations">Lock-Free Programming Foundations</a>
+                    <ul>
+                        <li><a href="#atomic-operations-and-memory-ordering">Atomic Operations and Memory Ordering</a></li>
+                        <li><a href="#the-aba-problem-and-solutions">The ABA Problem and Solutions</a></li>
+                        <li><a href="#compare-and-swap-loops-and-retry-logic">Compare-And-Swap Loops and Retry Logic</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#implementing-lock-free-queues">Implementing Lock-Free Queues</a>
+                    <ul>
+                        <li><a href="#building-a-lock-free-stack-treiber-stack">Building a Lock-Free Stack (Treiber Stack)</a></li>
+                        <li><a href="#the-michael-scott-queue">The Michael-Scott Queue</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#concurrent-hash-maps-and-tries">Concurrent Hash Maps and Tries</a>
+                    <ul>
+                        <li><a href="#fine-grained-locking-strategies">Fine-Grained Locking Strategies</a></li>
+                        <li><a href="#lock-free-hash-table-designs">Lock-Free Hash Table Designs</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#memory-reclamation-in-concurrent-structures">Memory Reclamation in Concurrent Structures</a>
+                    <ul>
+                        <li><a href="#reference-counting-arc">Reference Counting (Arc)</a></li>
+                        <li><a href="#hazard-pointers">Hazard Pointers</a></li>
+                        <li><a href="#epoch-based-reclamation-ebr">Epoch-Based Reclamation (EBR)</a></li>
+                    </ul>
+                </li>
+                <li><a href="#designing-for-scalability">Designing for Scalability</a></li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>We have arrived at the summit of systems programming difficulty. Concurrency is the domain where the deterministic rules of sequential execution break down. In a single-threaded program, if line A comes before line B, line A executes before line B. In a multi-threaded environment, execution is interleaved, non-deterministic, and subject to the chaotic whims of the operating system scheduler and the physical latency of CPU caches.</p>
+
+        <p>Safe Rust provides the <code>Send</code> and <code>Sync</code> traits, along with <code>Mutex</code> and <code>RwLock</code>, to tame this chaos. These are powerful tools, but they come with a cost. A <code>Mutex</code> forces threads to serialize; they wait in line, putting the CPU to sleep (via syscalls) or spinning uselessly. For high-performance systems such as databases, trading engines, and job schedulers, locking frequently becomes a significant bottleneck.</p>
+
+        <p>This chapter explores Lock-Free Programming. This is the discipline of building data structures that allow multiple threads to read and write simultaneously without ever putting a thread to sleep. We will move beyond the operating system's primitives and talk directly to the hardware using atomic instructions. We will grapple with memory ordering, the ABA problem, and the hardest problem in concurrent programming: safe memory reclamation.</p>
+
+        <h2 id="lock-free-programming-foundations">Lock-Free Programming Foundations</h2>
+
+        <p>To write lock-free code, you must abandon the idea of "transactions" provided by a mutex. A mutex allows you to perform a sequence of operations atomically: "Read A, Modify A, Write A." In lock-free programming, you generally only get one atomic instruction: "Compare and Swap." Everything else must be built around that single point of linearization.</p>
+
+        <h3 id="atomic-operations-and-memory-ordering">Atomic Operations and Memory Ordering</h3>
+
+        <p>At the hardware level, CPUs communicate via cache coherency protocols (like MESI). When a core wants to write to a memory address, it must acquire "exclusive ownership" of the cache line containing that address, forcing all other cores to invalidate their copies.</p>
+
+        <p>Rust exposes these hardware capabilities via <code>std::sync::atomic</code>.</p>
+
+        <p><strong>The Atomic Primitives:</strong></p>
+
+        <ul>
+            <li><code>load</code>: Read the value.</li>
+            <li><code>store</code>: Write the value.</li>
+            <li><code>swap</code>: Write a new value and return the old one.</li>
+            <li><code>compare_exchange</code> (CAS): "If the current value is current, replace it with new. Return the actual value."</li>
+        </ul>
+
+        <p>The correctness of lock-free algorithms depends entirely on Memory Ordering. This tells the compiler and the CPU how they are allowed to reorder instructions around the atomic operation.</p>
+
+        <ol>
+            <li><code>Ordering::Relaxed</code>: No synchronization.
+                <ul>
+                    <li>Guarantee: The operation itself is atomic.</li>
+                    <li>Reordering: The CPU/Compiler can move reads/writes across this instruction freely.</li>
+                    <li>Use Case: Counters, statistics. Not for synchronization.</li>
+                </ul>
+            </li>
+            <li><code>Ordering::Acquire</code> (Load):
+                <ul>
+                    <li>Guarantee: No reads/writes after this instruction can be reordered to happen before it.</li>
+                    <li>Semantics: "I am seeing the signal." It pairs with Release.</li>
+                </ul>
+            </li>
+            <li><code>Ordering::Release</code> (Store):
+                <ul>
+                    <li>Guarantee: No reads/writes before this instruction can be reordered to happen after it.</li>
+                    <li>Semantics: "I am publishing the data."</li>
+                </ul>
+            </li>
+            <li><code>Ordering::AcqRel</code>: Combines Acquire and Release. Used for Read-Modify-Write operations (like CAS).</li>
+            <li><code>Ordering::SeqCst</code> (Sequentially Consistent):
+                <ul>
+                    <li>Guarantee: A global total ordering. All threads see all <code>SeqCst</code> operations in the same order.</li>
+                    <li>Cost: Expensive. It often requires a full memory fence (<code>mfence</code> on x86), preventing the CPU store buffer from optimizing writes.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p><strong>The Message Passing Pattern:</strong></p>
+
+        <p>This is the most fundamental pattern in concurrency. Thread A initializes data, then sets a flag. Thread B waits for the flag, then reads data.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+
+static mut DATA: u64 = 0;
+static READY: AtomicBool = AtomicBool::new(false);
+
+fn producer() {
+    unsafe { DATA = 100; } // 1. Write Data
+    // Release: Ensures line 1 happens before line 2
+    READY.store(true, Ordering::Release); // 2. Set Flag
+}
+
+fn consumer() {
+    // Acquire: Ensures line 3 happens before line 4
+    while !READY.load(Ordering::Acquire) { // 3. Check Flag
+        std::hint::spin_loop();
+    }
+    unsafe { assert_eq!(DATA, 100); } // 4. Read Data
+}</code></pre>
+
+        <p>If we used <code>Relaxed</code> here, the CPU could reorder the store to <code>READY</code> before the store to <code>DATA</code>. The consumer would see <code>READY == true</code>, read <code>DATA</code>, and see uninitialized garbage. <code>Acquire</code> and <code>Release</code> prevent this.</p>
+
+        <h3 id="the-aba-problem-and-solutions">The ABA Problem and Solutions</h3>
+
+        <p>The ABA problem occurs when a thread reads a value A, becomes interrupted, and upon resuming finds that the value is A again. Although the value appears unchanged, it may have transitioned through another state in the meantime (e.g., A -&gt; B -&gt; A).</p>
+
+        <p>Scenario: A Lock-Free Stack.</p>
+
+        <ol>
+            <li>Stack: Top -&gt; A -&gt; B</li>
+            <li>Thread 1 prepares to pop A. It reads Top (A) and A.next (B).</li>
+            <li>Thread 1 is paused.</li>
+            <li>Thread 2 pops A. Stack: Top -&gt; B.</li>
+            <li>Thread 2 pops B. Stack: Top -&gt; null.</li>
+            <li>Thread 2 pushes A back. Stack: Top -&gt; A -&gt; null.</li>
+            <li>Thread 1 resumes. It performs CAS on Top. It expects A, sees A. Success!</li>
+            <li>Thread 1 sets Top to B (the value it read in step 2).</li>
+            <li>Disaster: B was freed or moved. Top now points to invalid memory.</li>
+        </ol>
+
+        <p><strong>Solutions:</strong></p>
+
+        <ol>
+            <li>Tagged Pointers: Store a version counter alongside the pointer. <code>AtomicUsize</code> holding (16-bit tag | 48-bit pointer). On every write, increment the tag. A(v1) != A(v2).</li>
+            <li>DCAS (Double Compare-And-Swap): Hardware support for atomically updating two disjoint words. Rare on commodity hardware.</li>
+            <li>Safe Memory Reclamation (EBR/Hazard Pointers): Prevents A from being reused while Thread 1 is looking at it. This is the preferred solution in Rust.</li>
+        </ol>
+
+        <h3 id="compare-and-swap-loops-and-retry-logic">Compare-And-Swap Loops and Retry Logic</h3>
+
+        <p>Lock-free algorithms are typically optimistic. They assume no contention.</p>
+
+        <ol>
+            <li>Read current state.</li>
+            <li>Calculate new state.</li>
+            <li>Attempt CAS.</li>
+            <li>If fail, reload state and goto 1.</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicUsize, Ordering};
+
+fn fetch_max(atomic: &amp;AtomicUsize, val: usize) {
+    let mut current = atomic.load(Ordering::Relaxed);
+    loop {
+        if val &lt;= current { return; }
+        match atomic.compare_exchange_weak(
+            current, val, 
+            Ordering::Release, // Success ordering
+            Ordering::Relaxed // Failure ordering
+        ) {
+            Ok(_) =&gt; return,
+            Err(v) =&gt; current = v, // Update current with actual value
+        }
+    }
+}</code></pre>
+
+        <p><strong><code>compare_exchange_weak</code> vs strong:</strong></p>
+
+        <p>On x86, they are identical (<code>lock cmpxchg</code>). On ARM/PowerPC (Load-Linked/Store-Conditional architectures), weak can fail spuriously even if the value matches (e.g., due to an interrupt).</p>
+
+        <p>Always use weak inside a loop. It generates tighter assembly on ARM. Use strong only if you cannot easily loop.</p>
+
+        <h2 id="implementing-lock-free-queues">Implementing Lock-Free Queues</h2>
+
+        <p>We will implement a Treiber Stack (LIFO) first as a warm-up, then discuss the Michael-Scott Queue (FIFO).</p>
+
+        <h3 id="building-a-lock-free-stack-treiber-stack">Building a Lock-Free Stack (Treiber Stack)</h3>
+
+        <p>A stack is simpler than a queue because all operations happen at one end (head).</p>
+
+        <p><strong>The Node Structure:</strong></p>
+
+        <p>We cannot use <code>Box</code> directly in the atomic pointer because <code>Box</code> owns the data. We need raw pointers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicPtr, Ordering};
+use std::ptr;
+
+struct Node&lt;T&gt; {
+    data: T,
+    next: *mut Node&lt;T&gt;,
+}
+
+pub struct LockFreeStack&lt;T&gt; {
+    head: AtomicPtr&lt;Node&lt;T&gt;&gt;,
+}
+
+impl&lt;T&gt; LockFreeStack&lt;T&gt; {
+    pub fn new() -&gt; Self {
+        Self { head: AtomicPtr::new(ptr::null_mut()) }
+    }
+
+    pub fn push(&amp;self, data: T) {
+        // 1. Create the new node on the heap
+        let new_node = Box::into_raw(Box::new(Node {
+            data,
+            next: ptr::null_mut(),
+        }));
+
+        // 2. CAS Loop
+        loop {
+            // Load current head
+            let current_head = self.head.load(Ordering::Relaxed);
+
+            // Set new node's next to current head
+            // SAFETY: new_node is exclusive to this thread so far.
+            unsafe { (*new_node).next = current_head; }
+
+            // CAS: Try to swing head to new_node
+            if self.head.compare_exchange_weak(
+                current_head, new_node,
+                Ordering::Release, // Publish new_node
+                Ordering::Relaxed // Retry
+            ).is_ok() {
+                break;
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>The Pop Problem:</strong></p>
+
+        <p><code>pop</code> exposes the memory reclamation issue.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub fn pop(&amp;self) -&gt; Option&lt;T&gt; {
+    loop {
+        // Acquire ensures we see the data initialized by the pusher
+        let current_head = self.head.load(Ordering::Acquire);
+
+        if current_head.is_null() {
+            return None;
+        }
+
+        // DANGER: Dereferencing current_head here!
+        // What if another thread popped and freed it right now?
+        let next_ptr = unsafe { (*current_head).next };
+
+        if self.head.compare_exchange_weak(
+            current_head, next_ptr,
+            Ordering::Release,
+            Ordering::Relaxed
+        ).is_ok() {
+            // We successfully removed the node.
+            // We own it now. Convert back to Box to drop/return.
+            let node = unsafe { Box::from_raw(current_head) };
+            return Some(node.data);
+        }
+    }
+}</code></pre>
+
+        <p>The <code>unsafe { (*current_head).next }</code> line is a use-after-free hazard. In a garbage-collected language (Java/Go), this is fine. In Rust, we need Epoch-Based Reclamation (covered later) to ensure <code>current_head</code> is pinned.</p>
+
+        <h3 id="the-michael-scott-queue">The Michael-Scott Queue</h3>
+
+        <p>The Michael-Scott queue is the standard algorithm for FIFO. It uses two pointers: head and tail.</p>
+
+        <ol>
+            <li>Consistency: head points to the beginning, tail points to the end... mostly.</li>
+            <li>Lagging Tail: The defining feature of Michael-Scott is that tail does not always point to the actual last node. It might be one step behind.</li>
+        </ol>
+
+        <p><strong>Enqueue Algorithm:</strong></p>
+
+        <ol>
+            <li>Create Node.</li>
+            <li>Read tail.</li>
+            <li>Read tail.next.</li>
+            <li>If tail is consistent (tail.next is null):
+                <ul>
+                    <li>CAS tail.next from null to Node. (Link the node).</li>
+                    <li>CAS tail from old tail to Node. (Swing the tail).</li>
+                </ul>
+            </li>
+            <li>If tail is lagging (tail.next is not null):
+                <ul>
+                    <li>CAS tail from old tail to tail.next. (Help the other thread finish).</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p>This "helping" mechanism ensures lock-freedom. If Thread A sleeps halfway through an enqueue, Thread B sees the inconsistency, fixes it, and proceeds. No thread blocks another.</p>
+
+        <h2 id="concurrent-hash-maps-and-tries">Concurrent Hash Maps and Tries</h2>
+
+        <p>Hash maps are difficult to make lock-free because resizing (rehashing) modifies the entire structure.</p>
+
+        <h3 id="fine-grained-locking-strategies">Fine-Grained Locking Strategies</h3>
+
+        <p>The standard library <code>HashMap</code> is not thread-safe. Wrapping it in <code>RwLock&lt;HashMap&gt;</code> creates a global contention point. Even with readers, the cache line containing the <code>RwLock</code> state bounces between cores.</p>
+
+        <p><strong>Sharding:</strong></p>
+
+        <p>The simplest optimization is sharding.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct ShardedMap&lt;K, V&gt; {
+    shards: Vec&lt;RwLock&lt;HashMap&lt;K, V&gt;&gt;&gt;,
+    hasher: RandomState,
+}</code></pre>
+
+        <p>Hash the key. Use the top bits of the hash to select a shard (e.g., modulo 64). Lock only that shard. This reduces contention by a factor of 64. This is the strategy used by the popular <code>dashmap</code> crate.</p>
+
+        <h3 id="lock-free-hash-table-designs">Lock-Free Hash Table Designs</h3>
+
+        <p>True lock-free maps (like Java's <code>ConcurrentHashMap</code> or Rust's <code>flurry</code>) allow concurrent reads and writes without any locks.</p>
+
+        <p><strong>Recursive Split-Ordering:</strong></p>
+
+        <p>To avoid resizing the whole array, use a linked list of buckets.</p>
+
+        <p>When a bucket overflows, split it into two buckets.</p>
+
+        <p>Crucially, initialize the buckets lazily.</p>
+
+        <p>This is efficient but destroys spatial locality (pointer chasing).</p>
+
+        <p><strong>CTries (Concurrent Tries):</strong></p>
+
+        <p>A CTrie uses a tree structure.</p>
+
+        <ul>
+            <li>Path Copying: To modify a node, duplicate the path from the root to that node, changing only the modified part.</li>
+            <li>CAS: Swing the root pointer to the new path.</li>
+            <li>Snapshotting: Getting a consistent snapshot is <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> (just clone the root pointer).</li>
+        </ul>
+
+        <p>CTries are excellent for read-heavy workloads but generate significant allocation traffic due to path copying.</p>
+
+        <h2 id="memory-reclamation-in-concurrent-structures">Memory Reclamation in Concurrent Structures</h2>
+
+        <p>This is the most critical section of this chapter. If you implement a lock-free structure in Rust without a reclamation strategy, it will contain use-after-free bugs.</p>
+
+        <p><strong>The Problem:</strong></p>
+
+        <p>Thread A reads pointer P. Thread B CAS's the shared pointer from P to Q. Thread B thinks "I removed P, I can free it." Thread B drops P. Thread A tries to dereference P. Crash.</p>
+
+        <p>We cannot free P until we know no thread is looking at it.</p>
+
+        <h3 id="reference-counting-arc">Reference Counting (Arc)</h3>
+
+        <p>Why not just use <code>AtomicPtr&lt;Arc&lt;Node&gt;&gt;</code>?</p>
+
+        <ol>
+            <li>Double Indirection: <code>AtomicPtr</code> points to <code>Arc</code>, which points to Data.</li>
+            <li>Contention: Every time you traverse the list, you must <code>clone()</code> the <code>Arc</code> (atomic increment). Even readers write to the cache line. This severely harms scalability. <code>Arc</code> is not suitable for high-performance lock-free traversals.</li>
+        </ol>
+
+        <h3 id="hazard-pointers">Hazard Pointers</h3>
+
+        <p>A Hazard Pointer is a thread-local "reservation."</p>
+
+        <ol>
+            <li>Thread A wants to access P.</li>
+            <li>Thread A writes P into its thread-local "Hazard Slot" (a global array readable by others).</li>
+            <li>Thread A checks if P is still in the data structure. If not, retry.</li>
+            <li>Thread B removes P. It wants to free it.</li>
+            <li>Thread B scans all Hazard Slots of all threads.</li>
+            <li>If it sees P in any slot, it cannot free P. It puts P in a "retire list" to try later.</li>
+        </ol>
+
+        <p>Pros: Bounded memory usage.</p>
+
+        <p>Cons: Reading requires writing (to the hazard slot) and a memory fence (<code>SeqCst</code>). Scanning slots is slow (<img src="../image/image-0-3.jpg" alt="image-0-3.jpg">).</p>
+
+        <h3 id="epoch-based-reclamation-ebr">Epoch-Based Reclamation (EBR)</h3>
+
+        <p>EBR is the standard in the Rust ecosystem (used by <code>crossbeam-epoch</code>). It is fast, scalable, and idiomatic.</p>
+
+        <p><strong>The Concept:</strong></p>
+
+        <p>Execution is divided into "Epochs" (global counter).</p>
+
+        <p>Three generations exist: Current, Previous, Next.</p>
+
+        <ol>
+            <li>Global Epoch: An atomic counter (e.g., 42).</li>
+            <li>Local Epoch: Each thread has a local epoch.
+                <ul>
+                    <li>Inactive: Thread is not touching lock-free data.</li>
+                    <li>Active: Thread is "pinned" to the current Global Epoch (42).</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p><strong>The Algorithm:</strong></p>
+
+        <ul>
+            <li>Pin: When a thread wants to read/write, it calls <code>guard = epoch::pin()</code>. This sets <code>local_epoch = global_epoch</code>.</li>
+            <li>Retire: When a thread removes a node N, it puts N into a thread-local "garbage bag" tagged with the current epoch (42).</li>
+            <li>Advance: The global epoch can advance from 42 to 43 only when all active threads are at epoch 42. If a thread is stuck at 41, we wait.</li>
+            <li>Collect: When the global epoch advances to 44 (Current), we know that no thread can possibly be referencing objects retired in epoch 42 (Previous-Previous). Why? Because to see an object from 42, a thread would have to be pinned in 42. Since we are at 44, all threads have moved past 42.</li>
+        </ul>
+
+        <p><strong>Implementing EBR Aware Stack:</strong></p>
+
+        <p>Let's modify our <code>LockFreeStack</code> to use <code>crossbeam-epoch</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use crossbeam_epoch::{self as epoch, Atomic, Owned, Shared};
+use std::sync::atomic::Ordering;
+
+struct Node&lt;T&gt; {
+    data: T,
+    next: Atomic&lt;Node&lt;T&gt;&gt;,
+}
+
+pub struct EbrStack&lt;T&gt; {
+    head: Atomic&lt;Node&lt;T&gt;&gt;,
+}
+
+impl&lt;T&gt; EbrStack&lt;T&gt; {
+    pub fn new() -&gt; Self {
+        Self { head: Atomic::null() }
+    }
+
+    pub fn push(&amp;self, data: T) {
+        let mut node = Owned::new(Node {
+            data,
+            next: Atomic::null(),
+        });
+
+        // We need a guard to perform atomic operations
+        let guard = epoch::pin();
+
+        loop {
+            let head = self.head.load(Ordering::Relaxed, &amp;guard);
+            node.next.store(head, Ordering::Relaxed);
+
+            // CAS: compare_exchange takes (current, new, success, failure, guard)
+            match self.head.compare_exchange(
+                head, node, 
+                Ordering::Release, 
+                Ordering::Relaxed, 
+                &amp;guard
+            ) {
+                Ok(_) =&gt; return, // Success
+                Err(e) =&gt; node = e.new, // Retry with the node ownership returned
+            }
+        }
+    }
+
+    pub fn pop(&amp;self) -&gt; Option&lt;T&gt; {
+        let guard = epoch::pin(); // Enter the epoch
+        loop {
+            let head = self.head.load(Ordering::Acquire, &amp;guard);
+
+            // Shared&lt;T&gt; acts like a reference. Check for null.
+            if head.is_null() {
+                return None;
+            }
+
+            // Safe dereference because we are pinned!
+            // Even if another thread removed 'head', it won't be freed
+            // until we drop 'guard'.
+            let head_ref = unsafe { head.deref() };
+            let next = head_ref.next.load(Ordering::Relaxed, &amp;guard);
+
+            if self.head.compare_exchange(
+                head, next, 
+                Ordering::Release, 
+                Ordering::Relaxed, 
+                &amp;guard
+            ).is_ok() {
+                // Success. We removed 'head'.
+                // We must defer the destruction.
+                unsafe {
+                    // Extract data? Problem: Owned::from_shared is unsafe/tricky
+                    // because we only defer the *memory deallocation*.
+                    // Usually, we define Node data as ManuallyDrop or copy it out.
+                    // For T: Copy, it's easy:
+
+                    let data = ptr::read(&amp;head_ref.data);
+
+                    // Tell EBR to free the node when safe.
+                    guard.defer_destroy(head);
+
+                    return Some(data);
+                }
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>EBR Tradeoffs:</strong></p>
+
+        <ul>
+            <li>Pros: Reads are essentially free (one TLS write). No memory fences on read path (on x86). Extremely high throughput.</li>
+            <li>Cons: "Thread Stalling". If one thread pins the epoch and goes to sleep (or performs a long calculation), it prevents global garbage collection. Memory usage grows unbounded.
+                <ul>
+                    <li>Rule: Never perform blocking I/O or long computation while holding an Epoch Guard.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <h2 id="designing-for-scalability">Designing for Scalability</h2>
+
+        <p>Building the data structure is step one. Step two is ensuring it scales with core count.</p>
+
+        <p><strong>Cache Line Contention:</strong></p>
+
+        <p>If 64 threads all CAS on the same <code>AtomicPtr</code> (like the head of our stack), the cache line will bounce between L1 caches of all cores. This is sequential execution disguised as parallelism.</p>
+
+        <ul>
+            <li>Backoff: If CAS fails, do not retry immediately. Spin for a few cycles, or yield. <code>crossbeam::utils::Backoff</code> provides this.</li>
+            <li>Elimination Arrays: For stacks, if Thread A wants to Push and Thread B wants to Pop, they don't need to touch the stack. They can meet in a side-channel (array), exchange the data, and leave. This is the "Elimination Back-off Stack."</li>
+        </ul>
+
+        <p><strong>False Sharing:</strong></p>
+
+        <p>Ensure that atomic variables used by different threads are not on the same cache line. Use <code>#[repr(align(64))]</code> (or 128) padding.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(align(64))]
+struct Shard {
+    atomic: AtomicUsize,
+}</code></pre>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>Lock-free programming is a high-stakes game of optimization. By removing locks, we gain theoretical throughput and deadlock freedom, but we inherit the complexities of the memory model and the burden of manual memory reclamation.</p>
+
+        <p>We learned that <code>Relaxed</code> ordering is insufficient for synchronization, <code>Acquire</code>/<code>Release</code> is the workhorse of message passing, and <code>SeqCst</code> is rarely needed if you understand the happens-before graph. We implemented a stack using <code>AtomicPtr</code>, saw it fail due to use-after-free, and fixed it using Epoch-Based Reclamation.</p>
+
+        <p>This sets the stage for the next chapter. While lock-free data structures optimize data access, we often need to coordinate control flow. How do we make a thread sleep efficiently when there is no work? How do we implement a <code>Mutex</code> from scratch using <code>AtomicU32</code> and OS primitives? Chapter 9 will take us into the world of Thread Synchronization Primitives.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="III.concurrency-and-parallelism.html">&larr; Part III</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="09.thread-synchronization-primitives.html">Chapter 9 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 20: Case Studies in Systems Programming &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="19.building-production-systems.html">&larr; Chapter 19</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="conclusion-the-responsible-systems-programmer.html">Conclusion &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 20: Case Studies in Systems Programming</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#case-study-1-apex-a-high-frequency-edge-proxy">Case Study 1: "Apex" &ndash; A High-Frequency Edge Proxy</a>
+                    <ul>
+                        <li><a href="#architecture-thread-per-core-and-io-uring">Architecture: Thread-Per-Core and io_uring</a></li>
+                        <li><a href="#the-zero-copy-io-loop">The Zero-Copy I/O Loop</a></li>
+                        <li><a href="#memory-management-the-per-connection-arena">Memory Management: The Per-Connection Arena</a></li>
+                        <li><a href="#simd-http-parsing">SIMD HTTP Parsing</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#case-study-2-magma-a-specialized-memory-allocator">Case Study 2: "Magma" &ndash; A Specialized Memory Allocator</a>
+                    <ul>
+                        <li><a href="#design-segregated-free-lists-and-thread-caching">Design: Segregated Free Lists and Thread Caching</a></li>
+                        <li><a href="#the-fast-path-assembly-analysis">The Fast Path (Assembly Analysis)</a></li>
+                        <li><a href="#the-slab-layout">The Slab Layout</a></li>
+                        <li><a href="#safety-and-validation">Safety and Validation</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#case-study-3-skipqueue-a-lock-free-priority-queue">Case Study 3: "SkipQueue" &ndash; A Lock-Free Priority Queue</a>
+                    <ul>
+                        <li><a href="#structure-the-concurrent-skip-list">Structure: The Concurrent Skip List</a></li>
+                        <li><a href="#the-insert-algorithm">The Insert Algorithm</a></li>
+                        <li><a href="#dealing-with-deletion-the-logical-delete">Dealing with Deletion: The Logical Delete</a></li>
+                        <li><a href="#performance-characteristics">Performance Characteristics</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#case-study-4-microtr-an-embedded-async-runtime">Case Study 4: "MicroRT" &ndash; An Embedded Async Runtime</a>
+                    <ul>
+                        <li><a href="#architecture-static-polling-and-intrusive-lists">Architecture: Static Polling and Intrusive Lists</a></li>
+                        <li><a href="#the-intrusive-task-structure">The Intrusive Task Structure</a></li>
+                        <li><a href="#the-reactor-interrupt-driven-wakers">The Reactor: Interrupt-Driven Wakers</a></li>
+                        <li><a href="#the-executor-loop">The Executor Loop</a></li>
+                        <li><a href="#correctness-analysis">Correctness Analysis</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent nineteen chapters dissecting the atomic elements of high-performance Rust. We have optimized memory layouts, written custom allocators, implemented lock-free queues, and mastered the FFI boundary. We have explored the depths of unsafe, the subtleties of memory models, and the mechanics of async runtimes.</p>
+
+        <p>However, systems programming is not merely about applying isolated techniques; it is about integrating them into coherent and resilient architectures. A single optimization technique, such as SIMD, provides little value if the surrounding architecture restricts data throughput. Likewise, a lock-free queue becomes counterproductive when its contention management overhead exceeds the cost of using a straightforward mutex.</p>
+
+        <p>This final chapter presents four comprehensive case studies. These are not toy examples or academic exercises. They are architectural blueprints derived from real-world production systems like nginx, jemalloc, crossbeam, and tokio. We will walk through the design decisions, the specific tradeoffs, and the precise unsafe patterns used to achieve peak performance.</p>
+
+        <h2 id="case-study-1-apex-a-high-frequency-edge-proxy">Case Study 1: "Apex" &ndash; A High-Frequency Edge Proxy</h2>
+
+        <p><strong>The Challenge:</strong> Build an HTTP edge proxy capable of handling 1 million concurrent connections on a single commodity server, with P99 latency under 1 millisecond.</p>
+
+        <p><strong>The Constraints:</strong></p>
+
+        <ul>
+            <li>Throughput: Must saturate a 100GbE network interface.</li>
+            <li>Latency: Zero garbage collection pauses.</li>
+            <li>Resources: Must fit within 64GB RAM (approx. 64KB per connection).</li>
+        </ul>
+
+        <h3 id="architecture-thread-per-core-and-io-uring">Architecture: Thread-Per-Core and io_uring</h3>
+
+        <p>We reject the standard Work-Stealing model (Chapter 10) used by general-purpose runtimes like Tokio. While work-stealing is excellent for general microservices, it introduces cache thrashing. If a connection's state moves between cores, we lose L1/L2 cache locality.</p>
+
+        <p>Instead, we adopt the Thread-Per-Core (Shared-Nothing) architecture.</p>
+
+        <ol>
+            <li>We spawn exactly one thread per physical CPU core.</li>
+            <li>We pin threads to cores using <code>core_affinity</code>.</li>
+            <li>Each thread runs an independent <code>io_uring</code> loop.</li>
+            <li>Incoming connections are sharded to threads based on the hash of the remote IP/Port (Receive Side Scaling - RSS). Once a connection lands on Core 0, it stays on Core 0 forever.</li>
+        </ol>
+
+        <p>This eliminates the need for <code>Send</code> and <code>Sync</code> on connection state. We can use <code>Rc</code> and <code>RefCell</code> freely, avoiding atomic overhead entirely.</p>
+
+        <h3 id="the-zero-copy-io-loop">The Zero-Copy I/O Loop</h3>
+
+        <p>We use <code>io_uring</code> via the <code>io-uring</code> crate (raw FFI bindings) to submit batched I/O operations.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Core {
+    ring: io_uring::IoUring,
+    connections: Slab&lt;Connection&gt;, // O(1) lookup
+    buffer_pool: Vec&lt;u8&gt;, // HugePage backed
+}
+
+impl Core {
+    fn run(&amp;mut self) {
+        loop {
+            // 1. Submit all pending writes
+            self.ring.submit_and_wait(1).unwrap();
+
+            // 2. Process completions
+            let mut cqe_buffer = [io_uring::cqueue::Entry::default(); 256];
+            let count = self.ring.completion().fill(&amp;mut cqe_buffer);
+
+            for cqe in &amp;cqe_buffer[..count] {
+                let user_data = cqe.user_data();
+                let result = cqe.result();
+
+                // Route to specific connection state machine
+                self.handle_completion(user_data, result);
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>Optimization:</strong> We register the file descriptors and the buffer pool with the kernel (<code>IORING_REGISTER_FILES</code>, <code>IORING_REGISTER_BUFFERS</code>). This avoids mapping/unmapping memory pages for every read/write, saving significant kernel CPU time.</p>
+
+        <h3 id="memory-management-the-per-connection-arena">Memory Management: The Per-Connection Arena</h3>
+
+        <p>Allocating specific <code>Request</code> and <code>Response</code> structs via the system allocator (<code>malloc</code>) is too slow and causes fragmentation. We use a Bump Allocator (Chapter 15) tied to the connection lifecycle.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Connection {
+    // 64KB fixed buffer on the heap
+    memory: Box&lt;[u8; 65536]&gt;, 
+    bump_offset: usize,
+}
+
+impl Connection {
+    fn reset(&amp;mut self) {
+        self.bump_offset = 0; // "Free" everything instantly
+    }
+
+    fn alloc_str(&amp;mut self, len: usize) -&gt; &amp;mut str {
+        let ptr = unsafe { self.memory.as_mut_ptr().add(self.bump_offset) };
+        self.bump_offset += len;
+        unsafe {
+            // SAFETY: We own the memory, it's valid, and we just allocated it.
+            let slice = std::slice::from_raw_parts_mut(ptr, len);
+            std::str::from_utf8_unchecked_mut(slice)
+        }
+    }
+}</code></pre>
+
+        <p>This guarantees that all data for a request is contiguous in physical memory, maximizing prefetcher efficiency.</p>
+
+        <h3 id="simd-http-parsing">SIMD HTTP Parsing</h3>
+
+        <p>Parsing headers is the CPU bottleneck. We use AVX2 intrinsics (Chapter 14) to scan for delimiters (<code>:</code> and <code>\r\n</code>) 32 bytes at a time.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[target_feature(enable = "avx2")]
+unsafe fn find_delimiter(buf: &amp;[u8]) -&gt; Option&lt;usize&gt; {
+    use std::arch::x86_64::*;
+
+    let colon = _mm256_set1_epi8(b':' as i8);
+    let chunks = buf.chunks_exact(32);
+
+    for (i, chunk) in chunks.enumerate() {
+        let data = _mm256_loadu_si256(chunk.as_ptr() as *const _);
+        let cmp = _mm256_cmpeq_epi8(data, colon);
+        let mask = _mm256_movemask_epi8(cmp);
+
+        if mask != 0 {
+            return Some(i * 32 + mask.trailing_zeros() as usize);
+        }
+    }
+    // ... scalar fallback ...
+    None
+}</code></pre>
+
+        <p>This parser processes headers at approximately 15 GB/s/core, ensuring that logic, not parsing, is the bottleneck.</p>
+
+        <h2 id="case-study-2-magma-a-specialized-memory-allocator">Case Study 2: "Magma" &ndash; A Specialized Memory Allocator</h2>
+
+        <p><strong>The Challenge:</strong> Design a memory allocator for a database engine that creates and destroys millions of short-lived "row objects" per second.</p>
+
+        <p><strong>The Constraint:</strong> The system allocator (glibc or jemalloc) shows high contention on malloc/free locks during bulk inserts.</p>
+
+        <h3 id="design-segregated-free-lists-and-thread-caching">Design: Segregated Free Lists and Thread Caching</h3>
+
+        <p>We implement <code>GlobalAlloc</code> (Chapter 7/15) with a focus on Segregated Fits. We divide allocation sizes into classes: 16B, 32B, 64B, ..., 2048B.</p>
+
+        <p>Each thread has a Thread Local Cache (TLC).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[thread_local]
+static mut CACHE: MaybeUninit&lt;ThreadCache&gt; = MaybeUninit::uninit();
+
+struct ThreadCache {
+    // Array of free lists. free_lists[0] holds 16B blocks.
+    free_lists: [Vec&lt;*mut u8&gt;; 32], 
+}</code></pre>
+
+        <h3 id="the-fast-path-assembly-analysis">The Fast Path (Assembly Analysis)</h3>
+
+        <p>The allocation path must be inlined and branch-free where possible.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Inside alloc(layout):
+let class = size_class(layout.size());
+let list = &amp;mut cache.free_lists[class];
+
+if let Some(ptr) = list.pop() {
+    return ptr; // Hot path: 4-5 instructions
+}
+
+// Cold path: Fetch new slab from global heap
+return fetch_slab(class);</code></pre>
+
+        <p>Because <code>Vec::pop</code> checks length, we might optimize further by using a raw pointer stack if <code>Vec</code> bounds checks show up in profiling.</p>
+
+        <h3 id="the-slab-layout">The Slab Layout</h3>
+
+        <p>When the local cache is empty, we allocate a Slab (64KB chunk) from the OS (<code>mmap</code>). We divide this slab into equal-sized blocks. To avoid storing metadata in every block (which ruins cache locality), we store metadata at the end of the slab or use a bitmap.</p>
+
+        <p><strong>Optimization: The Bitmap Scanner</strong></p>
+
+        <p>For a 64KB slab of 64B objects, we have 1024 objects. We use a 128-byte bitmap (1024 bits) to track occupancy.</p>
+
+        <p>To find a free slot, we use <code>tzcnt</code> (Count Trailing Zeros) on the <code>u64</code> words of the bitmap. This is a single CPU instruction (Chapter 16).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn find_first_free(bitmap: &amp;[u64]) -&gt; Option&lt;usize&gt; {
+    for (i, word) in bitmap.iter().enumerate() {
+        let inverted = !*word;
+        if inverted != 0 {
+            let bit = inverted.trailing_zeros();
+            return Some(i * 64 + bit as usize);
+        }
+    }
+    None
+}</code></pre>
+
+        <h3 id="safety-and-validation">Safety and Validation</h3>
+
+        <p>Since we are managing raw pointers, we use <code>Miri</code> (Chapter 4) to verify that we strictly adhere to:</p>
+
+        <ol>
+            <li>Alignment: We calculate <code>align_offset</code> manually.</li>
+            <li>Stacked Borrows: We ensure we do not create <code>&amp;mut</code> references to the whole slab while individual objects are "loaned" out.</li>
+        </ol>
+
+        <h2 id="case-study-3-skipqueue-a-lock-free-priority-queue">Case Study 3: "SkipQueue" &ndash; A Lock-Free Priority Queue</h2>
+
+        <p><strong>The Challenge:</strong> A task scheduler needs a priority queue ordered by "deadline". <code>Mutex&lt;BinaryHeap&gt;</code> effectively serializes the scheduler threads. We need a concurrent, lock-free structure.</p>
+
+        <h3 id="structure-the-concurrent-skip-list">Structure: The Concurrent Skip List</h3>
+
+        <p>We choose a Skip List over a Heap because a heap's root is a global contention point. A Skip List distributes modification "damage" locally.</p>
+
+        <p><strong>Node Layout:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Node&lt;T&gt; {
+    key: u64, // Deadline
+    value: T,
+    height: usize,
+    // Atomic pointers for each level of the tower
+    next: [Atomic&lt;Node&lt;T&gt;&gt;; MAX_HEIGHT], 
+}</code></pre>
+
+        <p>We use <code>crossbeam-epoch</code> (Chapter 8) for memory reclamation (<code>Atomic&lt;T&gt;</code> here refers to <code>crossbeam::Atomic</code>).</p>
+
+        <h3 id="the-insert-algorithm">The Insert Algorithm</h3>
+
+        <p>Insertion in a concurrent skip list requires "building the tower" from the bottom up.</p>
+
+        <ol>
+            <li>Search: Find the <code>preds</code> (predecessors) and <code>succs</code> (successors) for the new key at all levels.</li>
+            <li>Link Level 0: Perform CAS on <code>preds[0].next</code> to point to the new node. This is the Linearization Point. Once this succeeds, the node is "in" the list.</li>
+            <li>Build Up: For levels 1..height, loop and attempt to CAS <code>preds[i].next</code> to point to the new node.
+                <ul>
+                    <li>Race Condition: If <code>preds[i]</code> is deleted while we are building, the CAS fails. We must re-search and fix the link.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn insert(&amp;self, key: u64, value: T) {
+    let new_node = Owned::new(Node::new(key, value));
+    let guard = epoch::pin();
+
+    loop {
+        let (preds, succs) = self.find_preds(key, &amp;guard);
+
+        // Prepare bottom link
+        new_node.next[0].store(succs[0], Ordering::Relaxed);
+
+        // Try to insert at Level 0
+        match preds[0].next.compare_exchange(
+            succs[0], new_node, 
+            Ordering::Release, 
+            Ordering::Relaxed, 
+            &amp;guard
+        ) {
+            Ok(_) =&gt; break, // Successfully inserted
+            Err(_) =&gt; continue, // Predecessor changed, retry
+        }
+    }
+    // ... Build higher levels ...
+}</code></pre>
+
+        <h3 id="dealing-with-deletion-the-logical-delete">Dealing with Deletion: The Logical Delete</h3>
+
+        <p>We cannot simply unlink a node because other threads might be traversing it.</p>
+
+        <p>We implement deletion in two phases:</p>
+
+        <ol>
+            <li>Logical Delete: Mark the bottom-level pointer. Rust pointers have alignment, so the lowest bit is always 0. We set it to 1 to mark "deleted".</li>
+            <li>Physical Delete: A subsequent traversal that sees a marked pointer performs the work of physically unlinking the node from the list. This is the "helping" pattern common in lock-free algorithms.</li>
+        </ol>
+
+        <h3 id="performance-characteristics">Performance Characteristics</h3>
+
+        <ul>
+            <li>Insert: Scalable. Threads inserting at different parts of the timeline (key space) touch different memory cache lines.</li>
+            <li>Pop (Min): High contention. Everyone fights for the head.</li>
+            <li>Optimization: We use a "sharded" approach for the head. We maintain logical "head regions" or use a relaxed queue for approximate ordering if strict FIFO isn't required.</li>
+        </ul>
+
+        <h2 id="case-study-4-microtr-an-embedded-async-runtime">Case Study 4: "MicroRT" &ndash; An Embedded Async Runtime</h2>
+
+        <p><strong>The Challenge:</strong> Build an async runtime for a microcontroller (ARM Cortex-M) with 128KB RAM. <code>tokio</code> is too heavy (requires heap, allocators, extensive vtables).</p>
+
+        <p><strong>The Constraint:</strong> <code>no_std</code>. No heap allocations allowed. Static allocation only.</p>
+
+        <h3 id="architecture-static-polling-and-intrusive-lists">Architecture: Static Polling and Intrusive Lists</h3>
+
+        <p>We cannot allocate Task structs on the heap. We must require the user to allocate them statically.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>static mut TASK_STORAGE: [Task; 16] = [Task::new(); 16];</code></pre>
+
+        <p>The runtime manages a queue of pointers to these static tasks.</p>
+
+        <h3 id="the-intrusive-task-structure">The Intrusive Task Structure</h3>
+
+        <p>To queue tasks without allocating a VecNode, the Task struct itself must contain the linked-list pointers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Task {
+    future: UnsafeCell&lt;Option&lt;Pin&lt;&amp;'static mut dyn Future&lt;Output = ()&gt;&gt;&gt;&gt;,
+    state: AtomicU8,
+    // Intrusive link for the ready queue
+    next: AtomicPtr&lt;Task&gt;, 
+}</code></pre>
+
+        <p>This is unsafe because the Task must be pinned in memory forever. The user must guarantee this via static lifetimes.</p>
+
+        <h3 id="the-reactor-interrupt-driven-wakers">The Reactor: Interrupt-Driven Wakers</h3>
+
+        <p>How do we wake a task on a hardware interrupt (e.g., UART byte received)?</p>
+
+        <ol>
+            <li>Waker Construction: We create a Waker that holds a raw pointer to the Task.</li>
+            <li>VTable: The <code>wake()</code> method uses the pointer to push the Task onto the global <code>READY_QUEUE</code> (an atomic stack).</li>
+            <li>Interrupt Handler:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#[interrupt]
+fn UART0() {
+    // Clear interrupt flag...
+    // Wake the waiting task
+    if let Some(waker) = UART_WAKER.take() {
+        waker.wake();
+    }
+}</code></pre>
+            </li>
+        </ol>
+
+        <h3 id="the-executor-loop">The Executor Loop</h3>
+
+        <p>The executor runs on the main thread (stack).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[entry]
+fn main() -&gt; ! {
+    loop {
+        // 1. Pop task from Atomic Stack
+        while let Some(task) = READY_QUEUE.pop() {
+            let future = unsafe { task.get_future() };
+            let waker = task.make_waker();
+            let mut cx = Context::from_waker(&amp;waker);
+
+            // 2. Poll
+            match future.poll(&amp;mut cx) {
+                Poll::Ready(_) =&gt; task.clear(),
+                Poll::Pending =&gt; {}, // It's registered elsewhere
+            }
+        }
+
+        // 3. Sleep until interrupt (WFI instruction)
+        asm::wfi();
+    }
+}</code></pre>
+
+        <h3 id="correctness-analysis">Correctness Analysis</h3>
+
+        <p>We verify concurrency using RTIC principles.</p>
+
+        <ul>
+            <li>The <code>READY_QUEUE</code> is a shared resource between main (Thread mode) and UART0 (Handler mode). We must use a lock-free stack (Treiber stack) or a Critical Section (disabling interrupts) to access it.</li>
+            <li>Since we are on a single core, disabling interrupts (<code>cortex_m::interrupt::free</code>) is cheaper than atomic CAS instructions.</li>
+        </ul>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>These case studies illustrate the progression of a systems programmer.</p>
+
+        <ol>
+            <li>Apex showed us how to manage resources (threads, connections, buffers) to saturate hardware I/O limits.</li>
+            <li>Magma demonstrated that generic allocators can be beaten by domain-specific knowledge of object lifecycles.</li>
+            <li>SkipQueue revealed the complexity of concurrent state and the necessity of reclamation strategies like EBR.</li>
+            <li>MicroRT proved that Rust's abstractions (Future, Waker) scale down to the bare metal, provided we understand how to strip away the runtime weight.</li>
+        </ol>
+
+        <p>This concludes the technical content of "Professional Rust Programming." You have the theory. You have the patterns. You have the case studies. The rest is up to you.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="19.building-production-systems.html">&larr; Chapter 19</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="conclusion-the-responsible-systems-programmer.html">Conclusion &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

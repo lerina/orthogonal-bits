@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 16: Compiler Intrinsics and Inline Assembly &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="15.custom-allocators-and-memory-management.html">&larr; Chapter 15</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="17.compile-time-computation-and-code-generation.html">Chapter 17 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 16: Compiler Intrinsics and Inline Assembly</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#using-compiler-intrinsics">Using Compiler Intrinsics</a>
+                    <ul>
+                        <li><a href="#common-intrinsics-for-performance">Common Intrinsics for Performance</a></li>
+                        <li><a href="#bitwise-manipulation-intrinsics">Bitwise Manipulation Intrinsics</a></li>
+                        <li><a href="#atomic-intrinsics-beyond-standard-operations">Atomic Intrinsics Beyond Standard Operations</a></li>
+                        <li><a href="#platform-detection-and-feature-flags">Platform Detection and Feature Flags</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#inline-assembly-fundamentals">Inline Assembly Fundamentals</a>
+                    <ul>
+                        <li><a href="#the-asm-macro-syntax">The asm! Macro Syntax</a></li>
+                        <li><a href="#input-and-output-operands">Input and Output Operands</a></li>
+                        <li><a href="#clobbers-and-constraints">Clobbers and Constraints</a></li>
+                        <li><a href="#volatile-vs-pure-assembly-blocks">Volatile vs. Pure Assembly Blocks</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#writing-efficient-assembly">Writing Efficient Assembly</a>
+                    <ul>
+                        <li><a href="#optimizing-critical-loops-with-hand-written-assembly">Optimizing Critical Loops with Hand-Written Assembly</a></li>
+                        <li><a href="#calling-conventions-and-abi-considerations">Calling Conventions and ABI Considerations</a></li>
+                        <li><a href="#mixing-rust-and-assembly-safely">Mixing Rust and Assembly Safely</a></li>
+                        <li><a href="#debugging-and-testing-assembly-code">Debugging and Testing Assembly Code</a></li>
+                    </ul>
+                </li>
+                <li><a href="#when-to-use-intrinsics-vs-assembly">When to Use Intrinsics vs. Assembly</a></li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>We have now reached the absolute bottom of the software stack. Below this layer lies only the silicon itself.</p>
+
+        <p>Rust is a high-level language with a powerful type system, but it is built on LLVM, which ultimately emits machine code. Sometimes, safe Rust and even standard unsafe Rust are not expressive enough to generate the specific machine instructions we need.</p>
+
+        <p>Perhaps you need to access a specific CPU control register (like CR3 on x86 for page tables). Perhaps you need to execute a crypto acceleration instruction (like AES-NI) that the compiler's auto-vectorizer misses. Or perhaps you are writing a kernel context switch and need to manually save and restore register state.</p>
+
+        <p>In these cases, we must bypass the language and talk to the hardware directly. We do this via Compiler Intrinsics (functions built into the compiler) and Inline Assembly (writing raw assembly code inside Rust).</p>
+
+        <h2 id="using-compiler-intrinsics">Using Compiler Intrinsics</h2>
+
+        <p>Intrinsics are special functions that look like Rust functions but are handled uniquely by the compiler. The compiler recognizes them by name and replaces them with specific assembly sequences.</p>
+
+        <h3 id="common-intrinsics-for-performance">Common Intrinsics for Performance</h3>
+
+        <p>Most intrinsics are exposed via <code>core::intrinsics</code> (unstable) or stabilized wrappers in <code>std</code>.</p>
+
+        <p><strong>Prefetching:</strong></p>
+
+        <p>Telling the CPU to load data into the cache before you need it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::intrinsics::prefetch_read_data;
+
+unsafe {
+    // 3 = High locality (keep in cache)
+    prefetch_read_data(ptr, 3);
+}</code></pre>
+
+        <p><strong>Branch Prediction Hints:</strong></p>
+
+        <p>The <code>likely</code> and <code>unlikely</code> intrinsics (stabilized in <code>std::intrinsics</code> or via <code>if let</code> chains in newer Rust) tell the compiler which branch is the "hot path."</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>if std::intrinsics::unlikely(error_condition) {
+    // Cold path: Compiler moves this code far away to improve
+    // I-Cache locality for the main path.
+    handle_error();
+}</code></pre>
+
+        <p><strong>Assume:</strong></p>
+
+        <p><code>std::intrinsics::assume(bool)</code> tells the optimizer a fact. If the fact is false, it is Undefined Behavior.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe {
+    // I promise 'idx' is in bounds.
+    // Compiler removes bounds checks on subsequent accesses.
+    std::intrinsics::assume(idx &lt; len);
+    let val = slice[idx];
+}</code></pre>
+
+        <h3 id="bitwise-manipulation-intrinsics">Bitwise Manipulation Intrinsics</h3>
+
+        <p>Processors have specialized hardware for bit manipulation. Rust exposes these via methods on integer types (which map to intrinsics).</p>
+
+        <ul>
+            <li><code>count_ones()</code>: POPCNT instruction (population count).</li>
+            <li><code>leading_zeros()</code>: LZCNT / BSR.</li>
+            <li><code>trailing_zeros()</code>: TZCNT / BSF.</li>
+            <li><code>rotate_left()</code> / <code>rotate_right()</code>: ROL / ROR.</li>
+        </ul>
+
+        <p>These are crucial for cryptography, compression, and high-performance hashing. Using the method is always preferred over writing the bit-twiddling logic manually, as the compiler guarantees the optimal instruction selection for the target CPU.</p>
+
+        <h3 id="atomic-intrinsics-beyond-standard-operations">Atomic Intrinsics Beyond Standard Operations</h3>
+
+        <p>The <code>std::sync::atomic</code> module covers standard atomics. However, some CPUs support more.</p>
+
+        <ul>
+            <li>128-bit Atomics (CMPXCHG16B): Available on modern x86_64 but not guaranteed on all targets. Rust exposes this via <code>AtomicU128</code> only if the target supports it.</li>
+            <li>Transactional Memory (TSX): Intel's extensions for hardware transactions. These are accessed via <code>std::arch</code> intrinsics (<code>_xbegin</code>, <code>_xend</code>).</li>
+        </ul>
+
+        <h3 id="platform-detection-and-feature-flags">Platform Detection and Feature Flags</h3>
+
+        <p>Intrinsics often map to instructions that only exist on newer CPUs.</p>
+
+        <p>Using <code>#[cfg(target_feature = "avx2")]</code> allows compile-time selection.</p>
+
+        <p>Using <code>std::is_x86_feature_detected!("avx2")</code> allows runtime detection.</p>
+
+        <p><strong>The <code>cpuid</code> Instruction:</strong></p>
+
+        <p>On x86, the <code>cpuid</code> instruction queries the processor's capabilities. The <code>raw_cpuid</code> crate provides a safe wrapper, but understanding the raw registers (EAX, EBX, ECX, EDX) returned by <code>cpuid</code> is often necessary for deep system optimization.</p>
+
+        <h2 id="inline-assembly-fundamentals">Inline Assembly Fundamentals</h2>
+
+        <p>When intrinsics fail, we write assembly. Rust stabilized <code>asm!</code> in version 1.59. It uses a syntax similar to GCC/Clang inline assembly but cleaner.</p>
+
+        <h3 id="the-asm-macro-syntax">The asm! Macro Syntax</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::arch::asm;
+
+let x: u64;
+unsafe {
+    asm!(
+        "mov {}, 42",
+        out(reg) x,
+    );
+}
+assert_eq!(x, 42);</code></pre>
+
+        <p>Components:</p>
+
+        <ol>
+            <li>Template String: Assembly instructions. <code>{}</code> are placeholders.</li>
+            <li>Operands: <code>in(reg)</code>, <code>out(reg)</code>, <code>inout(reg)</code>.
+                <ul>
+                    <li><code>reg</code>: Let the compiler choose a general-purpose register (rax, rbx, etc.).</li>
+                    <li><code>reg_abcd</code>: Restrict to eax/ebx/ecx/edx (x86 specific).</li>
+                </ul>
+            </li>
+            <li>Options: <code>nomem</code>, <code>nostack</code>, <code>preserves_flags</code>.</li>
+        </ol>
+
+        <h3 id="input-and-output-operands">Input and Output Operands</h3>
+
+        <p>The compiler handles register allocation. You just provide variables.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let i: u64 = 3;
+let o: u64;
+unsafe {
+    asm!(
+        "mov {0}, {1}", // Move input to output
+        "add {0}, 5", // Add 5 to output
+        out(reg) o, // Output is {0}
+        in(reg) i, // Input is {1}
+    );
+}
+assert_eq!(o, 8);</code></pre>
+
+        <p><code>inout</code>: Use the same register for input and output.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut x: u64 = 10;
+unsafe {
+    asm!("add {0}, 5", inout(reg) x);
+}</code></pre>
+
+        <h3 id="clobbers-and-constraints">Clobbers and Constraints</h3>
+
+        <p>You must tell the compiler what your assembly code changed.</p>
+
+        <ul>
+            <li>Memory Clobber: If your assembly writes to memory pointed to by a pointer, but not passed as an output, you normally don't need to do anything because Rust assumes <code>asm!</code> blocks are "black boxes" regarding memory unless <code>nomem</code> is specified.</li>
+            <li>Register Clobber: If you use a specific register (e.g., <code>rax</code>) explicitly in the string, you must list it as <code>out("rax") _</code> so the compiler knows not to store valuable data there.</li>
+        </ul>
+
+        <h3 id="volatile-vs-pure-assembly-blocks">Volatile vs. Pure Assembly Blocks</h3>
+
+        <p>By default, <code>asm!</code> is volatile. The compiler assumes it has side effects and will not remove it, even if the output is unused.</p>
+
+        <p>If your assembly is purely functional (e.g., calculating <code>sin(x)</code>), you can add <code>options(pure)</code>. This allows the compiler to:</p>
+
+        <ol>
+            <li>Deduplicate execution (Common Subexpression Elimination).</li>
+            <li>Remove the block if the output is unused (Dead Code Elimination).</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let result: u64;
+unsafe {
+    asm!(
+        "rdtsc", // Read Time Stamp Counter (has side effects? arguably no, but usually volatile)
+        out("rax") result, // Result in lower 32 bits (simplified)
+        options(nomem, nostack) // Optimization hints
+    );
+}</code></pre>
+
+        <h2 id="writing-efficient-assembly">Writing Efficient Assembly</h2>
+
+        <p>Writing assembly is easy. Writing assembly that beats the compiler is hard.</p>
+
+        <h3 id="optimizing-critical-loops-with-hand-written-assembly">Optimizing Critical Loops with Hand-Written Assembly</h3>
+
+        <p>The compiler struggles with:</p>
+
+        <ol>
+            <li>Carry Chains: <code>adc</code> (Add with Carry) logic for multi-precision arithmetic (BigInts). Rust does not expose the carry flag directly.</li>
+            <li>Specific SIMD shuffles: Sometimes LLVM generates suboptimal shuffle masks.</li>
+            <li>Cryptographic constant-time code: Ensuring an algorithm takes exactly the same number of cycles regardless of input to prevent side-channel attacks is difficult in high-level Rust. Assembly guarantees the instruction sequence.</li>
+        </ol>
+
+        <h3 id="calling-conventions-and-abi-considerations">Calling Conventions and ABI Considerations</h3>
+
+        <p>When calling a function from assembly or jumping to a label, you must respect the ABI.</p>
+
+        <ul>
+            <li>System V AMD64 ABI (Linux/macOS): Arguments in <code>rdi</code>, <code>rsi</code>, <code>rdx</code>, <code>rcx</code>, <code>r8</code>, <code>r9</code>. Stack 16-byte aligned. Red zone exists.</li>
+            <li>Windows x64 ABI: Arguments in <code>rcx</code>, <code>rdx</code>, <code>r8</code>, <code>r9</code>. Stack 16-byte aligned. Shadow space (32 bytes) required on stack.</li>
+        </ul>
+
+        <p>If you violate the ABI (e.g., dirtying a callee-saved register like <code>rbx</code> without restoring it), your program will crash mysteriously later when a parent function tries to read its local variable from <code>rbx</code>.</p>
+
+        <h3 id="mixing-rust-and-assembly-safely">Mixing Rust and Assembly Safely</h3>
+
+        <p>The safest way to use assembly is for "leaf" operations. Do not try to implement control flow (jumps/calls) that leaves the <code>asm!</code> block and enters Rust functions, as this confuses LLVM's stack unwinding and borrow checker analysis.</p>
+
+        <p>Exception: naked functions.</p>
+
+        <p>A <code>#[naked]</code> function has no prologue/epilogue. It is purely the assembly you write. Useful for interrupt handlers or kernel entry points.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[naked]
+pub extern "C" fn _start() -&gt; ! {
+    unsafe {
+        asm!(
+            "call main",
+            "mov rdi, rax", // Exit code
+            "mov rax, 60", // SYS_exit
+            "syscall",
+            options(noreturn)
+        );
+    }
+}</code></pre>
+
+        <h3 id="debugging-and-testing-assembly-code">Debugging and Testing Assembly Code</h3>
+
+        <p>Debugging assembly requires a debugger that speaks it (GDB/LLDB).</p>
+
+        <p><code>layout asm</code> in GDB shows the instruction stream.</p>
+
+        <p><strong>Testing Strategy:</strong></p>
+
+        <p>Write a "Golden Reference" implementation in safe Rust. Use property-based testing (<code>proptest</code>) to feed random inputs to both the Rust version and the Assembly version, asserting <code>assert_eq!(rust_res, asm_res)</code>. This is the only scalable way to verify assembly correctness.</p>
+
+        <h2 id="when-to-use-intrinsics-vs-assembly">When to Use Intrinsics vs. Assembly</h2>
+
+        <ol>
+            <li>Standard Rust: Always prefer this.</li>
+            <li>Intrinsics: Use when you need a specific instruction (SIMD, bit manipulation) that fits the Rust variable model.</li>
+            <li>Inline Assembly: Use when you need:
+                <ul>
+                    <li>Access to flags (Carry, Zero, Overflow).</li>
+                    <li>Access to control registers (CR0, CR3).</li>
+                    <li>Specific instruction encoding constraints.</li>
+                    <li>To bypass compiler optimizations completely (e.g., secure memory wiping).</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have worked at the hardware boundary. We learned to guide the compiler using intrinsics and to execute raw instructions through inline assembly. We also saw that, while powerful, this capability is fragile because it binds the code to specific processor architectures and demands a thorough understanding of calling conventions and low-level execution details.</p>
+
+        <p>In the next chapter, we move from runtime optimization to compile-time optimization. We will explore "Compile-Time Computation and Code Generation." We will use <code>const fn</code> to execute logic during compilation, and procedural macros to generate complex Rust code automatically, reducing boilerplate and runtime overhead simultaneously.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="15.custom-allocators-and-memory-management.html">&larr; Chapter 15</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="17.compile-time-computation-and-code-generation.html">Chapter 17 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

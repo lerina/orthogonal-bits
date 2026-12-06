@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 13: Embedded Systems and No-Std Programming &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="12.operating-system-interfaces.html">&larr; Chapter 12</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="14.simd-and-vectorization.html">Chapter 14 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 13: Embedded Systems and No-Std Programming</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#no-std-rust-fundamentals">No-Std Rust Fundamentals</a>
+                    <ul>
+                        <li><a href="#writing-code-without-the-standard-library">Writing Code Without the Standard Library</a></li>
+                        <li><a href="#the-core-library-and-its-capabilities">The Core Library and Its Capabilities</a></li>
+                        <li><a href="#panic-handlers-and-allocation-strategies">Panic Handlers and Allocation Strategies</a></li>
+                        <li><a href="#embedded-targets-and-cross-compilation">Embedded Targets and Cross-Compilation</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#bare-metal-programming">Bare-Metal Programming</a>
+                    <ul>
+                        <li><a href="#hardware-abstraction-layers-hal">Hardware Abstraction Layers (HAL)</a></li>
+                        <li><a href="#register-level-peripheral-access">Register-Level Peripheral Access</a></li>
+                        <li><a href="#memory-mapped-io-in-embedded-contexts">Memory-Mapped I/O in Embedded Contexts</a></li>
+                        <li><a href="#volatile-reads-and-writes-for-hardware-registers">Volatile Reads and Writes for Hardware Registers</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#interrupt-handling-and-real-time-constraints">Interrupt Handling and Real-Time Constraints</a>
+                    <ul>
+                        <li><a href="#writing-interrupt-service-routines-isrs">Writing Interrupt Service Routines (ISRs)</a></li>
+                        <li><a href="#sharing-data-between-interrupts-and-main-code">Sharing Data Between Interrupts and Main Code</a></li>
+                        <li><a href="#critical-sections-and-interrupt-masking">Critical Sections and Interrupt Masking</a></li>
+                        <li><a href="#meeting-hard-real-time-deadlines">Meeting Hard Real-Time Deadlines</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#embedded-specific-optimizations">Embedded-Specific Optimizations</a>
+                    <ul>
+                        <li><a href="#code-size-optimization-techniques">Code Size Optimization Techniques</a></li>
+                        <li><a href="#link-time-optimization-for-embedded-targets">Link-Time Optimization for Embedded Targets</a></li>
+                        <li><a href="#minimizing-stack-usage-and-recursion">Minimizing Stack Usage and Recursion</a></li>
+                        <li><a href="#static-memory-allocation-strategies">Static Memory Allocation Strategies</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In previous chapters, we relied heavily on the operating system. We allocated memory with <code>malloc</code>, created threads with <code>clone</code>, and opened files with <code>open</code>. But what if there is no operating system?</p>
+
+        <p>In the world of embedded systems such as microcontrollers, bootloaders, and firmware, you effectively become the operating system. There is no heap unless you implement an allocator. There are no threads unless you design and build a scheduler. The standard library is unavailable, and you must rely on <code>core</code> functionality and carefully controlled resources.</p>
+
+        <p>This chapter explores <code>no_std</code> Rust. We will learn to write code that runs on bare metal, directly manipulating hardware registers to blink LEDs or drive motors. We will handle interrupts, manage memory constraints that are measured in kilobytes, and use the type system to enforce hardware invariants at compile time.</p>
+
+        <h2 id="no-std-rust-fundamentals">No-Std Rust Fundamentals</h2>
+
+        <p>The Rust standard library (<code>std</code>) is built on top of <code>core</code> and <code>alloc</code>. <code>std</code> assumes an OS (files, threads, networking). <code>core</code> makes no assumptions. It defines the language primitives (<code>u8</code>, <code>str</code>, <code>Option</code>, <code>Result</code>) and essential traits (<code>Copy</code>, <code>Clone</code>, <code>Iterator</code>).</p>
+
+        <h3 id="writing-code-without-the-standard-library">Writing Code Without the Standard Library</h3>
+
+        <p>To disable <code>std</code>, add this attribute to your crate root (<code>lib.rs</code> or <code>main.rs</code>):</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#![no_std]</code></pre>
+
+        <p>This removes the prelude. <code>Vec</code>, <code>String</code>, and <code>println!</code> vanish.</p>
+
+        <p><strong>The Panic Handler:</strong></p>
+
+        <p>In <code>std</code> Rust, a panic unwinds the stack and prints a message to <code>stderr</code>. In <code>no_std</code>, there is no <code>stderr</code> and no unwinding runtime. You must define a panic handler.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use core::panic::PanicInfo;
+
+#[panic_handler]
+fn panic(_info: &amp;PanicInfo) -&gt; ! {
+    loop {}
+}</code></pre>
+
+        <p>The <code>!</code> return type indicates this function never returns (it diverges). On a microcontroller, a panic usually means "system failure," so spinning in an infinite loop (waiting for a watchdog timer to reset the device) is a valid strategy.</p>
+
+        <h3 id="the-core-library-and-its-capabilities">The Core Library and Its Capabilities</h3>
+
+        <p><code>core</code> is surprisingly rich. It includes:</p>
+
+        <ul>
+            <li>Slice manipulation: <code>sort</code>, <code>binary_search</code>, iterators.</li>
+            <li>Formatting: <code>core::fmt</code> allows you to use <code>write!</code> macros if you provide a writer.</li>
+            <li>Atomics: <code>core::sync::atomic</code> works if the hardware supports it.</li>
+            <li><code>Cell</code>/<code>RefCell</code>: Interior mutability.</li>
+        </ul>
+
+        <p>You can write complex, platform-agnostic logic (parsers, state machines, crypto) entirely in <code>core</code>, allowing it to run on servers and sensors alike.</p>
+
+        <h3 id="panic-handlers-and-allocation-strategies">Panic Handlers and Allocation Strategies</h3>
+
+        <p>To use collections (<code>Vec</code>, <code>BTreeMap</code>) in <code>no_std</code>, you need the <code>alloc</code> crate and a global allocator.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern crate alloc;
+use alloc::vec::Vec;
+
+#[global_allocator]
+static ALLOCATOR: MyCustomAllocator = MyCustomAllocator;</code></pre>
+
+        <p>On bare metal, the "heap" is just a region of RAM defined by the linker script. Your allocator must manage this region. A simple bump allocator or a linked-list allocator is sufficient for many embedded tasks.</p>
+
+        <h3 id="embedded-targets-and-cross-compilation">Embedded Targets and Cross-Compilation</h3>
+
+        <p>We compile for specific targets.</p>
+
+        <ul>
+            <li><code>thumbv7em-none-eabihf</code>: ARM Cortex-M4 with FPU (STM32, nRF52).</li>
+            <li><code>riscv32imac-unknown-none-elf</code>: RISC-V (ESP32-C3).</li>
+        </ul>
+
+        <p>Cross-compilation is seamless in Rust:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>rustup target add thumbv7em-none-eabihf
+cargo build --target thumbv7em-none-eabihf --release</code></pre>
+
+        <h2 id="bare-metal-programming">Bare-Metal Programming</h2>
+
+        <p>Bare-metal programming is about reading and writing to specific memory addresses that map to hardware peripherals.</p>
+
+        <h3 id="hardware-abstraction-layers-hal">Hardware Abstraction Layers (HAL)</h3>
+
+        <p>Writing <code>0x4002_1000</code> to turn on an LED is error-prone. The Rust embedded ecosystem is layered:</p>
+
+        <ol>
+            <li>PAC (Peripheral Access Crate): Generated from SVD files (XML hardware descriptions). Provides raw register access.</li>
+            <li>HAL (Hardware Abstraction Layer): Implements high-level traits (<code>InputPin</code>, <code>Spi</code>, <code>Uart</code>).</li>
+            <li>Board Crate: Pre-configures pins for a specific PCB.</li>
+        </ol>
+
+        <p><strong>Using a PAC:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let dp = pac::Peripherals::take().unwrap();
+// Write 1 to bit 5 of GPIOA_ODR
+unsafe {
+    dp.GPIOA.odr.modify(|r, w| w.odr5().set_bit());
+}</code></pre>
+
+        <p><strong>Using a HAL:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let gpioa = dp.GPIOA.split();
+let mut led = gpioa.pa5.into_push_pull_output();
+led.set_high();</code></pre>
+
+        <p>The HAL uses ownership ("move semantics") to prevent configuration errors. Once you convert <code>pa5</code> into an output pin, you cannot accidentally configure it as a UART pin elsewhere. The compiler enforces exclusive access to hardware resources.</p>
+
+        <h3 id="register-level-peripheral-access">Register-Level Peripheral Access</h3>
+
+        <p>Under the hood, register access relies on volatile operations.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let ptr = 0x4002_1000 as *mut u32;
+unsafe {
+    core::ptr::write_volatile(ptr, 1 &lt;&lt; 5);
+}</code></pre>
+
+        <p><code>write_volatile</code> tells the compiler: "Do not optimize this away, even if I never read the value back. This write has side effects."</p>
+
+        <h3 id="memory-mapped-io-in-embedded-contexts">Memory-Mapped I/O in Embedded Contexts</h3>
+
+        <p>Registers are often defined as structs overlaying memory.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(C)]
+struct SysTick {
+    ctrl: u32,
+    load: u32,
+    val: u32,
+    calib: u32,
+}</code></pre>
+
+        <p>However, standard structs don't guarantee volatile access on fields. The <code>vcell</code> or <code>volatile-register</code> crates wrap fields to ensure correct access semantics.</p>
+
+        <h3 id="volatile-reads-and-writes-for-hardware-registers">Volatile Reads and Writes for Hardware Registers</h3>
+
+        <p>Why volatile?</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>*ptr = 10;
+*ptr = 20;</code></pre>
+
+        <p>Without volatile, the compiler sees the first write as dead code and removes it. If <code>ptr</code> is a control register where writing 10 resets a buffer and 20 starts a transfer, the optimization breaks the driver.</p>
+
+        <h2 id="interrupt-handling-and-real-time-constraints">Interrupt Handling and Real-Time Constraints</h2>
+
+        <p>An interrupt (IRQ) stops the main CPU execution and jumps to an Interrupt Service Routine (ISR). This introduces concurrency even on a single-core microcontroller.</p>
+
+        <h3 id="writing-interrupt-service-routines-isrs">Writing Interrupt Service Routines (ISRs)</h3>
+
+        <p>In Rust, ISRs are standard functions marked with an attribute (often <code>#[interrupt]</code> provided by the PAC).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[interrupt]
+fn UART0() {
+    // Handle serial data
+}</code></pre>
+
+        <p>The linker script places the address of this function into the Interrupt Vector Table.</p>
+
+        <h3 id="sharing-data-between-interrupts-and-main-code">Sharing Data Between Interrupts and Main Code</h3>
+
+        <p>If <code>main</code> and <code>UART0</code> both access a static buffer, we have a data race. Since we are on a single core, we don't need an atomic CAS, but we do need to disable interrupts to ensure atomicity.</p>
+
+        <p><strong>Critical Sections:</strong></p>
+
+        <p>The <code>cortex_m::interrupt::free</code> function executes a closure with interrupts disabled.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>static SHARED: Mutex&lt;RefCell&lt;Option&lt;u8&gt;&gt;&gt; = Mutex::new(RefCell::new(None));
+
+#[interrupt]
+fn UART0() {
+    cortex_m::interrupt::free(|cs| {
+        let mut data = SHARED.borrow(cs).borrow_mut();
+        *data = Some(read_uart());
+    });
+}</code></pre>
+
+        <p>Note: This <code>Mutex</code> is not <code>std::sync::Mutex</code>. It is a bare-metal mutex that requires a <code>CriticalSection</code> token (<code>cs</code>) to unlock. This token proves you have disabled interrupts.</p>
+
+        <h3 id="critical-sections-and-interrupt-masking">Critical Sections and Interrupt Masking</h3>
+
+        <p>Disabling interrupts globally increases latency. If your system must respond to a high-priority motor control interrupt within 10µs, you cannot disable interrupts for 100µs to update a display.</p>
+
+        <p><strong>Priority Masking:</strong></p>
+
+        <p>Modern architectures allow masking only lower priority interrupts. A high-priority interrupt can preempt a low-priority interrupt (Nested Vectored Interrupt Controller - NVIC). Rust's ecosystem handles this priority logic via frameworks like RTIC (Real-Time Interrupt-driven Concurrency).</p>
+
+        <h3 id="meeting-hard-real-time-deadlines">Meeting Hard Real-Time Deadlines</h3>
+
+        <p>Rust's zero-cost abstractions shine here.</p>
+
+        <ul>
+            <li>State Machines: Encode protocol states in enums. Transitions compile to jump tables.</li>
+            <li>Const Generics: Configure buffer sizes and timing constants at compile time.</li>
+            <li>WFE (Wait For Event): Put the CPU to sleep when idle to save power, waking instantly on interrupt.</li>
+        </ul>
+
+        <h2 id="embedded-specific-optimizations">Embedded-Specific Optimizations</h2>
+
+        <p>Resources are scarce. 128KB of Flash and 20KB of RAM is common.</p>
+
+        <h3 id="code-size-optimization-techniques">Code Size Optimization Techniques</h3>
+
+        <ol>
+            <li>LTO: Enable Link-Time Optimization (<code>lto = true</code>) to remove dead code across crate boundaries.</li>
+            <li>Strip Symbols: <code>strip = true</code> removes debug symbols from the binary.</li>
+            <li>Optimize for Size: <code>opt-level = "z"</code>.</li>
+            <li>Avoid Generics: Monomorphization bloats code. Use <code>&amp;dyn Trait</code> or manual dispatch if binary size is critical.</li>
+            <li>Remove Formatting: <code>fmt::Debug</code> implementations consume massive amounts of Flash for string literals. Use <code>defmt</code> (deferred formatting) to log compressed binary tokens instead of strings.</li>
+        </ol>
+
+        <h3 id="link-time-optimization-for-embedded-targets">Link-Time Optimization for Embedded Targets</h3>
+
+        <p>LTO is often essential to fit the application into Flash. It allows the compiler to inline functions from the HAL into your application, constant-folding register addresses and bitmasks into single instructions.</p>
+
+        <h3 id="minimizing-stack-usage-and-recursion">Minimizing Stack Usage and Recursion</h3>
+
+        <p>Stack overflow is a silent killer in embedded systems. There is no OS to grow the stack or guard pages to catch the overflow. It just overwrites your static variables.</p>
+
+        <ul>
+            <li>Avoid Recursion: Use iterative algorithms.</li>
+            <li>Static Allocation: Allocate large buffers in static variables (fixed memory addresses) rather than on the stack.</li>
+            <li>Stack Analysis: Use tools like <code>cargo-call-stack</code> to statically analyze the maximum stack depth of your call graph.</li>
+        </ul>
+
+        <h3 id="static-memory-allocation-strategies">Static Memory Allocation Strategies</h3>
+
+        <p>Since we often lack a heap, we use static.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>static mut BUFFER: [u8; 1024] = [0; 1024];</code></pre>
+
+        <p>Accessing <code>static mut</code> is unsafe.</p>
+
+        <p><strong>Safe Pattern: singleton! macro</strong></p>
+
+        <p>Crates like <code>cortex-m</code> provide macros to create a <code>&amp;'static mut</code> reference safely once at startup.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let buf: &amp;'static mut [u8] = cortex_m::singleton!(: [u8; 1024] = [0; 1024]).unwrap();</code></pre>
+
+        <p>This allocates the memory in the <code>.bss</code> section (zero-initialized RAM) and gives you exclusive ownership.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p><code>no_std</code> Rust is not a lesser version of Rust; it is Rust in its rawest form. We have learned to replace the OS with direct hardware manipulation. We have seen how the borrow checker prevents race conditions even in interrupt-driven systems. We explored the unique constraints of Flash and RAM, and how to optimize for them.</p>
+
+        <p>In the next chapter, we return to the world of high-performance computing, but with a new tool: SIMD. We will learn how to process data in parallel within a single CPU cycle, leveraging the vector units available on modern x86 and ARM processors.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="12.operating-system-interfaces.html">&larr; Chapter 12</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="14.simd-and-vectorization.html">Chapter 14 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

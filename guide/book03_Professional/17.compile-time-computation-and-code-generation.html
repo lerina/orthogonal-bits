@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 17: Compile-Time Computation and Code Generation &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="16.compiler-intrinsics-and-inline-assembly.html">&larr; Chapter 16</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="18.performance-patterns-and-anti-patterns.html">Chapter 18 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 17: Compile-Time Computation and Code Generation</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#const-functions-and-const-generics">Const Functions and Const Generics</a>
+                    <ul>
+                        <li><a href="#compile-time-computation-with-const-fn">Compile-Time Computation with const fn</a></li>
+                        <li><a href="#using-const-generics-for-zero-overhead-abstractions">Using Const Generics for Zero-Overhead Abstractions</a></li>
+                        <li><a href="#const-trait-implementations">Const Trait Implementations</a></li>
+                        <li><a href="#limitations-and-workarounds">Limitations and Workarounds</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#procedural-macros-for-code-generation">Procedural Macros for Code Generation</a>
+                    <ul>
+                        <li><a href="#derive-macros-for-boilerplate-reduction">Derive Macros for Boilerplate Reduction</a></li>
+                        <li><a href="#function-like-procedural-macros">Function-like Procedural Macros</a></li>
+                        <li><a href="#attribute-macros-for-code-transformation">Attribute Macros for Code Transformation</a></li>
+                        <li><a href="#macro-hygiene-and-span-preservation">Macro Hygiene and Span Preservation</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#build-time-code-generation">Build-Time Code Generation</a>
+                    <ul>
+                        <li><a href="#using-buildrs-for-preprocessing">Using build.rs for Preprocessing</a></li>
+                        <li><a href="#generating-lookup-tables-at-compile-time">Generating Lookup Tables at Compile Time</a></li>
+                        <li><a href="#including-external-data-efficiently">Including External Data Efficiently</a></li>
+                        <li><a href="#conditional-compilation-strategies">Conditional Compilation Strategies</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#template-metaprogramming-patterns">Template Metaprogramming Patterns</a>
+                    <ul>
+                        <li><a href="#type-level-computation-techniques">Type-Level Computation Techniques</a></li>
+                        <li><a href="#recursive-type-definitions-for-compile-time-algorithms">Recursive Type Definitions for Compile-Time Algorithms</a></li>
+                        <li><a href="#compile-time-verification-of-complex-properties">Compile-Time Verification of Complex Properties</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>The most performant code is the code that is never executed at runtime because the result was already calculated during compilation. Rust offers powerful facilities for moving computation from runtime to compile time, blurring the line between "building" and "running."</p>
+
+        <p>This capability is not just about calculating constants like <img src="../image/image-0-6.jpg" alt="image-0-6.jpg">. It allows us to unroll loops, pre-compute lookup tables for cryptography or parsing, verify system configuration invariants before the program even starts, and generate highly specialized code that is free of runtime branches.</p>
+
+        <p>In this chapter, we will explore the mechanisms of meta-programming in Rust: <code>const fn</code>, <code>const generics</code>, <code>procedural macros</code>, and <code>build scripts</code>. We will learn to write code that writes code.</p>
+
+        <h2 id="const-functions-and-const-generics">Const Functions and Const Generics</h2>
+
+        <p><code>const fn</code> is a subset of Rust that can be interpreted by the compiler at build time.</p>
+
+        <h3 id="compile-time-computation-with-const-fn">Compile-Time Computation with const fn</h3>
+
+        <p>A function marked <code>const</code> can be called in a constant context (static variables, array lengths, const generics).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>const fn factorial(n: u128) -&gt; u128 {
+    match n {
+        0 | 1 =&gt; 1,
+        n =&gt; n * factorial(n - 1),
+    }
+}
+
+const FACT_10: u128 = factorial(10); // Computed at compile time</code></pre>
+
+        <p>The <code>const</code> subset is intentionally limited (no dynamic allocation, no file I/O), but it is growing. You can use loops, matches, and arithmetic. This allows complex initialization logic for statics without using <code>lazy_static</code> or <code>OnceCell</code>, removing runtime initialization checks.</p>
+
+        <h3 id="using-const-generics-for-zero-overhead-abstractions">Using Const Generics for Zero-Overhead Abstractions</h3>
+
+        <p>Const generics allow types to be parameterized by values.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Matrix&lt;T, const ROWS: usize, const COLS: usize&gt; {
+    data: [[T; COLS]; ROWS],
+}
+
+impl&lt;T, const N: usize&gt; Matrix&lt;T, N, N&gt; {
+    fn trace(&amp;self) -&gt; T 
+    where T: std::iter::Sum + Copy 
+    {
+        (0..N).map(|i| self.data[i][i]).sum()
+    }
+}</code></pre>
+
+        <p>This is powerful because the compiler generates a unique version of <code>trace</code> for <code>Matrix&lt;i32, 4, 4&gt;</code>. The loop <code>0..4</code> is unrolled completely. The resulting assembly is just a sequence of additions.</p>
+
+        <h3 id="const-trait-implementations">Const Trait Implementations</h3>
+
+        <p>Currently (on nightly Rust), you can mark trait implementations as <code>const impl</code>. This allows you to use trait methods inside <code>const fn</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#![feature(const_trait_impl)]
+
+#[const_trait]
+trait Shape {
+    fn area(&amp;self) -&gt; f64;
+}
+
+// Allows: const A: f64 = my_shape.area();</code></pre>
+
+        <p>This feature is stabilizing slowly but will eventually allow complex generic algorithms (like sorting or hashing) to execute entirely at compile time.</p>
+
+        <h3 id="limitations-and-workarounds">Limitations and Workarounds</h3>
+
+        <p><code>const fn</code> cannot allocate memory on the heap (yet). This means <code>Vec</code> and <code>String</code> are off-limits. You must use arrays.</p>
+
+        <p>Workarounds often involve recursive structures or passing buffers into functions.</p>
+
+        <h2 id="procedural-macros-for-code-generation">Procedural Macros for Code Generation</h2>
+
+        <p>Macros are functions that take code (tokens) as input and return code (tokens) as output.</p>
+
+        <h3 id="derive-macros-for-boilerplate-reduction">Derive Macros for Boilerplate Reduction</h3>
+
+        <p>Derive macros (<code>#[derive(MyTrait)]</code>) inspect a struct or enum and generate an <code>impl</code> block.</p>
+
+        <p>Example: Serialization (Serde-like)</p>
+
+        <p>Instead of writing code to serialize every field, a macro iterates over the fields and generates the write calls.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Input
+#[derive(Serialize)]
+struct User { name: String, id: u64 }
+
+// Output (Generated)
+impl Serialize for User {
+    fn serialize(&amp;self, s: &amp;mut Serializer) {
+        s.serialize_struct_start("User");
+        s.serialize_field("name", &amp;self.name);
+        s.serialize_field("id", &amp;self.id);
+        s.serialize_struct_end();
+    }
+}</code></pre>
+
+        <p>This removes human error and ensures the serialization logic is always in sync with the struct definition.</p>
+
+        <h3 id="function-like-procedural-macros">Function-like Procedural Macros</h3>
+
+        <p>These look like <code>my_macro!(...)</code>. They are free-form code generators.</p>
+
+        <p>Example: SQL Query Verification</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let query = sql!("SELECT * FROM users WHERE id = ?");</code></pre>
+
+        <p>A macro can parse the SQL string at compile time, connect to a database schema (if available), verify the table <code>users</code> exists, and check that <code>id</code> is compatible with the parameter type. If the SQL is invalid, the Rust program fails to compile.</p>
+
+        <h3 id="attribute-macros-for-code-transformation">Attribute Macros for Code Transformation</h3>
+
+        <p>These attach to items: <code>#[my_attr] fn foo() {}</code>.</p>
+
+        <p>Example: Instrumentation</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[trace]
+fn process(data: Data) { ... }</code></pre>
+
+        <p>The macro wraps the function body in timing code:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process(data: Data) {
+    let _timer = start_timer("process");
+    // original body
+}</code></pre>
+
+        <h3 id="macro-hygiene-and-span-preservation">Macro Hygiene and Span Preservation</h3>
+
+        <p>Writing correct macros requires understanding "Hygiene".</p>
+
+        <p>If your macro generates a variable named <code>temp</code>, and the user's code also has a <code>temp</code>, they shouldn't clash.</p>
+
+        <p><code>quote!</code> and <code>syn</code> crates handle this for you, but you must be careful when generating raw identifiers.</p>
+
+        <p>Spans: When your macro generates an error (e.g., invalid SQL syntax), you want the error message to point to the SQL string in the user's source file, not inside the macro definition. You must propagate "Span" information correctly.</p>
+
+        <h2 id="build-time-code-generation">Build-Time Code Generation</h2>
+
+        <p><code>build.rs</code> is a Rust script that runs before your package is compiled.</p>
+
+        <h3 id="using-buildrs-for-preprocessing">Using build.rs for Preprocessing</h3>
+
+        <p>It interacts with <code>cargo</code> by printing special messages to stdout.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>println!("cargo:rerun-if-changed=schema.json");</code></pre>
+
+        <p>Common uses:</p>
+
+        <ol>
+            <li>C Library Compilation: Using the <code>cc</code> crate (Chapter 11).</li>
+            <li>Protocol Buffers / gRPC: Generating Rust structs from <code>.proto</code> files using <code>prost-build</code>.</li>
+            <li>Asset Packing: Compressing textures or models into a binary blob to be included in the executable.</li>
+        </ol>
+
+        <h3 id="generating-lookup-tables-at-compile-time">Generating Lookup Tables at Compile Time</h3>
+
+        <p>For complex math functions (e.g., sine/cosine) or CRC calculations, a lookup table is faster than computation.</p>
+
+        <p>Instead of calculating the table at runtime (startup cost) or hardcoding a fixed array (maintenance burden), generate it in <code>build.rs</code>.</p>
+
+        <ol>
+            <li><code>build.rs</code> calculates the table.</li>
+            <li><code>build.rs</code> writes <code>static TABLE: [u32; 256] = [...];</code> to a file in <code>OUT_DIR</code>.</li>
+            <li><code>lib.rs</code> includes it: <code>include!(concat!(env!("OUT_DIR"), "/table.rs"))</code>.</li>
+        </ol>
+
+        <h3 id="including-external-data-efficiently">Including External Data Efficiently</h3>
+
+        <p><code>include_bytes!("file.dat")</code> loads a file into the binary as a <code>&amp;[u8; N]</code>.</p>
+
+        <p>This is zero-cost (it maps directly to the <code>.rodata</code> section of the ELF/PE file).</p>
+
+        <p><strong>Optimization:</strong></p>
+
+        <p>If you include a large JSON file, parsing it at runtime is slow.</p>
+
+        <p>Use <code>phf</code> (Perfect Hash Function) crate in <code>build.rs</code> to generate a compile-time static hash map. The lookup becomes <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> with no collisions and no heap allocation.</p>
+
+        <h3 id="conditional-compilation-strategies">Conditional Compilation Strategies</h3>
+
+        <p><code>build.rs</code> can detect the environment (compiler version, OS features, library presence) and set <code>cfg</code> flags.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// build.rs
+if has_avx512_support() {
+    println!("cargo:rustc-cfg=has_avx512");
+}
+
+// lib.rs
+#[cfg(has_avx512)]
+fn fast_path() { ... }</code></pre>
+
+        <p>This enables "Auto-Discovery" configurations, similar to <code>./configure</code> in C projects.</p>
+
+        <h2 id="template-metaprogramming-patterns">Template Metaprogramming Patterns</h2>
+
+        <p>Rust doesn't have C++ templates, but it has Traits.</p>
+
+        <h3 id="type-level-computation-techniques">Type-Level Computation Techniques</h3>
+
+        <p>We can compute values using trait resolution.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait Add&lt;RHS&gt; { type Output; }
+struct Zero;
+struct Succ&lt;T&gt;; // Successor (T + 1)
+
+// One = Succ&lt;Zero&gt;
+// Two = Succ&lt;Succ&lt;Zero&gt;&gt;</code></pre>
+
+        <p>By implementing <code>Add</code> for these recursive types, we can force the compiler to prove mathematical properties. While Peano arithmetic is verbose, this technique is used in dimensional analysis libraries (e.g., ensuring you don't add Meters to Seconds).</p>
+
+        <h3 id="recursive-type-definitions-for-compile-time-algorithms">Recursive Type Definitions for Compile-Time Algorithms</h3>
+
+        <p>We can sort arrays at compile time using recursive traits or <code>const fn</code>.</p>
+
+        <p>With modern <code>const fn</code>, the need for convoluted trait-based recursion is diminishing, making meta-programming much more readable.</p>
+
+        <h3 id="compile-time-verification-of-complex-properties">Compile-Time Verification of Complex Properties</h3>
+
+        <p><strong>Static Assertions:</strong></p>
+
+        <p>Use <code>static_assertions</code> crate or const panics to enforce invariants.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>const CHECK: () = assert!(std::mem::size_of::&lt;MyStruct&gt;() == 64);</code></pre>
+
+        <p>If the assertion fails, the build fails. This is crucial for FFI structs where layout must match C exactly.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have explored the machinery that builds the machine. We learned that <code>const fn</code> brings computation into the compiler, allowing zero-overhead initialization and lookup tables. We saw how macros can rewrite syntax, generating boilerplate and verifying external DSLs like SQL. We used <code>build.rs</code> to integrate code generation into the build pipeline.</p>
+
+        <p>Compile-time optimization represents the most definitive form of optimization. By shifting work earlier in the development process, moving it from the user's CPU to the compiler, we can reduce runtime latency, improve startup performance, and in some cases decrease binary size.</p>
+
+        <p>In the next chapter, Chapter 18, we will catalog specific performance patterns and anti-patterns. We will examine real-world coding habits, such as excessive cloning or unnecessary allocation, that degrade performance, along with the design strategies that correct them.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="16.compiler-intrinsics-and-inline-assembly.html">&larr; Chapter 16</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="18.performance-patterns-and-anti-patterns.html">Chapter 18 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

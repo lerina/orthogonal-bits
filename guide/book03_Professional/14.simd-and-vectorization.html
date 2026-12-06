@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 14: SIMD and Vectorization &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="13.embedded-systems-and-no-std-programming.html">&larr; Chapter 13</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="V.advanced-design-patterns-and-optimization.html">Part V &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 14: SIMD and Vectorization</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#introduction-to-simd-in-rust">Introduction to SIMD in Rust</a>
+                    <ul>
+                        <li><a href="#understanding-cpu-vector-instruction-sets">Understanding CPU Vector Instruction Sets</a></li>
+                        <li><a href="#using-stdarch-for-platform-specific-intrinsics">Using std::arch for Platform-Specific Intrinsics</a></li>
+                        <li><a href="#portable-simd-with-stdsimd">Portable SIMD with std::simd</a></li>
+                        <li><a href="#auto-vectorization-hints-and-compiler-behavior">Auto-Vectorization Hints and Compiler Behavior</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#implementing-simd-algorithms">Implementing SIMD Algorithms</a>
+                    <ul>
+                        <li><a href="#vectorized-mathematical-operations">Vectorized Mathematical Operations</a></li>
+                        <li><a href="#simd-accelerated-string-searching">SIMD-Accelerated String Searching</a></li>
+                        <li><a href="#parallel-array-processing-with-packed-types">Parallel Array Processing with Packed Types</a></li>
+                        <li><a href="#handling-remainder-elements-in-simd-loops">Handling Remainder Elements in SIMD Loops</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#advanced-simd-techniques">Advanced SIMD Techniques</a>
+                    <ul>
+                        <li><a href="#shuffles-permutations-and-data-rearrangement">Shuffles, Permutations, and Data Rearrangement</a></li>
+                        <li><a href="#masked-operations-and-conditional-processing">Masked Operations and Conditional Processing</a></li>
+                        <li><a href="#gather-and-scatter-operations">Gather and Scatter Operations</a></li>
+                        <li><a href="#horizontal-operations-and-reduction-patterns">Horizontal Operations and Reduction Patterns</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#performance-considerations">Performance Considerations</a>
+                    <ul>
+                        <li><a href="#alignment-requirements-for-simd-loadsstores">Alignment Requirements for SIMD Loads/Stores</a></li>
+                        <li><a href="#cache-friendly-simd-data-layouts">Cache-Friendly SIMD Data Layouts</a></li>
+                        <li><a href="#fallback-implementations-for-portability">Fallback Implementations for Portability</a></li>
+                        <li><a href="#benchmarking-simd-vs-scalar-code">Benchmarking SIMD vs. Scalar Code</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>Single Instruction, Multiple Data (SIMD) is the art of parallelism within a single CPU core. While threads allow you to run code on different cores, SIMD allows you to run multiple operations in a single instruction cycle on a single core.</p>
+
+        <p>Modern CPUs are incredibly wide. An AVX-512 register is 512 bits wide. That is enough space to hold 16 <code>f32</code> numbers or 64 <code>u8</code> bytes. If you write scalar code (processing one number at a time), you are effectively using only 1/16th or 1/64th of the CPU's compute potential.</p>
+
+        <p>In this chapter, we will unlock this potential. We will move beyond the auto-vectorizer (which is clever but fragile) and write explicit SIMD intrinsics. We will learn to "think in vectors," transforming loops into parallel streams of data. We will cover platform-specific intrinsics (SSE, AVX, NEON) and the emerging portable SIMD standard.</p>
+
+        <h2 id="introduction-to-simd-in-rust">Introduction to SIMD in Rust</h2>
+
+        <p>SIMD instructions operate on "Vector Registers" (XMM, YMM, ZMM on x86; V registers on ARM). A single instruction, like <code>vaddps</code>, adds two of these registers together, performing multiple additions simultaneously.</p>
+
+        <h3 id="understanding-cpu-vector-instruction-sets">Understanding CPU Vector Instruction Sets</h3>
+
+        <p>The landscape of SIMD is fragmented.</p>
+
+        <p><strong><code>x86_64</code>:</strong></p>
+
+        <ul>
+            <li>SSE2: Baseline for <code>x86_64</code>. 128-bit registers. Guaranteed to exist on almost any modern Intel/AMD chip.</li>
+            <li>AVX/AVX2: 256-bit registers. Introduced around 2011/2013 (Sandy Bridge/Haswell). Massive speedup for floating point.</li>
+            <li>AVX-512: 512-bit registers. Found on Skylake-X, Ice Lake, and newer server chips. Extremely powerful, but can cause CPU frequency downclocking on older implementations.</li>
+        </ul>
+
+        <p><strong>ARM (AArch64):</strong></p>
+
+        <ul>
+            <li>NEON: 128-bit registers. Standard on all 64-bit ARM CPUs (Apple Silicon, AWS Graviton). Very consistent and easy to use compared to the fractured x86 ecosystem.</li>
+            <li>SVE (Scalable Vector Extension): Variable vector lengths. Found on high-end HPC chips.</li>
+        </ul>
+
+        <h3 id="using-stdarch-for-platform-specific-intrinsics">Using std::arch for Platform-Specific Intrinsics</h3>
+
+        <p>Rust exposes raw intrinsics via <code>core::arch</code> (re-exported in <code>std::arch</code>). These functions map 1:1 to assembly instructions.</p>
+
+        <p>To use them, you must mark your function unsafe because calling an AVX instruction on a CPU that doesn't support it causes an "Illegal Instruction" crash (SIGILL).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+
+#[target_feature(enable = "avx2")]
+unsafe fn add_arrays_avx2(a: &amp;[f32], b: &amp;[f32], out: &amp;mut [f32]) {
+    // ... implementation ...
+}</code></pre>
+
+        <p>The <code>#[target_feature(enable = "...")]</code> attribute tells the compiler to generate code assuming AVX2 is available inside that function (allowing inlining of AVX2 intrinsics).</p>
+
+        <h3 id="portable-simd-with-stdsimd">Portable SIMD with std::simd</h3>
+
+        <p>Writing different code for x86 and ARM is tedious. The portable-simd project (currently nightly, under <code>std::simd</code>) abstracts this.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#![feature(portable_simd)]
+use std::simd::f32x4;
+
+fn add_portable(a: f32x4, b: f32x4) -&gt; f32x4 {
+    a + b
+}</code></pre>
+
+        <p>This compiles to <code>addps</code> on x86 and <code>fadd</code> on ARM NEON. It is the future of Rust SIMD, but for now, systems programmers often stick to stable intrinsics or crates like <code>wide</code>.</p>
+
+        <h3 id="auto-vectorization-hints-and-compiler-behavior">Auto-Vectorization Hints and Compiler Behavior</h3>
+
+        <p>The compiler tries to vectorize loops automatically. You can help it by:</p>
+
+        <ol>
+            <li>Alignment: Ensuring data is aligned (SIMD loads are faster/safer on aligned memory).</li>
+            <li>No Aliasing: Ensuring input and output slices do not overlap (or the compiler assumes they might and generates conservative scalar code).</li>
+            <li>Simple Strides: Accessing memory sequentially (i, i+1), not randomly.</li>
+            <li>Iterators: <code>slice.chunks_exact(16)</code> is easier for LLVM to vectorize than a <code>for</code> loop with manual bounds checks.</li>
+        </ol>
+
+        <h2 id="implementing-simd-algorithms">Implementing SIMD Algorithms</h2>
+
+        <p>Let's implement a vector addition manually to see the mechanics.</p>
+
+        <h3 id="vectorized-mathematical-operations">Vectorized Mathematical Operations</h3>
+
+        <p>Goal: <code>out[i] = a[i] + b[i]</code> for huge arrays.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+
+pub fn add_slices(a: &amp;[f32], b: &amp;[f32], out: &amp;mut [f32]) {
+    assert_eq!(a.len(), b.len());
+    assert_eq!(a.len(), out.len());
+
+    // Detect CPU support at runtime
+    if is_x86_feature_detected!("avx2") {
+        unsafe { add_avx2(a, b, out) }
+    } else {
+        add_scalar(a, b, out)
+    }
+}
+
+// Target-specific implementation
+#[target_feature(enable = "avx2")]
+unsafe fn add_avx2(a: &amp;[f32], b: &amp;[f32], out: &amp;mut [f32]) {
+    // Process 8 floats at a time (256 bits / 32 bits = 8)
+    let chunks_a = a.chunks_exact(8);
+    let chunks_b = b.chunks_exact(8);
+    let chunks_out = out.chunks_exact_mut(8);
+
+    // The 'remainder' (elements at the end if len is not div by 8)
+    let rem_a = chunks_a.remainder();
+    let rem_b = chunks_b.remainder();
+    let rem_out = chunks_out.into_remainder();
+
+    for ((chk_a, chk_b), chk_out) in chunks_a.zip(chunks_b).zip(chunks_out) {
+        // Load (unaligned load is safe here)
+        let va = _mm256_loadu_ps(chk_a.as_ptr());
+        let vb = _mm256_loadu_ps(chk_b.as_ptr());
+
+        // Add
+        let res = _mm256_add_ps(va, vb);
+
+        // Store
+        _mm256_storeu_ps(chk_out.as_mut_ptr(), res);
+    }
+
+    // Handle remainder (scalar fallback)
+    for i in 0..rem_a.len() {
+        rem_out[i] = rem_a[i] + rem_b[i];
+    }
+}
+
+fn add_scalar(a: &amp;[f32], b: &amp;[f32], out: &amp;mut [f32]) {
+    for i in 0..a.len() {
+        out[i] = a[i] + b[i];
+    }
+}</code></pre>
+
+        <p>This pattern, consisting of chunk processing, a SIMD loop, and remainder handling, is universal across performance-critical data processing tasks.</p>
+
+        <h3 id="simd-accelerated-string-searching">SIMD-Accelerated String Searching</h3>
+
+        <p>Text processing is a killer app for SIMD. glibc uses SSE/AVX for <code>strlen</code>, <code>memchr</code>, etc.</p>
+
+        <p>To find a byte needle in a byte slice haystack:</p>
+
+        <ol>
+            <li>Create a vector where every byte is <code>needle</code> (<code>_mm256_set1_epi8</code>).</li>
+            <li>Load a chunk of haystack.</li>
+            <li>Compare for equality (<code>_mm256_cmpeq_epi8</code>). This returns a vector of <code>0x00</code> (false) or <code>0xFF</code> (true).</li>
+            <li>Create a bitmask from the MSB of each byte (<code>_mm256_movemask_epi8</code>). This returns a <code>u32</code> where bit i is 1 if byte i matched.</li>
+            <li>If the mask is non-zero, use <code>trailing_zeros()</code> to find the index of the first match.</li>
+        </ol>
+
+        <p>This allows scanning 32 bytes in roughly 3 instructions.</p>
+
+        <h3 id="parallel-array-processing-with-packed-types">Parallel Array Processing with Packed Types</h3>
+
+        <p>You can process smaller types more densely.</p>
+
+        <ul>
+            <li><code>f32</code>: 8 per AVX register.</li>
+            <li><code>u8</code>: 32 per AVX register.</li>
+        </ul>
+
+        <p>Image processing (pixel manipulation) benefits massively.</p>
+
+        <ul>
+            <li>Brightness adjustment: Add a constant vector to the pixel vector.</li>
+            <li>Grayscale: Multiply R, G, B vectors by weights and add them.</li>
+        </ul>
+
+        <h3 id="handling-remainder-elements-in-simd-loops">Handling Remainder Elements in SIMD Loops</h3>
+
+        <p>Always handle the remainder.</p>
+
+        <ol>
+            <li>Scalar Loop: Simple, safe.</li>
+            <li>Masked Load/Store: (AVX-512 only). Load the partial chunk with a mask so out-of-bounds bytes are ignored.</li>
+            <li>Overlapping Load: Load the last vector of the array (which overlaps with the previous vector). Process it. Store it.
+                <ul>
+                    <li>Danger: This is idempotent for operations like max or OR, but incorrect for add (you would add elements twice). Only use for non-destructive search or idempotent math.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2 id="advanced-simd-techniques">Advanced SIMD Techniques</h2>
+
+        <h3 id="shuffles-permutations-and-data-rearrangement">Shuffles, Permutations, and Data Rearrangement</h3>
+
+        <p>Sometimes data is in the wrong order.</p>
+
+        <p>Struct { x, y, z } loaded into a vector looks like <code>x0 y0 z0 x1 y1 z1...</code>.</p>
+
+        <p>We want <code>x0 x1...</code> (SoA) for processing.</p>
+
+        <p>Shuffle instructions (<code>vpshufb</code>, <code>vpermps</code>) allow moving bytes around inside a register.</p>
+
+        <ul>
+            <li>Deinterleaving: Convert AoS to SoA in registers.</li>
+            <li>Table Lookup: <code>vpshufb</code> can implement a 16-entry lookup table in parallel (using the vector bytes as indices into another vector).</li>
+        </ul>
+
+        <h3 id="masked-operations-and-conditional-processing">Masked Operations and Conditional Processing</h3>
+
+        <p>SIMD hates branches. <code>if (x &gt; 0) x else 0</code> cannot be done with a jump.</p>
+
+        <p>We use "Select" (or Blend) instructions.</p>
+
+        <ol>
+            <li>Compare: <code>mask = (vec &gt; zero)</code>.</li>
+            <li>Bitwise operations: <code>result = (vec &amp; mask)</code>.
+                <ul>
+                    <li>If mask is <code>0xFF</code> (true), we keep <code>vec</code>.</li>
+                    <li>If mask is <code>0x00</code> (false), we get 0.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p>For <code>if (c) a else b</code>:</p>
+
+        <p><code>result = (a &amp; mask) | (b &amp; !mask)</code> (or specialized blend instructions).</p>
+
+        <h3 id="gather-and-scatter-operations">Gather and Scatter Operations</h3>
+
+        <p>Accessing memory non-sequentially (indirect addressing: <code>a[idx[i]]</code>) severely degrades SIMD performance.</p>
+
+        <ul>
+            <li>Gather: Load multiple elements from random addresses into a vector.</li>
+            <li>Scatter: Store vector elements to random addresses.</li>
+        </ul>
+
+        <p>AVX2 introduced <code>vpgatherdd</code>. AVX-512 introduced Scatter.</p>
+
+        <p>Warning: Gather/Scatter is often slow (micro-coded as sequential loads). Benchmarking is crucial. Often, manually loading scalars and inserting them into a vector (<code>_mm_insert_epi32</code>) is faster if the indices are predictable.</p>
+
+        <h3 id="horizontal-operations-and-reduction-patterns">Horizontal Operations and Reduction Patterns</h3>
+
+        <p>Eventually, you need a single result (e.g., sum of array).</p>
+
+        <ol>
+            <li>Vertical Phase: Accumulate into a vector <code>acc</code>. <code>acc += chunk</code>.
+                <ul>
+                    <li><code>acc</code> contains <code>[sum0, sum1, sum2, ... sum7]</code>.</li>
+                </ul>
+            </li>
+            <li>Horizontal Phase: Sum the elements of <code>acc</code>.
+                <ul>
+                    <li>There is no single instruction for this (until AVX-512).</li>
+                    <li>Hadamard Approach:
+                        <ol>
+                            <li>Permute <code>acc</code> to swap high/low 128 bits. Add.</li>
+                            <li>Permute to swap high/low 64 bits. Add.</li>
+                            <li>Permute to swap high/low 32 bits. Add.</li>
+                        </ol>
+                    </li>
+                    <li>Result is in the lowest element.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2 id="performance-considerations">Performance Considerations</h2>
+
+        <h3 id="alignment-requirements-for-simd-loadsstores">Alignment Requirements for SIMD Loads/Stores</h3>
+
+        <ul>
+            <li><code>_mm256_load_ps</code>: Requires 32-byte alignment. Crashes if unaligned.</li>
+            <li><code>_mm256_loadu_ps</code>: Unaligned. On modern CPUs (Skylake+), the penalty is negligible (unless crossing a cache line boundary).</li>
+        </ul>
+
+        <p>Recommendation: Always align your buffers to 32 (AVX) or 64 (AVX-512) bytes using <code>Vec::with_capacity</code> and custom allocators (Chapter 15) if you control allocation. Use <code>loadu</code> if dealing with external data.</p>
+
+        <h3 id="cache-friendly-simd-data-layouts">Cache-Friendly SIMD Data Layouts</h3>
+
+        <p>SIMD consumes data faster than the memory bus can provide it.</p>
+
+        <p>A simple add loop is almost always limited by memory bandwidth, not compute.</p>
+
+        <p>SIMD shines when you do a lot of work per byte loaded (e.g., convolution, cryptography, complex fractals). If you are just adding two arrays, you will hit the bandwidth wall instantly.</p>
+
+        <h3 id="fallback-implementations-for-portability">Fallback Implementations for Portability</h3>
+
+        <p>Always provide a scalar fallback.</p>
+
+        <p>Using <code>#[cfg(target_arch = ...)]</code> creates compile-time splits.</p>
+
+        <p>Using <code>is_x86_feature_detected!</code> creates runtime splits (dynamic dispatch).</p>
+
+        <p>For libraries, runtime detection is preferred so one binary works everywhere.</p>
+
+        <h3 id="benchmarking-simd-vs-scalar-code">Benchmarking SIMD vs. Scalar Code</h3>
+
+        <p>Do not assume SIMD is faster.</p>
+
+        <ol>
+            <li>Startup Overhead: Processing small arrays (<code>&lt; 100</code> elements) with SIMD might be slower due to loop peeling and setup logic.</li>
+            <li>Frequency Scaling: On older Intels, AVX-512 instructions draw so much power the CPU downclocks all cores to prevent overheating. This slows down the rest of your non-SIMD code. (Fixed in newer generations).</li>
+        </ol>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>SIMD is an exceptionally capable feature. It allows you to process gigabytes of data per second on a single core. We have learned to wield <code>std::arch</code> intrinsics, structure our loops for vectorization, and handle the tricky edge cases of alignment and remainder loops.</p>
+
+        <p>We have now covered the spectrum of systems programming: form memory layout, to concurrency, to FFI, to bare metal, and finally to vectorization.</p>
+
+        <p>In Part V, the final part of the book, we will explore advanced design patterns. We will learn to write Custom Allocators (Chapter 15) to feed our SIMD loops efficiently, use Inline Assembly (Chapter 16) for operations even intrinsics can't reach, and use Compile-Time Code Generation (Chapter 17) to unroll loops before the compiler even sees them.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="13.embedded-systems-and-no-std-programming.html">&larr; Chapter 13</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="V.advanced-design-patterns-and-optimization.html">Part V &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

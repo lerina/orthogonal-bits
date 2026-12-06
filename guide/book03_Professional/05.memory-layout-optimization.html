@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 5: Memory Layout Optimization &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="04.building-safe-abstractions-with-unsafe-code.html">&larr; Chapter 4</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="06.zero-copy-and-in-place-operations.html">Chapter 6 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 5: Memory Layout Optimization</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#structure-layout-and-padding">Structure Layout and Padding</a>
+                    <ul>
+                        <li><a href="#understanding-field-ordering-impact-on-size">Understanding Field Ordering Impact on Size</a></li>
+                        <li><a href="#rusts-automatic-reordering">Rust's Automatic Reordering</a></li>
+                        <li><a href="#reprc-reprpacked-and-repralign">[repr(C)], [repr(packed)], and [repr(align)]</a></li>
+                        <li><a href="#reordering-fields-for-optimal-cache-utilization">Reordering Fields for Optimal Cache Utilization</a></li>
+                        <li><a href="#tools-for-analyzing-struct-layouts">Tools for Analyzing Struct Layouts</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#enum-layout-optimization">Enum Layout Optimization</a>
+                    <ul>
+                        <li><a href="#discriminant-optimization-and-niche-filling">Discriminant Optimization and Niche Filling</a></li>
+                        <li><a href="#tagged-unions-vs-untagged-unions">Tagged Unions vs. Untagged Unions</a></li>
+                        <li><a href="#custom-enum-representations-for-ffi">Custom Enum Representations for FFI</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#data-oriented-design-in-rust">Data-Oriented Design in Rust</a>
+                    <ul>
+                        <li><a href="#structure-of-arrays-soa-vs-array-of-structures-aos">Structure of Arrays (SoA) vs. Array of Structures (AoS)</a></li>
+                        <li><a href="#cache-friendly-data-layouts">Cache-Friendly Data Layouts</a></li>
+                        <li><a href="#implementing-custom-dst-dynamically-sized-types">Implementing Custom DST (Dynamically Sized Types)</a></li>
+                        <li><a href="#thin-vs-wide-pointers-performance-implications">Thin vs. Wide Pointers Performance Implications</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#memory-pool-and-arena-allocators">Memory Pool and Arena Allocators</a>
+                    <ul>
+                        <li><a href="#building-a-bump-allocator-from-scratch">Building a Bump Allocator from Scratch</a></li>
+                        <li><a href="#typed-arenas-for-same-sized-objects">Typed Arenas for Same-Sized Objects</a></li>
+                        <li><a href="#region-based-memory-management">Region-Based Memory Management</a></li>
+                        <li><a href="#integrating-custom-allocators-with-collections">Integrating Custom Allocators with Collections</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In high-level application development, we often view data structures primarily in terms of their logical properties. A hash map is treated as a key-value store, and a vector is understood as a resizable array. We focus on time complexity, typically expressed using Big O notation, and assume that if an algorithm is <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> or <img src="../image/image-0-1.jpg" alt="image-0-1.jpg">, it is "fast."</p>
+
+        <p>In systems programming, logical complexity is only part of the performance equation. The physical arrangement of data in memory, often described as its "layout," frequently has a greater impact on real-world speed. Modern CPUs execute instructions at extraordinary rates, yet they are often limited by memory latency rather than computation. A single CPU cycle takes less than a nanosecond, while retrieving a cache line from main memory can take hundreds of nanoseconds. If your data layout forces the processor to stall while waiting for memory, even highly optimized assembly code will provide little practical benefit.</p>
+
+        <p>This chapter focuses on "mechanical sympathy": arranging your bytes to match the hardware's expectations. We will explore how the Rust compiler lays out structures and enums, how to override these decisions for specific performance or interoperability goals, and how to adopt Data-Oriented Design (DOD) to maximize cache utilization. We will also implement high-performance memory allocators that outperform the general-purpose system allocator by exploiting domain-specific knowledge.</p>
+
+        <h2 id="structure-layout-and-padding">Structure Layout and Padding</h2>
+
+        <p>When you define a struct in Rust, you are defining a template for a block of memory. However, the size of a struct is rarely just the sum of the sizes of its fields. To understand layout, we must understand alignment.</p>
+
+        <h3 id="understanding-field-ordering-impact-on-size">Understanding Field Ordering Impact on Size</h3>
+
+        <p>Hardware architectures place restrictions on memory addresses. A <code>u32</code> typically must be stored at an address divisible by 4. A <code>u64</code> must be at an address divisible by 8. This is "alignment." Violating alignment requirements can cause performance degradation (the CPU has to perform multiple fetches) or program termination (bus errors on ARM/SPARC).</p>
+
+        <p>To satisfy these requirements, the compiler inserts "padding bytes," which are unused regions of memory added solely to ensure that the next field begins at a valid alignment boundary.</p>
+
+        <p>Consider the following struct:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct WorstCase {
+    a: u8, // 1 byte
+    // 7 bytes padding
+    b: u64, // 8 bytes
+    c: u8, // 1 byte
+    // 7 bytes padding
+}</code></pre>
+
+        <p>The alignment of <code>WorstCase</code> is the maximum alignment of its fields, which is 8 (<code>u64</code>).</p>
+
+        <ol>
+            <li><code>a</code> is at offset 0.</li>
+            <li><code>b</code> needs 8-byte alignment. It cannot start at offset 1. The compiler inserts 7 bytes of padding. <code>b</code> starts at offset 8.</li>
+            <li><code>c</code> is at offset 16.</li>
+            <li>The struct must be tileable in an array. The total size must be a multiple of the alignment (8). Offset 17 is not a multiple of 8. The compiler adds 7 bytes of tail padding.</li>
+        </ol>
+
+        <p>Total size: 24 bytes. Useful data: 10 bytes. Overhead: 58%.</p>
+
+        <h3 id="rusts-automatic-reordering">Rust's Automatic Reordering</h3>
+
+        <p>Unlike C, Rust does not promise to preserve the order of fields in memory (unless <code>#[repr(C)]</code> is used). The Rust compiler automatically attempts to reorder fields to minimize padding. For the struct above, Rust will likely reorder it to:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Optimized {
+    b: u64, // Offset 0
+    a: u8, // Offset 8
+    c: u8, // Offset 9
+    // 6 bytes tail padding
+}</code></pre>
+
+        <p>Total size: 16 bytes. Overhead: 37%.</p>
+
+        <h3 id="reprc-reprpacked-and-repralign">[repr(C)], [repr(packed)], and [repr(align)]</h3>
+
+        <p>Sometimes, you need to override the compiler's choices. This is done via the <code>#[repr(...)]</code> attribute.</p>
+
+        <p><code>#[repr(C)]</code></p>
+
+        <p>This tells Rust to use the C standard layout rules.</p>
+
+        <ul>
+            <li>Purpose: FFI interoperability and deterministic layout.</li>
+            <li>Behavior: Fields are laid out in declaration order. Padding is inserted strictly according to C rules.</li>
+            <li>Cost: Disables automatic field reordering, potentially wasting memory.</li>
+        </ul>
+
+        <p><code>#[repr(packed)]</code></p>
+
+        <p>This forces alignment to 1 for the struct and all its fields. No padding is inserted.</p>
+
+        <ul>
+            <li>Purpose: interacting with hardware protocols, network packets, or binary file formats where bytes are tightly packed.</li>
+            <li>Danger: Creating a reference to a field of a packed struct is unsafe (and often Undefined Behavior) if the field is not aligned.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(packed)]
+struct Packed {
+    a: u8,
+    b: u32, // potentially at offset 1, unaligned!
+}
+
+let p = Packed { a: 0, b: 10 };
+// let ref_b = &amp;p.b; // ERROR: borrowing packed field is unsafe
+let val_b = p.b; // Safe: compiler generates unaligned load instructions</code></pre>
+
+        <p><code>#[repr(align(N))]</code></p>
+
+        <p>This forces the alignment of the struct to be at least N.</p>
+
+        <ul>
+            <li>Purpose: Preventing "False Sharing" in concurrent systems.</li>
+            <li>Context: False sharing occurs when two threads modify independent variables that happen to share the same CPU cache line (typically 64 bytes). The cores fight over ownership of the cache line, serializing execution.</li>
+            <li>Solution: Pad the struct to the cache line size.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(align(64))]
+struct CachePadded&lt;T&gt; {
+    value: T,
+}</code></pre>
+
+        <h3 id="reordering-fields-for-optimal-cache-utilization">Reordering Fields for Optimal Cache Utilization</h3>
+
+        <p>While Rust reorders fields to minimize size, it does not optimize for access patterns. Systems programmers often group fields based on "hotness" (frequency of access).</p>
+
+        <p><strong>Hot/Cold Splitting:</strong></p>
+
+        <p>If a struct has some fields accessed every frame (Hot) and others accessed only during initialization or error handling (Cold), interleaving them wastes cache space.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Poor Layout
+struct Entity {
+    id: u64, // Hot
+    name: String, // Cold (pointer + cap + len)
+    position: Vec3, // Hot
+    description: String, // Cold
+}</code></pre>
+
+        <p>When you load <code>position</code>, you inevitably load the <code>name</code> pointer into the cache line. If you don't read <code>name</code>, that bandwidth is wasted.</p>
+
+        <p><strong>Manual Optimization:</strong></p>
+
+        <p>Group hot fields at the start of the struct.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Entity {
+    // Hot Cache Line
+    id: u64,
+    position: Vec3,
+    velocity: Vec3,
+
+    // Cold Region (likely in next cache line)
+    name: String,
+    description: String,
+}</code></pre>
+
+        <h3 id="tools-for-analyzing-struct-layouts">Tools for Analyzing Struct Layouts</h3>
+
+        <p>Do not guess padding. Measure it.</p>
+
+        <ol>
+            <li><code>cargo-inspect</code> (or <code>cargo +nightly rustc -- -Z print-type-sizes</code>):
+                This prints the exact layout chosen by the compiler, showing offsets and padding.</li>
+            <li><code>std::mem::offset_of!</code> (unstable) or <code>memoffset</code> crate:
+                Use this to assert layouts in tests.</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::mem::{size_of, align_of};
+
+#[test]
+fn verify_layout() {
+    assert_eq!(size_of::&lt;Entity&gt;(), 64);
+    assert_eq!(align_of::&lt;Entity&gt;(), 8);
+}</code></pre>
+
+        <h2 id="enum-layout-optimization">Enum Layout Optimization</h2>
+
+        <p>Rust enums are "tagged unions." They store a "discriminant" (an integer tag indicating which variant holds data) and a union of the variants' fields.</p>
+
+        <p>Size = Size of Discriminant + Size of Largest Variant + Padding.</p>
+
+        <h3 id="discriminant-optimization-and-niche-filling">Discriminant Optimization and Niche Filling</h3>
+
+        <p>The default discriminant is usually an integer (<code>isize</code>, <code>u8</code>, etc.). The compiler tries to be efficient. If you have 4 variants, it might use a <code>u8</code>.</p>
+
+        <p><strong>Niche Optimization:</strong></p>
+
+        <p>This is one of Rust's most powerful zero-cost abstractions. A "niche" is a bit pattern that represents an invalid state for a type.</p>
+
+        <ul>
+            <li><code>&amp;T</code>: Cannot be null (<code>0x0</code>). Niche is <code>0x0</code>.</li>
+            <li><code>bool</code>: Must be 0 or 1. Niches are <code>2..255</code>.</li>
+            <li><code>NonZeroU32</code>: Cannot be 0. Niche is 0.</li>
+        </ul>
+
+        <p>If an enum contains a type with a niche, the compiler can store the discriminant inside that niche, consuming no extra space.</p>
+
+        <p><strong>The Classic Example: <code>Option&lt;&amp;T&gt;</code></strong></p>
+
+        <ul>
+            <li><code>None</code>: Discriminant is 0.</li>
+            <li><code>Some(&amp;T)</code>: Discriminant is implicitly encoded because the pointer is non-null.</li>
+            <li>Result: <code>sizeof(Option&lt;&amp;T&gt;) == sizeof(&amp;T)</code>. It is a zero-overhead abstraction.</li>
+        </ul>
+
+        <p><strong>The <code>Option&lt;NonNull&lt;T&gt;&gt;</code> Optimization</strong></p>
+
+        <p>When building custom unsafe data structures, you often use raw pointers.</p>
+
+        <ul>
+            <li><code>Option&lt;*mut T&gt;</code>: Size is <code>2 * usize</code> (Pointer + Tag). Raw pointers can be null, so there is no niche.</li>
+            <li><code>Option&lt;NonNull&lt;T&gt;&gt;</code>: Size is <code>1 * usize</code>. <code>NonNull</code> asserts non-nullity, restoring the niche optimization.</li>
+        </ul>
+
+        <p>Always use <code>NonNull&lt;T&gt;</code> instead of <code>*mut T</code> in structs if the pointer is conceptually owning or strictly non-null. It saves memory and improves cache density.</p>
+
+        <h3 id="tagged-unions-vs-untagged-unions">Tagged Unions vs. Untagged Unions</h3>
+
+        <p>Sometimes, for C interoperability, you need a C-style union (untagged). Rust provides the <code>union</code> keyword.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(C)]
+union FloatInt {
+    f: f32,
+    i: u32,
+}</code></pre>
+
+        <p>Accessing fields of a union is unsafe because the compiler cannot know which variant is active. This effectively allows type punning (interpreting bits of one type as another). While <code>std::mem::transmute</code> is often used for this, union allows doing it in place without moving values.</p>
+
+        <h3 id="custom-enum-representations-for-ffi">Custom Enum Representations for FFI</h3>
+
+        <p>To pass enums to C, you must control the size of the tag.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(u8)]
+enum Status {
+    Ok = 0,
+    Err = 1,
+}</code></pre>
+
+        <p>This ensures <code>Status</code> is exactly 1 byte. You can use <code>u32</code>, <code>i32</code>, etc., to match the C enum size (which is usually <code>int</code>, but compiler-dependent).</p>
+
+        <h2 id="data-oriented-design-in-rust">Data-Oriented Design in Rust</h2>
+
+        <p>Object-Oriented Programming (OOP) encourages encapsulating data with behavior. It leads to "Array of Structures" (AoS) layouts: <code>Vec&lt;Player&gt;</code>, where <code>Player</code> contains position, health, velocity, etc.</p>
+
+        <p>Data-Oriented Design (DOD) argues that the CPU does not care about your "Player" object. It cares about data streams. If you are updating the positions of 10,000 players, the CPU wants a stream of positions, not a stream of mixed position-health-name-inventory blobs.</p>
+
+        <h3 id="structure-of-arrays-soa-vs-array-of-structures-aos">Structure of Arrays (SoA) vs. Array of Structures (AoS)</h3>
+
+        <p>AoS (Array of Structures):</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Particle {
+    x: f32,
+    y: f32,
+    alive: bool,
+    color: u32,
+}
+let particles: Vec&lt;Particle&gt;;</code></pre>
+
+        <ul>
+            <li>Update Loop: <code>p.x += vx</code>.</li>
+            <li>Memory Access: Load <code>x</code> (4 bytes). Skip <code>y</code>, <code>alive</code>, <code>color</code> (12 bytes). Load next <code>x</code>.</li>
+            <li>Cache Utilization: ~25%. We load cache lines full of data we don't need for the physics update.</li>
+        </ul>
+
+        <p>SoA (Structure of Arrays):</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Particles {
+    x: Vec&lt;f32&gt;,
+    y: Vec&lt;f32&gt;,
+    alive: Vec&lt;bool&gt;,
+    color: Vec&lt;u32&gt;,
+}</code></pre>
+
+        <ul>
+            <li>Update Loop: <code>x[i] += vx</code>.</li>
+            <li>Memory Access: Load <code>x[i]</code>. Next <code>x</code> is immediately adjacent.</li>
+            <li>Cache Utilization: ~100%.</li>
+        </ul>
+
+        <h3 id="cache-friendly-data-layouts">Cache-Friendly Data Layouts</h3>
+
+        <p>SoA is better for SIMD. If you have <code>Vec&lt;f32&gt;</code>, you can load 8 floats into an AVX register in one instruction. With AoS, you have to perform "gather" operations, which are significantly slower.</p>
+
+        <p>However, SoA is annoying to write. Resizing requires resizing 4 vectors. Indexed deletion requires swap-remove on 4 vectors.</p>
+
+        <p><strong>SoA with Generics:</strong></p>
+
+        <p>There are crates (like <code>soa_derive</code>) that generate the SoA struct for you. But manually, you can build a columnar storage system.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Column&lt;T&gt; {
+    data: Vec&lt;T&gt;,
+}
+
+struct Database {
+    positions: Column&lt;Vec3&gt;,
+    healths: Column&lt;f32&gt;,
+}</code></pre>
+
+        <h3 id="implementing-custom-dst-dynamically-sized-types">Implementing Custom DST (Dynamically Sized Types)</h3>
+
+        <p>Rust allows defining types whose size is not known at compile time. Slices (<code>[T]</code>) and trait objects (<code>dyn Trait</code>) are the common ones, but you can define your own. This allows creating structs where the header and the array data are in a single allocation (better locality than <code>Vec</code>, which is a pointer to the heap).</p>
+
+        <p>This is the "Tail Slice" pattern.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(C)] // Required for DST tail
+struct InlineHeader&lt;T&gt; {
+    len: usize,
+    capacity: usize,
+    // The last field is a DST
+    data: [T], 
+}</code></pre>
+
+        <p>You cannot create this on the stack. You must manually allocate memory and cast the pointer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::alloc::{alloc, Layout};
+
+impl&lt;T&gt; InlineHeader&lt;T&gt; {
+    unsafe fn new(len: usize) -&gt; *mut Self {
+        // Calculate layout: Header size + (len * sizeof(T))
+        let (layout, _) = Layout::new::&lt;InlineHeader&lt;T&gt;&gt;() // Uses the static part size
+            .extend(Layout::array::&lt;T&gt;(len).unwrap())
+            .unwrap();
+
+        let ptr = alloc(layout);
+
+        // Construct the fat pointer
+        let slice_ptr = std::ptr::slice_from_raw_parts_mut(ptr as *mut T, len);
+        slice_ptr as *mut Self
+    }
+}</code></pre>
+
+        <p>This pattern is used extensively in high-performance engines to avoid pointer indirection.</p>
+
+        <h3 id="thin-vs-wide-pointers-performance-implications">Thin vs. Wide Pointers Performance Implications</h3>
+
+        <p>Standard DSTs use "fat pointers" (16 bytes: address + length).</p>
+
+        <ul>
+            <li>Pros: Safe, easy access to length.</li>
+            <li>Cons: Double the size of a register. Passing them strictly in registers is harder.</li>
+        </ul>
+
+        <p>If you control the layout (like in the <code>InlineHeader</code> above), you can store the length inside the allocation. This allows you to pass a "thin pointer" (8 bytes) to the struct. The function reads the length from <code>ptr-&gt;len</code>.</p>
+
+        <ul>
+            <li>Pros: Pointer fits in one register. Smaller memory footprint for referencing objects.</li>
+            <li>Cons: Requires unsafe to dereference. Dereferencing is two loads (load ptr, then load len) instead of having len available immediately.</li>
+        </ul>
+
+        <h2 id="memory-pool-and-arena-allocators">Memory Pool and Arena Allocators</h2>
+
+        <p>The default system allocator (<code>malloc</code>/<code>free</code>) is a generalist. It handles allocations of any size, from any thread, in any order. To do this, it incurs overhead: locking, metadata headers, fragmentation logic.</p>
+
+        <p>In systems programming, we often know more about our allocation patterns.</p>
+
+        <ul>
+            <li>"I will allocate 1000 tiny objects and free them all at once."</li>
+            <li>"I need 1 million particles of exactly 64 bytes."</li>
+        </ul>
+
+        <p>For these cases, custom allocators order of magnitude faster.</p>
+
+        <h3 id="building-a-bump-allocator-from-scratch">Building a Bump Allocator from Scratch</h3>
+
+        <p>A Bump Allocator (or Linear Allocator) is the fastest possible allocator.</p>
+
+        <ul>
+            <li>Algorithm: <code>ptr = current; current += size; return ptr;</code></li>
+            <li>Deallocation: No individual deallocation. <code>current = start</code> resets everything at once.</li>
+            <li>Use Case: Per-frame temporary data, AST nodes during compilation.</li>
+        </ul>
+
+        <p>Implementation Walkthrough:</p>
+
+        <p>We need a block of memory and a pointer. We use <code>UnsafeCell</code> for interior mutability because allocation modifies the pointer even via a shared reference.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::cell::UnsafeCell;
+use std::alloc::{alloc, dealloc, Layout};
+use std::ptr::NonNull;
+
+pub struct BumpAlloc {
+    start: NonNull&lt;u8&gt;,
+    current: UnsafeCell&lt;usize&gt;,
+    capacity: usize,
+    layout: Layout,
+}
+
+impl BumpAlloc {
+    pub fn new(size: usize, align: usize) -&gt; Self {
+        let layout = Layout::from_size_align(size, align).unwrap();
+        unsafe {
+            let ptr = alloc(layout);
+            if ptr.is_null() { std::alloc::handle_alloc_error(layout); }
+            Self {
+                start: NonNull::new_unchecked(ptr),
+                current: UnsafeCell::new(0),
+                capacity: size,
+                layout,
+            }
+        }
+    }
+
+    // Returns a raw pointer. The lifetime is tied to &amp;self.
+    pub fn alloc&lt;T&gt;(&amp;self, val: T) -&gt; &amp;mut T {
+        let layout = Layout::new::&lt;T&gt;();
+        unsafe {
+            let offset = *self.current.get();
+
+            // Align the offset up
+            let align_offset = (offset + layout.align() - 1) &amp; !(layout.align() - 1);
+            let new_offset = align_offset + layout.size();
+
+            if new_offset &gt; self.capacity {
+                panic!("Bump allocator OOM");
+            }
+
+            *self.current.get() = new_offset;
+
+            let ptr = self.start.as_ptr().add(align_offset) as *mut T;
+            ptr.write(val);
+            &amp;mut *ptr
+        }
+    }
+
+    pub fn reset(&amp;mut self) {
+        *self.current.get_mut() = 0;
+    }
+}
+
+impl Drop for BumpAlloc {
+    fn drop(&amp;mut self) {
+        unsafe { dealloc(self.start.as_ptr(), self.layout); }
+    }
+}</code></pre>
+
+        <p>This allocator runs in typically 3-5 CPU instructions. Compare that to <code>malloc</code>, which takes hundreds. Note that drop implies we only free the backing chunk; we do not call <code>Drop</code> on the objects allocated inside. Bump allocated objects usually must be <code>Copy</code> or trivial to drop. If they manage resources, you need a mechanism to track their destructors.</p>
+
+        <h3 id="typed-arenas-for-same-sized-objects">Typed Arenas for Same-Sized Objects</h3>
+
+        <p>If you need to allocate and free individual objects efficiently, a "Free List" or "Pool" allocator is best.</p>
+
+        <ul>
+            <li>Structure: A linked list of free blocks.</li>
+            <li>Alloc: Pop head of list. If empty, allocate new chunk.</li>
+            <li>Free: Push pointer onto head of list.</li>
+            <li>Performance: <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> alloc, <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> free. Excellent locality (reusing hot cache lines).</li>
+        </ul>
+
+        <p>Rust's ownership model makes intrusive linked lists (where the free node is stored inside the unallocated memory) tricky. The standard pattern is a <code>Vec&lt;Entry&lt;T&gt;&gt;</code> where <code>Entry</code> is an enum:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum Entry&lt;T&gt; {
+    Occupied(T),
+    Free(usize), // Index of next free slot
+}</code></pre>
+
+        <p>This is a "Generational Arena" pattern. It provides memory safety (no dangling pointers) by using indices instead of pointers, and solves the ABA problem by adding a "generation" counter to the index.</p>
+
+        <h3 id="region-based-memory-management">Region-Based Memory Management</h3>
+
+        <p>Region-based memory management (like the Bump Allocator) ties the lifetime of objects to the lifetime of the "region" (allocator).</p>
+
+        <p>This maps perfectly to Rust lifetimes.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process_frame&lt;'a&gt;(arena: &amp;'a BumpAlloc) {
+    let temp_obj: &amp;'a mut Object = arena.alloc(Object::new());
+    // ... use temp_obj ...
+} // temp_obj is effectively freed here when arena is reset/dropped</code></pre>
+
+        <p>The compiler prevents use-after-free because the references returned by <code>alloc</code> are bound to the lifetime of <code>arena</code>. You cannot return <code>temp_obj</code> from the function if <code>arena</code> is a local variable.</p>
+
+        <h3 id="integrating-custom-allocators-with-collections">Integrating Custom Allocators with Collections</h3>
+
+        <p>Rust's Allocator API (currently nightly) allows parametrizing standard collections with custom allocators.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#![feature(allocator_api)]
+use std::vec::Vec;
+
+let bump = BumpAlloc::new(1024, 8);
+// A vector that stores its data in our stack-based bump allocator!
+let mut v: Vec&lt;i32, &amp;BumpAlloc&gt; = Vec::new_in(&amp;bump);</code></pre>
+
+        <p>Until this stabilizes, you have two choices:</p>
+
+        <ol>
+            <li>Use crates like <code>bumpalo</code> which provide their own collection implementations.</li>
+            <li>Build specialized collections that are hardcoded to your specific allocator logic (e.g., a <code>FixedCapacityVec</code> that lives inside a pre-allocated buffer).</li>
+        </ol>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>Memory layout is a choice. You can choose the default layout and accept the padding and cache misses, or you can take control.</p>
+
+        <p>We have learned how <code>repr(C)</code> and <code>repr(align)</code> allow us to dictate terms to the compiler. We have seen how <code>Option&lt;NonNull&lt;T&gt;&gt;</code> uses niche optimization to disappear. We have explored Data-Oriented Design, realizing that splitting structs into arrays can completely change CPU throughput. Finally, we built a custom allocator, proving that managing memory manually can be safe, idiomatic, and drastically faster than the system defaults.</p>
+
+        <p>In the next chapter, we will push our performance optimization further by eliminating copies entirely. We will explore "Zero-Copy" techniques, <code>MaybeUninit</code>, and how to manipulate data without ever moving it.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="04.building-safe-abstractions-with-unsafe-code.html">&larr; Chapter 4</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="06.zero-copy-and-in-place-operations.html">Chapter 6 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

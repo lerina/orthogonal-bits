@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 19: Building Production Systems &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="18.performance-patterns-and-anti-patterns.html">&larr; Chapter 18</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="20.case-studies-in-systems-programming.html">Chapter 20 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 19: Building Production Systems</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#api-design-for-performance">API Design for Performance</a>
+                    <ul>
+                        <li><a href="#zero-cost-abstraction-principles-in-api-design">Zero-Cost Abstraction Principles in API Design</a></li>
+                        <li><a href="#minimizing-allocations-at-api-boundaries">Minimizing Allocations at API Boundaries</a></li>
+                        <li><a href="#providing-both-ergonomic-and-performant-interfaces">Providing Both Ergonomic and Performant Interfaces</a></li>
+                        <li><a href="#versioning-and-backwards-compatibility">Versioning and Backwards Compatibility</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#error-handling-in-high-performance-code">Error Handling in High-Performance Code</a>
+                    <ul>
+                        <li><a href="#result-vs-panic-in-hot-paths">Result vs. panic in Hot Paths</a></li>
+                        <li><a href="#error-code-strategies-for-ffi-and-no-std">Error Code Strategies for FFI and No-Std</a></li>
+                        <li><a href="#custom-error-types-with-minimal-overhead">Custom Error Types with Minimal Overhead</a></li>
+                    </ul>
+                </li>
+                <li><a href="#logging-and-telemetry-without-performance-impact">Logging and Telemetry Without Performance Impact</a></li>
+                <li>
+                    <a href="#testing-unsafe-and-concurrent-code">Testing Unsafe and Concurrent Code</a>
+                    <ul>
+                        <li><a href="#property-based-testing-with-proptest">Property-Based Testing with proptest</a></li>
+                        <li><a href="#loom-for-exhaustive-concurrency-testing">Loom for Exhaustive Concurrency Testing</a></li>
+                        <li><a href="#miri-for-undefined-behavior-detection">Miri for Undefined Behavior Detection</a></li>
+                        <li><a href="#fuzzing-unsafe-code-with-cargo-fuzz">Fuzzing Unsafe Code with cargo-fuzz</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#production-hardening">Production Hardening</a>
+                    <ul>
+                        <li><a href="#graceful-degradation-under-load">Graceful Degradation Under Load</a></li>
+                        <li><a href="#resource-limits-and-backpressure-mechanisms">Resource Limits and Backpressure Mechanisms</a></li>
+                        <li><a href="#monitoring-and-observability-for-rust-services">Monitoring and Observability for Rust Services</a></li>
+                        <li><a href="#crash-reporting-and-retrospective-debugging">Crash Reporting and Retrospective Debugging</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent 18 chapters in the engine room. We have optimized memory layouts, written inline assembly, and debugged race conditions in lock-free queues. Now, we ascend to the bridge.</p>
+
+        <p>Building a production system is about more than raw speed. It is about reliability, observability, and maintainability. A system that processes 1 million requests per second but crashes once an hour is useless. A system that is theoretically fast but impossible to debug is a liability.</p>
+
+        <p>This chapter integrates our low-level knowledge into high-level architecture. We will explore API design that enforces zero-cost abstractions, error handling strategies that don't allocate on the hot path, and hardening techniques that keep your service functional when the network experiences extreme loads.</p>
+
+        <h2 id="api-design-for-performance">API Design for Performance</h2>
+
+        <p>An API is a contract. A well-designed systems API intuitively guides the user toward success, where the most efficient and correct approach is also the easiest and most natural path to take.</p>
+
+        <h3 id="zero-cost-abstraction-principles-in-api-design">Zero-Cost Abstraction Principles in API Design</h3>
+
+        <p>Don't force allocations.</p>
+
+        <p>If your function takes <code>String</code>, you force an allocation. If it takes <code>&amp;str</code>, you allow slices. If it takes <code>Cow&lt;str&gt;</code>, you allow both without penalty.</p>
+
+        <p><strong>Generic over Ownership:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bad
+fn process(data: Vec&lt;u8&gt;) { ... }
+
+// Good
+fn process&lt;T: AsRef&lt;[u8]&gt;&gt;(data: T) { ... }</code></pre>
+
+        <p>This allows <code>process(vec)</code>, <code>process(&amp;vec)</code>, <code>process(&amp;slice)</code>, and <code>process(array)</code>. The compiler monomorphizes the optimal version for each.</p>
+
+        <p><strong>Builder Pattern for Configuration:</strong></p>
+
+        <p>Constructing complex system components (like an HTTP client) often involves many optional parameters. Use the Builder pattern to separate configuration (cold path) from execution (hot path). Compute derived values (lookup tables, pre-allocated buffers) in the <code>.build()</code> step.</p>
+
+        <h3 id="minimizing-allocations-at-api-boundaries">Minimizing Allocations at API Boundaries</h3>
+
+        <p><strong>Caller-Provided Buffers:</strong></p>
+
+        <p>Instead of returning <code>Vec&lt;u8&gt;</code>, accept <code>&amp;mut [u8]</code> (or a generic buffer trait). This allows the caller to reuse buffers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Allocating API
+fn compress(input: &amp;[u8]) -&gt; Vec&lt;u8&gt;;
+
+// Zero-Alloc API
+fn compress(input: &amp;[u8], output: &amp;mut [u8]) -&gt; Result&lt;usize, Error&gt;;</code></pre>
+
+        <p><strong>Iterators over Collections:</strong></p>
+
+        <p>Return <code>impl Iterator&lt;Item = ...&gt;</code> instead of <code>Vec&lt;...&gt;</code>. This allows streaming processing and lazy evaluation.</p>
+
+        <h3 id="providing-both-ergonomic-and-performant-interfaces">Providing Both Ergonomic and Performant Interfaces</h3>
+
+        <p>Sometimes the zero-alloc API is painful to use. Provide layers.</p>
+
+        <ol>
+            <li>Core API: <code>unsafe</code>, raw pointers, no checks. (Internal)</li>
+            <li>Systems API: Safe, <code>&amp;mut [u8]</code> buffers, <code>Result</code>. (Public)</li>
+            <li>Easy API: <code>String</code>, <code>Vec</code>, panics on logic errors. (Public wrapper)</li>
+        </ol>
+
+        <p>The "Easy API" calls the "Systems API", which might call the "Core API". Advanced users can peel back the layers.</p>
+
+        <h3 id="versioning-and-backwards-compatibility">Versioning and Backwards Compatibility</h3>
+
+        <p>In systems programming, ABI stability matters.</p>
+
+        <ul>
+            <li><strong>C-Compatible:</strong> If you expose a dynamic library (<code>cdylib</code>), use <code>#[repr(C)]</code> structs and <code>extern "C"</code> functions. Never change the layout of public structs.</li>
+            <li><strong>SemVer:</strong> Rust libraries follow Semantic Versioning. Adding a field to a struct is a breaking change unless the struct is <code>#[non_exhaustive]</code> or has a private field preventing direct instantiation.</li>
+        </ul>
+
+        <h2 id="error-handling-in-high-performance-code">Error Handling in High-Performance Code</h2>
+
+        <p><code>Result&lt;T, E&gt;</code> is the idiomatic way to handle errors. However, constructing <code>E</code> can be expensive.</p>
+
+        <h3 id="result-vs-panic-in-hot-paths">Result vs. panic in Hot Paths</h3>
+
+        <p>Rule: Panic only on bugs (invariant violations). Return <code>Result</code> for runtime conditions (I/O errors, bad input).</p>
+
+        <p>In a hot loop, checking <code>Result</code> (branching) is usually negligible compared to the work being done. However, constructing the error is costly if it involves string formatting or backtrace capture.</p>
+
+        <h3 id="error-code-strategies-for-ffi-and-no-std">Error Code Strategies for FFI and No-Std</h3>
+
+        <p>If you are writing <code>no_std</code> or FFI code, you can't return complex enums easily.</p>
+
+        <ul>
+            <li><strong>Integer Codes:</strong> Return <code>i32</code> (0 = OK, negative = error). Map these to an enum in the Rust wrapper.</li>
+            <li><strong>Thread-Local Error:</strong> Store detailed error info in a <code>thread_local!</code> static, return a simple code, and provide a <code>get_last_error()</code> function (like <code>errno</code> or <code>GetLastError</code>).</li>
+        </ul>
+
+        <h3 id="custom-error-types-with-minimal-overhead">Custom Error Types with Minimal Overhead</h3>
+
+        <p>Standard <code>anyhow::Error</code> or <code>Box&lt;dyn Error&gt;</code> allocates.</p>
+
+        <p>For high-performance libraries, define a custom enum:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug, Copy, Clone)]
+pub enum FastError {
+    InvalidInput,
+    BufferTooSmall,
+    Io,
+}</code></pre>
+
+        <p>This fits in a register (if small) or is trivial to copy. It has no heap allocation.</p>
+
+        <p><strong>Deferred Formatting:</strong></p>
+
+        <p>Don't <code>format!("Error: {}", val)</code> inside the error variant. Store <code>val</code> in the enum. Implement <code>Display</code> to format it only when the user actually prints it (which is the cold path).</p>
+
+        <h2 id="logging-and-telemetry-without-performance-impact">Logging and Telemetry Without Performance Impact</h2>
+
+        <p>Logging is slow. Writing to stdout/disk involves syscalls and locking.</p>
+
+        <ul>
+            <li><strong>Level Checks:</strong> <code>log::info!</code> checks an atomic integer ("is info enabled?") before formatting arguments. This is fast.</li>
+            <li><strong>Structured Logging (<code>tracing</code>):</strong> Records typed values rather than formatting strings immediately.</li>
+            <li><strong>Asynchronous Logging:</strong> The logging macro pushes the event to a lock-free queue. A background thread pops events, formats them, and writes to disk. This removes I/O latency from the worker thread.</li>
+        </ul>
+
+        <h2 id="testing-unsafe-and-concurrent-code">Testing Unsafe and Concurrent Code</h2>
+
+        <p>Testing ensures correctness. In systems programming, "correctness" includes thread safety and crash resistance.</p>
+
+        <h3 id="property-based-testing-with-proptest">Property-Based Testing with proptest</h3>
+
+        <p>Unit tests check one input. Property tests check thousands.</p>
+
+        <p>Define a property: "For any string s, decode(encode(s)) == s."</p>
+
+        <p><code>proptest</code> generates random strings (including empty, huge, unicode, non-unicode) to break your code. This is essential for parsers and codecs.</p>
+
+        <h3 id="loom-for-exhaustive-concurrency-testing">Loom for Exhaustive Concurrency Testing</h3>
+
+        <p>Concurrency bugs are non-deterministic. A race condition might happen once in a million runs.</p>
+
+        <p><code>loom</code> is a testing harness for concurrent code. It replaces <code>std::sync</code> primitives (<code>Atomic</code>, <code>Mutex</code>, <code>thread::spawn</code>) with mocked versions.</p>
+
+        <p>It explores all possible interleavings of threads. If a race condition exists, <code>loom</code> will find it deterministically.</p>
+
+        <h3 id="miri-for-undefined-behavior-detection">Miri for Undefined Behavior Detection</h3>
+
+        <p>We covered <code>Miri</code> in Chapter 4. Run it in CI. It detects UB that doesn't crash but corrupts logic (like invalid stacked borrows).</p>
+
+        <h3 id="fuzzing-unsafe-code-with-cargo-fuzz">Fuzzing Unsafe Code with cargo-fuzz</h3>
+
+        <p>Fuzzing uses coverage-guided input generation (<code>libFuzzer</code>) to find inputs that crash your program.</p>
+
+        <ul>
+            <li>Target: Unsafe APIs, parsers, FFI boundaries.</li>
+            <li>Process: Run the fuzzer for days. It will find the one byte sequence that triggers a buffer overflow in your "safe" wrapper.</li>
+        </ul>
+
+        <h2 id="production-hardening">Production Hardening</h2>
+
+        <p>Your code is fast and correct. Now make it indestructible.</p>
+
+        <h3 id="graceful-degradation-under-load">Graceful Degradation Under Load</h3>
+
+        <p>When requests exceed capacity:</p>
+
+        <ol>
+            <li><strong>Queue:</strong> Latency spikes.</li>
+            <li><strong>Drop:</strong> Drop new requests immediately (Load Shedding).</li>
+            <li><strong>Degrade:</strong> Return lower-quality results (e.g., search top 10% instead of 100%).</li>
+        </ol>
+
+        <p>Implementing Backpressure (Chapter 10) is non-negotiable.</p>
+
+        <h3 id="resource-limits-and-backpressure-mechanisms">Resource Limits and Backpressure Mechanisms</h3>
+
+        <ul>
+            <li><strong>Memory:</strong> Use bounded channels. Use arenas with fixed capacities. Enforce <code>ulimit</code> at the OS level.</li>
+            <li><strong>File Descriptors:</strong> Monitor open files. Fail gracefully if <code>EMFILE</code> occurs.</li>
+            <li><strong>Time:</strong> Set timeouts on everything. An unbounded wait is a leak waiting to happen.</li>
+        </ul>
+
+        <h3 id="monitoring-and-observability-for-rust-services">Monitoring and Observability for Rust Services</h3>
+
+        <p>You cannot fix what you cannot see.</p>
+
+        <ul>
+            <li><strong>Metrics:</strong> Counters (requests/sec), Gauges (queue depth), Histograms (latency distribution). Use <code>metrics</code> or <code>prometheus</code> crates.</li>
+            <li><strong>Tracing:</strong> Distributed tracing (<code>tracing</code> + <code>OpenTelemetry</code>) allows visualizing a request's journey across microservices and async tasks.</li>
+        </ul>
+
+        <h3 id="crash-reporting-and-retrospective-debugging">Crash Reporting and Retrospective Debugging</h3>
+
+        <p>When it crashes (and it will), you need to know why.</p>
+
+        <ul>
+            <li><strong>Panic Hooks:</strong> <code>std::panic::set_hook</code>. Log the backtrace to a file or send it to Sentry.</li>
+            <li><strong>Core Dumps:</strong> Enable core dumps on Linux (<code>ulimit -c unlimited</code>). Analyze with <code>gdb</code> or <code>lldb</code>. Rust debug symbols allow inspecting variables in the core dump.</li>
+        </ul>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>Building a production system is the act of balancing conflicting constraints. We want zero-copy, but we need safe APIs. We want maximum throughput, but we need observability overhead. We want complexity (for speed), but we need maintainability.</p>
+
+        <p>The principles in this chapter, including layered APIs, allocation-free error paths, rigorous property testing, and deep observability, transform a collection of isolated optimizations into a cohesive and professionally engineered system.</p>
+
+        <p>In the final chapter, Chapter 20, we will synthesize everything. We will walk through four case studies of real-world systems: a high-performance HTTP server, a custom memory allocator, a lock-free data structure, and an async runtime component. We will see how every technique in this book applies to solving actual problems.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="18.performance-patterns-and-anti-patterns.html">&larr; Chapter 18</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="20.case-studies-in-systems-programming.html">Chapter 20 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix C: SIMD Instruction Reference &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* ----- TABLE STYLING (per-file addition) ----- */
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+        th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid #333; vertical-align: top; }
+        th { background: #1e1e1e; color: #f0f0f0; font-weight: 600; }
+        body.light-mode th { background: #eee; color: #111; }
+        body.light-mode th, body.light-mode td { border-bottom-color: #ccc; }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="appendix-b-platform-specific-system-programming.html">&larr; Appendix B</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="appendix-d-optimization-techniques-quick-reference.html">Appendix D &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Appendix C: SIMD Instruction Reference</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#instruction-set-availability-by-cpu">Instruction Set Availability by CPU</a></li>
+                <li><a href="#common-operation-patterns">Common Operation Patterns</a></li>
+                <li><a href="#cross-platform-intrinsics-guide">Cross-Platform Intrinsics Guide</a></li>
+                <li><a href="#performance-characteristics">Performance Characteristics</a></li>
+                <li><a href="#debugging-simd-code">Debugging SIMD Code</a></li>
+            </ul>
+        </nav>
+
+        <p>Single Instruction, Multiple Data (SIMD) is the primary method for extracting parallelism from a single CPU core. This appendix serves as a quick reference for the available instruction sets on <code>x86_64</code> and AArch64 (ARM64), along with common usage patterns in Rust.</p>
+
+        <h2 id="instruction-set-availability-by-cpu">Instruction Set Availability by CPU</h2>
+
+        <p>When writing SIMD code, you must know what the target CPU supports.</p>
+
+        <p><strong><code>x86_64</code> Extensions</strong></p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Extension</th>
+                    <th>Registers</th>
+                    <th>Width</th>
+                    <th>Introduced</th>
+                    <th>Key Features</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>SSE2</td>
+                    <td>XMM0-15</td>
+                    <td>128-bit</td>
+                    <td>Pentium 4</td>
+                    <td>Integer/Float math. Baseline for <code>x86_64</code>.</td>
+                </tr>
+                <tr>
+                    <td>SSSE3</td>
+                    <td>XMM</td>
+                    <td>128-bit</td>
+                    <td>Core 2</td>
+                    <td>Shuffle (<code>pshufb</code>), Align.</td>
+                </tr>
+                <tr>
+                    <td>SSE4.1</td>
+                    <td>XMM</td>
+                    <td>128-bit</td>
+                    <td>Penryn</td>
+                    <td>Blend, Min/Max, Rounding.</td>
+                </tr>
+                <tr>
+                    <td>AVX</td>
+                    <td>YMM0-15</td>
+                    <td>256-bit</td>
+                    <td>Sandy Bridge</td>
+                    <td>Floating point width doubling.</td>
+                </tr>
+                <tr>
+                    <td>AVX2</td>
+                    <td>YMM</td>
+                    <td>256-bit</td>
+                    <td>Haswell</td>
+                    <td>Integer width doubling, Gather, Permute.</td>
+                </tr>
+                <tr>
+                    <td>AVX-512</td>
+                    <td>ZMM0-31</td>
+                    <td>512-bit</td>
+                    <td>Skylake-X</td>
+                    <td>32 registers, Masking, Scatter, Compress/Expand.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p><strong>AArch64 Extensions</strong></p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Extension</th>
+                    <th>Registers</th>
+                    <th>Width</th>
+                    <th>Key Features</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>NEON</td>
+                    <td>V0-31</td>
+                    <td>128-bit</td>
+                    <td>Baseline for AArch64. Integer/Float/Double.</td>
+                </tr>
+                <tr>
+                    <td>SVE</td>
+                    <td>Z0-31</td>
+                    <td>Variable</td>
+                    <td>Scalable Vector Extension (128 to 2048 bits).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h2 id="common-operation-patterns">Common Operation Patterns</h2>
+
+        <p>SIMD instructions often have cryptic names (<code>_mm256_mpsadbw_epu8</code>). It helps to map them to logical operations.</p>
+
+        <p><strong>Initialization</strong></p>
+
+        <ul>
+            <li>Broadcast: Replicate one value across the vector.
+                <ul>
+                    <li>x86: <code>_mm256_set1_epi32(10)</code></li>
+                    <li>ARM: <code>vdupq_n_s32(10)</code></li>
+                </ul>
+            </li>
+            <li>Zero:
+                <ul>
+                    <li>x86: <code>_mm256_setzero_si256()</code></li>
+                    <li>ARM: <code>vdupq_n_s32(0)</code></li>
+                </ul>
+            </li>
+        </ul>
+
+        <p><strong>Arithmetic</strong></p>
+
+        <ul>
+            <li>Add/Sub/Mul: Standard element-wise math.</li>
+            <li>Saturating Math: Instead of overflowing, clamp to MIN/MAX. Essential for pixel processing.
+                <ul>
+                    <li>x86: <code>_mm_adds_epu8</code></li>
+                    <li>ARM: <code>vqaddq_u8</code></li>
+                </ul>
+            </li>
+            <li>Horizontal Add: Sum all elements in a vector. Usually slow; requires shuffles.</li>
+        </ul>
+
+        <p><strong>Comparison</strong></p>
+
+        <p>Comparisons return a "mask" vector where elements are all 1s (true) or all 0s (false).</p>
+
+        <ul>
+            <li>x86: <code>_mm256_cmpeq_epi32</code> -&gt; Returns <code>0xFFFFFFFF</code> or <code>0x00000000</code>.</li>
+            <li>ARM: <code>vceqq_s32</code> -&gt; Returns mask.</li>
+        </ul>
+
+        <p><strong>Bit Manipulation</strong></p>
+
+        <ul>
+            <li>Movemask: Extract the most significant bit of each element into a generic integer (<code>u32</code>). Crucial for control flow (finding termination bytes).
+                <ul>
+                    <li>x86: <code>_mm256_movemask_epi8</code></li>
+                    <li>ARM: Harder. Requires <code>shrn</code>, <code>mov</code> sequence.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <h2 id="cross-platform-intrinsics-guide">Cross-Platform Intrinsics Guide</h2>
+
+        <p>Rust's <code>std::arch</code> module organizes intrinsics by architecture.</p>
+
+        <p><strong><code>x86_64</code> (<code>std::arch::x86_64</code>)</strong></p>
+
+        <p>Types: <code>__m128</code> (<code>f32</code>), <code>__m128d</code> (<code>f64</code>), <code>__m128i</code> (integer). 256/512 variants use <code>__m256</code>....</p>
+
+        <p>Naming Convention:</p>
+
+        <p><code>_mm[width]_[operation]_[suffix]</code></p>
+
+        <ul>
+            <li>width: Empty (128), 256, 512.</li>
+            <li>operation: <code>add</code>, <code>sub</code>, <code>load</code>, <code>store</code>.</li>
+            <li>suffix:
+                <ul>
+                    <li><code>ps</code>: Packed Single (<code>f32</code>)</li>
+                    <li><code>pd</code>: Packed Double (<code>f64</code>)</li>
+                    <li><code>epi8/16/32/64</code>: Extended Packed Integer (signed/unsigned is usually implied by the op).</li>
+                    <li><code>epu8</code>: Unsigned integer (rare, usually for saturating math).</li>
+                    <li><code>si128/256</code>: Generic bits.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <p>Example:</p>
+
+        <p><code>_mm256_add_epi32</code>: AVX (256), Add, Integer, 32-bit elements.</p>
+
+        <p><strong>AArch64 (<code>std::arch::aarch64</code>)</strong></p>
+
+        <p>Types: <code>int32x4_t</code>, <code>float32x4_t</code>, <code>uint8x16_t</code>.</p>
+
+        <p>Naming Convention:</p>
+
+        <p><code>v[op][modifier]q_[type]</code></p>
+
+        <ul>
+            <li><code>v</code>: Vector.</li>
+            <li><code>op</code>: <code>add</code>, <code>sub</code>.</li>
+            <li>modifier: <code>q</code> (saturating), <code>p</code> (pairwise).</li>
+            <li><code>q</code>: Quad-word (128-bit). If missing, it's 64-bit (D registers).</li>
+            <li>type: <code>s32</code> (signed 32), <code>u8</code>, <code>f32</code>.</li>
+        </ul>
+
+        <p>Example:</p>
+
+        <p><code>vaddq_s32</code>: Vector Add, 128-bit (Quad), Signed 32-bit integers.</p>
+
+        <h2 id="performance-characteristics">Performance Characteristics</h2>
+
+        <p><strong>Latency vs. Throughput</strong></p>
+
+        <ul>
+            <li>Latency: Cycles to complete one instruction.</li>
+            <li>Throughput: Instructions per cycle (Reciprocal Throughput).</li>
+        </ul>
+
+        <p>Example (Skylake):</p>
+
+        <ul>
+            <li><code>vaddps</code> (Add <code>f32</code>): Latency 4, Throughput 0.5 (2 per cycle).</li>
+            <li><code>vdivps</code> (Div <code>f32</code>): Latency 11, Throughput 3 (1 every 3 cycles).</li>
+        </ul>
+
+        <p>Division is expensive. Multiply by reciprocal (<code>vmulps</code>) if precision allows.</p>
+
+        <p><strong>Penalty Domains</strong></p>
+
+        <p>Crossing domains costs cycles.</p>
+
+        <ul>
+            <li>Integer &lt;-&gt; Float: Using a float instruction on an integer domain vector adds latency (bypass delay).</li>
+            <li>AVX &lt;-&gt; SSE: Mixing VEX-encoded (AVX) and legacy (SSE) instructions causes costly state transitions on older CPUs (Haswell/Broadwell). Always compile with <code>-C target-feature=+avx</code> if using AVX intrinsics to ensure the compiler upgrades everything to VEX.</li>
+        </ul>
+
+        <h2 id="debugging-simd-code">Debugging SIMD Code</h2>
+
+        <ol>
+            <li><strong>Print:</strong> You cannot <code>println!</code> a <code>__m256i</code>. Cast it to an array:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>let v: __m256i = ...;
+let arr: [i32; 8] = std::mem::transmute(v);
+println!("{:?}", arr);</code></pre>
+            </li>
+            <li><strong>Assembly Inspection:</strong> Use <code>cargo asm</code>. Ensure the compiler isn't generating scalar fallback loops because of missed optimization hints.</li>
+            <li><strong>Miri:</strong> <code>Miri</code> supports many SIMD intrinsics and can detect alignment violations in load/store.</li>
+        </ol>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="appendix-b-platform-specific-system-programming.html">&larr; Appendix B</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="appendix-d-optimization-techniques-quick-reference.html">Appendix D &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

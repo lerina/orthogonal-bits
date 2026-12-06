@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 6: Zero-Copy and In-Place Operations &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="05.memory-layout-optimization.html">&larr; Chapter 5</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="07.advanced-trait-implementations-and-generic-programming.html">Chapter 7 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 6: Zero-Copy and In-Place Operations</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#understanding-zero-copy-techniques">Understanding Zero-Copy Techniques</a>
+                    <ul>
+                        <li><a href="#avoiding-unnecessary-allocations-and-memcpy-operations">Avoiding Unnecessary Allocations and Memcpy Operations</a></li>
+                        <li><a href="#maybeuninit-for-uninitialized-memory">MaybeUninit for Uninitialized Memory</a></li>
+                        <li><a href="#placement-new-patterns">Placement New Patterns</a></li>
+                        <li><a href="#working-with-uninitialized-memory">Working with Uninitialized Memory</a></li>
+                        <li><a href="#maybeuninituninit-and-initialization-protocols">MaybeUninit::uninit() and Initialization Protocols</a></li>
+                        <li><a href="#partial-initialization-strategies">Partial Initialization Strategies</a></li>
+                        <li><a href="#maybeuninit-arrays-and-slice-operations">MaybeUninit Arrays and Slice Operations</a></li>
+                        <li><a href="#converting-to-initialized-types-safely">Converting to Initialized Types Safely</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#string-and-slice-manipulation">String and Slice Manipulation</a>
+                    <ul>
+                        <li><a href="#zero-copy-string-parsing-techniques">Zero-Copy String Parsing Techniques</a></li>
+                        <li><a href="#unsafe-string-operations-from-utf8-unchecked">Unsafe String Operations: from_utf8_unchecked</a></li>
+                        <li><a href="#cow-clone-on-write-for-minimal-allocations">Cow (Clone on Write) for Minimal Allocations</a></li>
+                        <li><a href="#rope-data-structures-for-efficient-editing">Rope Data Structures for Efficient Editing</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#buffer-management-patterns">Buffer Management Patterns</a>
+                    <ul>
+                        <li><a href="#ring-buffers-and-circular-queues">Ring Buffers and Circular Queues</a></li>
+                        <li><a href="#zero-copy-io-with-vectored-readswrites">Zero-Copy I/O with Vectored Reads/Writes</a></li>
+                        <li><a href="#memory-mapped-files-for-large-data-sets">Memory-Mapped Files for Large Data Sets</a></li>
+                        <li><a href="#shared-memory-between-processes">Shared Memory Between Processes</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we optimized the static layout of data in memory. We ensured that our structures are tightly packed, cache-friendly, and aligned to hardware boundaries. However, a perfect layout is useless if we spend half our CPU cycles moving that data from one location to another.</p>
+
+        <p>The act of copying memory, commonly performed through <code>memcpy</code>, is a hidden but significant factor in systems performance. It occurs frequently, remains invisible to the borrow checker, and can be more expensive than it appears. Copying a single 4KB page may seem trivial in isolation, but in a high-throughput network server handling millions of requests per second, repeated memory copies can accumulate into substantial latency and reduced throughput.</p>
+
+        <p>"Zero-Copy" is the discipline of manipulating data without moving it. It involves processing network packets directly in the kernel's buffers, parsing strings by referencing the original bytes rather than creating new <code>String</code> allocations, and initializing large structures directly in their final destination on the heap to avoid stack overflows.</p>
+
+        <p>This chapter explores the advanced techniques required to eliminate copies. We will master <code>MaybeUninit</code> to handle uninitialized memory, learn the dangerous art of placement new, and implement buffer management strategies that keep data stationary while the logic flows around it.</p>
+
+        <h2 id="understanding-zero-copy-techniques">Understanding Zero-Copy Techniques</h2>
+
+        <p>To optimize copies, we must first understand where they come from. In Rust, copies happen implicitly.</p>
+
+        <h3 id="avoiding-unnecessary-allocations-and-memcpy-operations">Avoiding Unnecessary Allocations and Memcpy Operations</h3>
+
+        <p>In high-level languages, "copying" usually implies cloning an object (deep copy). In Rust/C++, "moving" is also a copy (shallow copy).</p>
+
+        <p>When you write:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let a = LargeStruct::new();
+let b = a; // Move</code></pre>
+
+        <p>Semantically, <code>a</code> is invalidated. Mechanically, the bytes of <code>a</code> are copied (via <code>memcpy</code> or inline register moves) to <code>b</code>.</p>
+
+        <p>The compiler's "Copy Elision" (Return Value Optimization - RVO) is powerful but fragile. It works well for returning values from functions, but it struggles with:</p>
+
+        <ol>
+            <li>Function Arguments: Passing a large struct by value often forces a copy into the callee's stack frame.</li>
+            <li>Struct Composition: Moving a struct into a field of another struct often triggers a copy.</li>
+            <li>Debug Builds: Optimization passes that remove copies are often disabled in debug mode, making performance analysis tricky.</li>
+        </ol>
+
+        <p>The Strategy:</p>
+
+        <ol>
+            <li>Pass by Reference: Use <code>&amp;</code> and <code>&amp;mut</code> aggressively.</li>
+            <li>Box Early: If an object is large, heap-allocate it immediately (<code>Box::new</code>) and move the pointer, not the data.</li>
+            <li>Destructuring: Move only the fields you need, not the whole struct.</li>
+        </ol>
+
+        <h3 id="maybeuninit-for-uninitialized-memory">MaybeUninit for Uninitialized Memory</h3>
+
+        <p>Safe Rust requires all variables to be initialized before use.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let x: i32;
+if condition {
+    x = 10;
+}
+// println!("{}", x); // Error: possibly uninitialized</code></pre>
+
+        <p>This is good for safety, but bad for performance when allocating arrays.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Allocates [i32; 1000], fills with 0s (memset)
+let mut buf = vec![0; 1000]; 
+// Overwrite with actual data
+file.read(&amp;mut buf)?;</code></pre>
+
+        <p>We pay for the initialization (<code>memset</code>) even though we immediately overwrite it. For small buffers, this is negligible. For multi-gigabyte buffers, it is a disaster.</p>
+
+        <p><code>std::mem::MaybeUninit&lt;T&gt;</code> is the intrinsic wrapper that tells the compiler: "I am managing the initialization state of this memory manually."</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::mem::MaybeUninit;
+
+// Stack allocation without initialization overhead
+let mut buf: [MaybeUninit&lt;u8&gt;; 1000] = unsafe { MaybeUninit::uninit().assume_init() };</code></pre>
+
+        <p>Note: The above array creation pattern for stack arrays is actually tricky in Rust versions prior to 1.50 due to array initialization limitations. We will explore the correct patterns in the next section.</p>
+
+        <h3 id="placement-new-patterns">Placement New Patterns</h3>
+
+        <p>A classic problem in systems programming is creating an object that is too large for the stack.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Big { data: [u8; 1024 * 1024 * 8] } // 8MB
+
+fn main() {
+    // CRASH: Stack Overflow
+    let b = Box::new(Big { data: [0; 1024 * 1024 * 8] });
+}</code></pre>
+
+        <p>Why does this crash? <code>Box::new(x)</code> takes <code>x</code> by value.</p>
+
+        <ol>
+            <li>Allocation of <code>Big</code> happens on the stack (8MB).</li>
+            <li><code>Box::new</code> allocates 8MB on the heap.</li>
+            <li><code>memcpy</code> from stack to heap.</li>
+        </ol>
+
+        <p>On a standard thread stack (2MB), step 1 crashes the program immediately.</p>
+
+        <p>Rust does not yet have stable "Placement New" syntax (e.g., <code>box Big { ... }</code>). We must emulate it.</p>
+
+        <p>The Solution: Initialize on Heap</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::alloc::{alloc, Layout};
+use std::ptr;
+
+unsafe {
+    let layout = Layout::new::&lt;Big&gt;();
+    let ptr = alloc(layout) as *mut Big;
+
+    // We now have a pointer to uninitialized heap memory.
+    // We must initialize it WITHOUT creating a 'Big' on the stack.
+
+    // Valid for arrays of primitives/Copy types:
+    ptr::write_bytes(ptr as *mut u8, 0, layout.size()); // memset
+
+    let b = Box::from_raw(ptr);
+}</code></pre>
+
+        <p>This avoids the stack completely.</p>
+
+        <p><strong>In-Place Initialization with <code>ptr::write</code></strong></p>
+
+        <p>When initializing memory manually, you cannot use assignment (<code>*ptr = val</code>). Assignment in Rust compiles to <code>drop(*ptr); *ptr = val;</code>.</p>
+
+        <p>If <code>*ptr</code> is uninitialized memory, <code>drop(*ptr)</code> will try to free random garbage addresses, causing a segfault or heap corruption.</p>
+
+        <p>You must use <code>std::ptr::write(ptr, val)</code>. This intrinsic performs the move without dropping the destination.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut x = MaybeUninit::&lt;String&gt;::uninit();
+unsafe {
+    // *x.as_mut_ptr() = String::from("Hello"); // BAD: Drops uninit memory
+    ptr::write(x.as_mut_ptr(), String::from("Hello")); // GOOD
+}</code></pre>
+
+        <h3 id="working-with-uninitialized-memory">Working with Uninitialized Memory</h3>
+
+        <p>Handling <code>MaybeUninit</code> correctly is one of the most common challenges in unsafe Rust.</p>
+
+        <h3 id="maybeuninituninit-and-initialization-protocols">MaybeUninit::uninit() and Initialization Protocols</h3>
+
+        <p><code>MaybeUninit&lt;T&gt;</code> is a union of <code>T</code> and <code>()</code>. It has the same size and alignment as <code>T</code>, but it does not require initialization.</p>
+
+        <p>The state of <code>MaybeUninit</code> is not tracked by the compiler. You must implement a protocol to track it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct DelayedBuffer&lt;T&gt; {
+    data: Vec&lt;MaybeUninit&lt;T&gt;&gt;,
+    initialized_count: usize,
+}</code></pre>
+
+        <p>In this struct, the invariant is that indices <code>0..initialized_count</code> contain valid <code>T</code>, and <code>initialized_count..data.capacity()</code> contain uninitialized memory.</p>
+
+        <h3 id="partial-initialization-strategies">Partial Initialization Strategies</h3>
+
+        <p>When initializing an array element-by-element, a panic can be catastrophic.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn fill_array() {
+    let mut data: [MaybeUninit&lt;String&gt;; 10] = unsafe { MaybeUninit::uninit().assume_init() };
+
+    for i in 0..10 {
+        // Suppose this panics on i=5
+        unsafe { ptr::write(data[i].as_mut_ptr(), generate_string()); }
+    }
+}</code></pre>
+
+        <p>If <code>generate_string()</code> panics at <code>i=5</code>, the stack unwinds. The variable <code>data</code> is dropped. But <code>MaybeUninit</code> does not drop its contents. The strings at <code>0..5</code> are leaked.</p>
+
+        <p>If we had used a <code>Vec</code>, the <code>Vec</code> destructor would know only to drop the initialized elements. With raw <code>MaybeUninit</code> on the stack, we are responsible for cleanup.</p>
+
+        <p><strong>Correct Pattern: Guard Struct</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Guard&lt;'a, T&gt; {
+    slice: &amp;'a mut [MaybeUninit&lt;T&gt;],
+    init_len: usize,
+}
+
+impl&lt;'a, T&gt; Drop for Guard&lt;'a, T&gt; {
+    fn drop(&amp;mut self) {
+        // Drop all fully initialized elements if we unwind
+        for i in 0..self.init_len {
+            unsafe { self.slice[i].assume_init_drop(); }
+        }
+    }
+}</code></pre>
+
+        <h3 id="maybeuninit-arrays-and-slice-operations">MaybeUninit Arrays and Slice Operations</h3>
+
+        <p>Rust 1.55+ stabilized strict rules for <code>MaybeUninit</code> arrays. You cannot assume an array <code>[MaybeUninit&lt;T&gt;; N]</code> is initialized just because <code>MaybeUninit</code> itself doesn't need initialization.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Creating an uninitialized array safely
+let mut array: [MaybeUninit&lt;i32&gt;; 1000] = unsafe { MaybeUninit::uninit().assume_init() };</code></pre>
+
+        <p>Wait, isn't <code>assume_init()</code> dangerous?</p>
+
+        <p>For <code>MaybeUninit</code>, <code>assume_init()</code> returns the content. Since the content is <code>MaybeUninit</code> (which handles uninit data), this specific incantation allows creating an array of "wrappers around uninitialized data."</p>
+
+        <p>However, the preferred modern approach is references:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::mem::MaybeUninit;
+
+// Get a slice of uninitialized memory from a Vec
+let mut vec = Vec::with_capacity(1000);
+let uninit_slice: &amp;mut [MaybeUninit&lt;i32&gt;] = vec.spare_capacity_mut();
+
+// Initialize
+uninit_slice[0].write(10);
+uninit_slice[1].write(20);
+
+// Mark as initialized in the Vec
+unsafe { vec.set_len(2); }</code></pre>
+
+        <p>This <code>spare_capacity_mut</code> API is the idiomatic zero-copy way to interact with <code>Vec</code> buffers.</p>
+
+        <h3 id="converting-to-initialized-types-safely">Converting to Initialized Types Safely</h3>
+
+        <p>Once you have initialized the memory, you need to transmute <code>&amp;[MaybeUninit&lt;T&gt;]</code> to <code>&amp;[T]</code>.</p>
+
+        <p>Before standard library stabilization of <code>slice::assume_init</code>, this required <code>std::mem::transmute</code>, which is dangerous because the compiler cannot easily check sizes of slices.</p>
+
+        <p>Now, use the safer cast:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let init_slice: &amp;[i32] = unsafe {
+    // SAFETY: We verified initialization up to len 2
+    std::mem::transmute(&amp;uninit_slice[0..2])
+};</code></pre>
+
+        <p>Or better, use <code>MaybeUninit::slice_assume_init_ref(slice)</code>.</p>
+
+        <h2 id="string-and-slice-manipulation">String and Slice Manipulation</h2>
+
+        <p>Text processing is often the bottleneck in web servers and parsers. Safe Rust's <code>String</code> ensures UTF-8 validity and owns its data. Systems programming often requires bypassing both for performance.</p>
+
+        <h3 id="zero-copy-string-parsing-techniques">Zero-Copy String Parsing Techniques</h3>
+
+        <p>Consider parsing an HTTP request: <code>GET /index.html HTTP/1.1</code>.</p>
+
+        <p>Naive approach:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let method = request[0..3].to_string(); // Allocates "GET"
+let path = request[4..15].to_string(); // Allocates "/index.html"</code></pre>
+
+        <p>This is extremely slow. We want to return references to the original buffer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Request&lt;'a&gt; {
+    method: &amp;'a str,
+    path: &amp;'a str,
+}</code></pre>
+
+        <p>This is standard Rust. But what if the data comes from a file reader that reuses a buffer? We can't hold a reference to it.</p>
+
+        <p>Self-Referential Structs:</p>
+
+        <p>Rust hates structs where one field points to another field (buffer owner and headers references).</p>
+
+        <p>Solutions:</p>
+
+        <ol>
+            <li>Indices: Store <code>(start, end) usize</code> instead of <code>&amp;str</code>.</li>
+            <li><code>ouroboros</code> / <code>rental</code>: Crates that use unsafe macros to allow self-reference.</li>
+            <li>Unsafe Pointer Logic: Store raw pointers and implement <code>Request</code> such that it exposes a safe API.</li>
+        </ol>
+
+        <h3 id="unsafe-string-operations-from-utf8-unchecked">Unsafe String Operations: from_utf8_unchecked</h3>
+
+        <p>Rust <code>String</code> and <code>str</code> are guaranteed to be UTF-8. <code>std::str::from_utf8(&amp;[u8])</code> scans the entire slice (<img src="../image/image-0-1.jpg" alt="image-0-1.jpg">) to validate this.</p>
+
+        <p>If you are reading data you know is ASCII (like a protocol header you just generated), this scan is wasted cycles.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let bytes = b"Hello World";
+unsafe {
+    // SAFETY: Byte literal is strictly ASCII, which is valid UTF-8.
+    let s = std::str::from_utf8_unchecked(bytes);
+}</code></pre>
+
+        <p><strong>Danger:</strong></p>
+
+        <p>If you violate this (e.g., allow invalid UTF-8 into a <code>str</code>), safe methods like <code>s.chars()</code> or regex engines may panic or enter infinite loops. It is Undefined Behavior to have an invalid <code>str</code>.</p>
+
+        <h3 id="cow-clone-on-write-for-minimal-allocations">Cow (Clone on Write) for Minimal Allocations</h3>
+
+        <p><code>std::borrow::Cow</code> is an enum:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub enum Cow&lt;'a, B&gt; where B: 'a + ToOwned + ?Sized {
+    Borrowed(&amp;'a B),
+    Owned(&lt;B as ToOwned&gt;::Owned),
+}</code></pre>
+
+        <p>This is essential for parsers that modify text occasionally.</p>
+
+        <p>Example: Unescaping a JSON string.</p>
+
+        <ul>
+            <li>"hello" -&gt; No escapes. Return <code>Cow::Borrowed("hello")</code>. Zero allocation.</li>
+            <li>"line\n" -&gt; Has escape. Create new <code>String</code> "line\n". Return <code>Cow::Owned</code>.</li>
+        </ul>
+
+        <p>This gives you the best of both worlds: zero-copy for the happy path, allocation only when necessary.</p>
+
+        <h3 id="rope-data-structures-for-efficient-editing">Rope Data Structures for Efficient Editing</h3>
+
+        <p>If you are building a text editor, <code>String</code> (a contiguous buffer) is <img src="../image/image-0-1.jpg" alt="image-0-1.jpg"> for insertion/deletion in the middle.</p>
+
+        <p>A Rope is a tree structure where leaf nodes contain small string slices. Concatenation is <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> (creating a new parent node). Insertion is <img src="../image/image-0-2.jpg" alt="image-0-2.jpg"> (splitting a leaf).</p>
+
+        <p>While Rust's standard library doesn't have a Rope, crates like <code>ropey</code> provide them. They rely heavily on unsafe code to manage the tree nodes and handle the fragmented memory layout while exposing a safe <code>Iterator</code> interface.</p>
+
+        <h2 id="buffer-management-patterns">Buffer Management Patterns</h2>
+
+        <p>In I/O heavy applications, <code>malloc</code> and <code>free</code> overhead dominates. We want to allocate a buffer once and reuse it forever.</p>
+
+        <h3 id="ring-buffers-and-circular-queues">Ring Buffers and Circular Queues</h3>
+
+        <p>A fixed-size circular buffer is ideal for queues (producer-consumer).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct RingBuf&lt;T&gt; {
+    buf: Vec&lt;MaybeUninit&lt;T&gt;&gt;,
+    read: usize,
+    write: usize,
+    mask: usize, // Capacity - 1 (must be power of 2)
+}</code></pre>
+
+        <p>The Contiguous Slice Problem:</p>
+
+        <p>A ring buffer wraps around. The "logical" data might be <code>[tail...end]</code> and <code>[start...head]</code>. Standard Rust slices <code>&amp;[T]</code> must be contiguous.</p>
+
+        <p>You cannot return a single <code>&amp;[T]</code> for a wrapped ring buffer.</p>
+
+        <p>Solution 1: <code>(&amp;[T], &amp;[T])</code></p>
+
+        <p>Return two slices. The caller must handle the split.</p>
+
+        <p>Solution 2: Virtual Memory Logic (Unsafe)</p>
+
+        <p>Map the same physical memory pages to two adjacent virtual address ranges.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>Virtual Address: [ A B C D ][ A B C D ]</code></pre>
+
+        <p>If the ring buffer is at A, and wraps around, the contiguous virtual memory looks like <code>... C D A B ...</code>.</p>
+
+        <p>This allows returning a true <code>&amp;[T]</code> slice across the wrap boundary. This is an advanced technique used in high-performance network drivers.</p>
+
+        <h3 id="zero-copy-io-with-vectored-readswrites">Zero-Copy I/O with Vectored Reads/Writes</h3>
+
+        <p>System calls are expensive. Calling <code>write</code> 10 times for 10 small strings is inefficient. Copying them into one big buffer is also inefficient.</p>
+
+        <p>Vectored I/O (<code>writev</code> / <code>readv</code>) allows passing an array of pointers (an "IO Vector") to the kernel.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::io::IoSlice;
+use std::io::Write;
+
+let prefix = b"HEAD / HTTP/1.1\r\n";
+let headers = b"Content-Length: 10\r\n\r\n";
+let body = b"0123456789";
+
+let ios = [
+    IoSlice::new(prefix),
+    IoSlice::new(headers),
+    IoSlice::new(body),
+];
+
+// One syscall, zero userspace copies.
+socket.write_vectored(&amp;ios)?;</code></pre>
+
+        <p>The Rust standard library supports this via the <code>Write::write_vectored</code> trait method.</p>
+
+        <h3 id="memory-mapped-files-for-large-data-sets">Memory-Mapped Files for Large Data Sets</h3>
+
+        <p>For massive files (databases, large indexes), <code>std::fs::read</code> is inefficient because it copies data from kernel page cache to userspace.</p>
+
+        <p><code>mmap</code> (Memory Map) maps the file directly into the process's virtual address space. Reads become direct pointer dereferences. The OS handles paging the file in and out of RAM.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use memmap2::MmapOptions; // Crate needed, std doesn't expose mmap directly
+
+let file = File::open("big_data.db")?;
+let mmap = unsafe { MmapOptions::new().map(&amp;file)? };
+
+// Access bytes like a slice
+let byte = mmap[1024]; // Direct memory access</code></pre>
+
+        <p><strong>Safety Warning:</strong></p>
+
+        <p><code>mmap</code> is fundamentally unsafe in Rust if the file can be modified by another process. If the file is truncated while you have a slice reference to it, accessing that memory triggers a SIGBUS (hardware fault), which Rust cannot catch with <code>panic!</code>. It terminates the process.</p>
+
+        <h3 id="shared-memory-between-processes">Shared Memory Between Processes</h3>
+
+        <p>Zero-copy isn't just about one process. It's about inter-process communication (IPC).</p>
+
+        <p>Unix Domain Sockets allow passing file descriptors.</p>
+
+        <p>Shared Memory (<code>shm_open</code>) allows two processes to map the same physical RAM pages.</p>
+
+        <p>In Rust, this requires careful synchronization. Standard <code>Mutex</code> won't work because it stores the lock state in the process's local virtual address space (unless configured as process-shared, which <code>std::sync::Mutex</code> is not). You need raw atomic integers (<code>AtomicU32</code>) inside the shared memory segment or OS-level semaphores.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>The fastest code is the code that never runs. The fastest memory copy is the one that never happens.</p>
+
+        <p>In this chapter, we stepped away from the safety of <code>Clone</code> and entered the realm of ownership transfer via pointers. We learned:</p>
+
+        <ul>
+            <li>How to use <code>MaybeUninit</code> to allocate without initializing.</li>
+            <li>How <code>ptr::write</code> is essential for initializing memory without triggering invalid drops.</li>
+            <li>How to parse strings without allocation using <code>&amp;str</code> and <code>Cow</code>.</li>
+            <li>How to use the OS effectively with Vectored I/O and <code>mmap</code>.</li>
+        </ul>
+
+        <p>These techniques reduce the "mechanical sympathy" gap between your logic and the hardware.</p>
+
+        <p>In the next chapter, we will tackle the final barrier of single-threaded optimization: Traits. We will explore how to implement advanced traits unsafely, how <code>Send</code> and <code>Sync</code> actually work, and how to use Generic Programming to generate specialized, zero-cost assembly for every use case.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="05.memory-layout-optimization.html">&larr; Chapter 5</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="07.advanced-trait-implementations-and-generic-programming.html">Chapter 7 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

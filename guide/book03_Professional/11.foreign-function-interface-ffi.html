@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 11: Foreign Function Interface (FFI) &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* ----- TABLE STYLING (per-file addition) ----- */
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+        th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid #333; vertical-align: top; }
+        th { background: #1e1e1e; color: #f0f0f0; font-weight: 600; }
+        body.light-mode th { background: #eee; color: #111; }
+        body.light-mode th, body.light-mode td { border-bottom-color: #ccc; }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="10.asynchronous-runtime-internals.html">&larr; Chapter 10</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="12.operating-system-interfaces.html">Chapter 12 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 11: Foreign Function Interface (FFI)</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#calling-c-from-rust">Calling C from Rust</a>
+                    <ul>
+                        <li><a href="#declaring-external-functions">Declaring External Functions</a></li>
+                        <li><a href="#handling-c-types">Handling C Types</a></li>
+                        <li><a href="#memory-ownership-across-ffi-boundaries">Memory Ownership Across FFI Boundaries</a></li>
+                        <li><a href="#error-handling-with-errno-and-return-codes">Error Handling with Errno and Return Codes</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#exposing-rust-to-c">Exposing Rust to C</a>
+                    <ul>
+                        <li><a href="#creating-c-compatible-apis">Creating C-Compatible APIs</a></li>
+                        <li><a href="#handling-callbacks-from-c-code">Handling Callbacks from C Code</a></li>
+                        <li><a href="#passing-and-returning-complex-types">Passing and Returning Complex Types</a></li>
+                        <li><a href="#building-shared-libraries">Building Shared Libraries</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#advanced-ffi-patterns">Advanced FFI Patterns</a>
+                    <ul>
+                        <li><a href="#opaque-pointer-types-for-encapsulation">Opaque Pointer Types for Encapsulation</a></li>
+                        <li><a href="#converting-between-c-strings-and-rust-strings">Converting Between C Strings and Rust Strings</a></li>
+                        <li><a href="#working-with-variadic-functions">Working with Variadic Functions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#bindgen-and-build-integration">Bindgen and Build Integration</a>
+                    <ul>
+                        <li><a href="#automatically-generating-rust-bindings-with-bindgen">Automatically Generating Rust Bindings with Bindgen</a></li>
+                        <li><a href="#writing-buildrs-for-cc-compilation">Writing build.rs for C/C++ Compilation</a></li>
+                        <li><a href="#linking-static-and-dynamic-libraries">Linking Static and Dynamic Libraries</a></li>
+                        <li><a href="#cross-compilation-and-platform-specific-builds">Cross-Compilation and Platform-Specific Builds</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>The Rust ecosystem is rich, but it is not an island. A systems programmer rarely has the luxury of working in a pure Rust environment. You will need to integrate with existing C libraries, expose your high-performance Rust components to C or Python applications, or interface directly with operating system APIs that are defined in C header files.</p>
+
+        <p>This boundary is the "Foreign Function Interface" (FFI). It is the boundary where the safety guarantees of Rust end and the unregulated domain of raw pointers begins.</p>
+
+        <p>Crossing the FFI boundary has costs, both in performance and in cognitive complexity. A function call across an FFI boundary generally prevents inlining. Types must be converted or precisely defined to match C ABIs. Allowing panics to unwind across FFI boundaries results in undefined behavior.</p>
+
+        <p>This chapter is a manual for safe diplomacy with C. We will learn to call C functions without leaking memory, to expose Rust APIs that feel native to C developers, and to automate the drudgery of binding generation using <code>bindgen</code>. We will also explore advanced patterns for zero-copy data sharing between languages.</p>
+
+        <h2 id="calling-c-from-rust">Calling C from Rust</h2>
+
+        <p>To call a C function, you must first tell Rust that it exists. This is done using an <code>extern "C"</code> block.</p>
+
+        <h3 id="declaring-external-functions">Declaring External Functions</h3>
+
+        <p>Suppose we want to call the C standard library function <code>abs</code>, which computes the absolute value of an integer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::os::raw::c_int;
+
+#[link(name = "c")] // Links against libc (on Linux/macOS)
+extern "C" {
+    fn abs(input: c_int) -&gt; c_int;
+}
+
+fn main() {
+    unsafe {
+        let result = abs(-10);
+        println!("Absolute value: {}", result);
+    }
+}</code></pre>
+
+        <p><strong>Key Elements:</strong></p>
+
+        <ol>
+            <li><code>extern "C"</code>: This specifies the ABI (Application Binary Interface). It tells the Rust compiler how to pass arguments (registers vs. stack) and how to handle return values.</li>
+            <li><code>#[link(...)]</code>: This tells the linker which library file (<code>.so</code>, <code>.dll</code>, <code>.a</code>) contains the symbol <code>abs</code>.</li>
+            <li><code>unsafe</code>: Calling a foreign function is always unsafe. The Rust compiler cannot verify that the C function handles the input correctly or that it doesn't corrupt memory.</li>
+        </ol>
+
+        <h3 id="handling-c-types">Handling C Types</h3>
+
+        <p>Rust types do not map 1:1 to C types. <code>int</code> in C might be 16, 32, or 64 bits depending on the architecture. <code>char</code> in C is a signed or unsigned byte, whereas <code>char</code> in Rust is a 32-bit Unicode scalar value.</p>
+
+        <p>Always use the types from <code>std::os::raw</code> (or <code>std::ffi</code> in newer Rust versions) or <code>libc</code> crate to ensure portability.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>C Type</th>
+                    <th>Rust Equivalent</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>void</code></td>
+                    <td><code>std::ffi::c_void</code></td>
+                </tr>
+                <tr>
+                    <td><code>char</code></td>
+                    <td><code>std::os::raw::c_char</code> (u8 or i8)</td>
+                </tr>
+                <tr>
+                    <td><code>int</code></td>
+                    <td><code>std::os::raw::c_int</code></td>
+                </tr>
+                <tr>
+                    <td><code>size_t</code></td>
+                    <td><code>usize</code></td>
+                </tr>
+                <tr>
+                    <td><code>uint32_t</code></td>
+                    <td><code>u32</code></td>
+                </tr>
+                <tr>
+                    <td><code>float</code></td>
+                    <td><code>c_float</code> (f32)</td>
+                </tr>
+                <tr>
+                    <td><code>double</code></td>
+                    <td><code>c_double</code> (f64)</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p><strong>Structs:</strong></p>
+
+        <p>To pass a struct to C, it must have a C-compatible memory layout.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[repr(C)] // Crucial! Without this, Rust reorders fields.
+struct Point {
+    x: f32,
+    y: f32,
+}
+
+extern "C" {
+    fn move_point(p: *mut Point);
+}</code></pre>
+
+        <h3 id="memory-ownership-across-ffi-boundaries">Memory Ownership Across FFI Boundaries</h3>
+
+        <p>The hardest part of FFI is ownership. C has no concept of move semantics or lifetimes.</p>
+
+        <p><strong>Pattern 1: Rust Owns, C Borrows</strong></p>
+
+        <p>Rust allocates memory and passes a pointer to C. C reads/writes it but does not free it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut data = vec![1, 2, 3];
+unsafe {
+    c_function(data.as_mut_ptr(), data.len());
+}
+// data is dropped here automatically by Rust. Safe.</code></pre>
+
+        <p><strong>Pattern 2: C Owns, Rust Allocates</strong></p>
+
+        <p>Rust creates an object and hands it to C. C is responsible for destroying it later (by calling a Rust destructor function).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let my_obj = Box::new(MyStruct::new());
+let ptr = Box::into_raw(my_obj); // Leak the box, get a raw pointer
+unsafe {
+    take_ownership(ptr);
+}</code></pre>
+
+        <p>If you do not call <code>Box::into_raw</code>, Rust will drop <code>my_obj</code> at the end of the scope, leaving C with a dangling pointer.</p>
+
+        <p><strong>Pattern 3: C Allocates, Rust Owns</strong></p>
+
+        <p>C returns a pointer to <code>malloc</code>'d memory. Rust must wrap it and eventually free it (using C's <code>free</code>, not Rust's allocator).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" {
+    fn create_context() -&gt; *mut Context;
+    fn free_context(ctx: *mut Context);
+}
+
+struct SafeContext {
+    inner: *mut Context,
+}
+
+impl Drop for SafeContext {
+    fn drop(&amp;mut self) {
+        unsafe { free_context(self.inner); }
+    }
+}</code></pre>
+
+        <h3 id="error-handling-with-errno-and-return-codes">Error Handling with Errno and Return Codes</h3>
+
+        <p>C functions usually signal errors by returning -1 or NULL and setting the thread-local <code>errno</code> variable.</p>
+
+        <p>In Rust, direct access to <code>errno</code> is platform-specific. The <code>std::io::Error::last_os_error()</code> function captures the current <code>errno</code> and wraps it in a standard Rust error.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" {
+    fn write_data(buf: *const u8, len: usize) -&gt; c_int;
+}
+
+fn safe_write(data: &amp;[u8]) -&gt; std::io::Result&lt;()&gt; {
+    let res = unsafe { write_data(data.as_ptr(), data.len()) };
+    if res &lt; 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}</code></pre>
+
+        <h2 id="exposing-rust-to-c">Exposing Rust to C</h2>
+
+        <p>To make Rust code callable from C, we reverse the process. We create functions with the C calling convention and disable name mangling.</p>
+
+        <h3 id="creating-c-compatible-apis">Creating C-Compatible APIs</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[no_mangle]
+pub extern "C" fn rust_add(a: i32, b: i32) -&gt; i32 {
+    a + b
+}</code></pre>
+
+        <ol>
+            <li><code>#[no_mangle]</code>: Tells the compiler to use the exact name <code>rust_add</code> in the object file, rather than a Rust-specific mangled name like <code>_ZN8rust_add17h...</code>.</li>
+            <li><code>extern "C"</code>: Uses the C ABI for argument passing.</li>
+        </ol>
+
+        <p><strong>Handling Panics:</strong></p>
+
+        <p>Critical Rule: You must NEVER allow a panic to unwind across an FFI boundary. If a Rust function called by C panics, and that panic unwinds into C stack frames, the behavior is undefined (usually an abort).</p>
+
+        <p>Use <code>std::panic::catch_unwind</code> at the boundary.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[no_mangle]
+pub extern "C" fn rust_safe_div(a: i32, b: i32) -&gt; i32 {
+    let result = std::panic::catch_unwind(|| {
+        if b == 0 { panic!("Division by zero"); }
+        a / b
+    });
+
+    match result {
+        Ok(val) =&gt; val,
+        Err(_) =&gt; -1, // Error code for C
+    }
+}</code></pre>
+
+        <h3 id="handling-callbacks-from-c-code">Handling Callbacks from C Code</h3>
+
+        <p>C libraries often take function pointers as callbacks.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>typedef void (*callback_t)(int);
+void register_callback(callback_t cb);</code></pre>
+
+        <p>In Rust, you can pass an <code>extern "C"</code> function as a pointer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" fn my_callback(val: i32) {
+    println!("Callback called with {}", val);
+}
+
+unsafe {
+    register_callback(my_callback);
+}</code></pre>
+
+        <p><strong>Closures:</strong></p>
+
+        <p>You cannot pass a Rust closure (<code>|x| ...</code>) directly to C. A closure consists of a function pointer and a data environment (the captured variables). C function pointers are just code pointers.</p>
+
+        <p>To pass a closure, the C API must support a "user data" (<code>void*</code>) argument. You pass the closure's data structure as the <code>void*</code> and a static "trampoline" function that casts the <code>void*</code> back to the closure and calls it.</p>
+
+        <h3 id="passing-and-returning-complex-types">Passing and Returning Complex Types</h3>
+
+        <p>To return a struct from Rust to C, return a raw pointer (<code>Box::into_raw</code>).</p>
+
+        <p>To pass strings, handle the null-termination difference.</p>
+
+        <p><strong>Strings (Rust -&gt; C):</strong></p>
+
+        <p>Rust strings are not null-terminated. C strings are.</p>
+
+        <p>Use <code>CString</code> to allocate a null-terminated copy.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::ffi::CString;
+
+let s = CString::new("Hello").unwrap();
+unsafe {
+    c_print(s.as_ptr());
+}
+// s is dropped here, memory freed.</code></pre>
+
+        <p><strong>Strings (C -&gt; Rust):</strong></p>
+
+        <p>Use <code>CStr</code> to wrap a raw <code>char*</code>. This creates a reference (zero-copy) that tracks the length by searching for the null byte.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::ffi::CStr;
+
+unsafe {
+    let ptr = get_c_string();
+    let c_str = CStr::from_ptr(ptr);
+    let s_slice = c_str.to_str().unwrap(); // Validate UTF-8
+    println!("Got: {}", s_slice);
+}</code></pre>
+
+        <h3 id="building-shared-libraries">Building Shared Libraries</h3>
+
+        <p>To produce a <code>.so</code> (Linux), <code>.dll</code> (Windows), or <code>.dylib</code> (macOS), set the crate type in <code>Cargo.toml</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[lib]
+crate-type = ["cdylib"]</code></pre>
+
+        <p><code>cdylib</code> creates a library meant to be linked by C/C++. It strips Rust-specific metadata, producing a clean binary interface.</p>
+
+        <h2 id="advanced-ffi-patterns">Advanced FFI Patterns</h2>
+
+        <h3 id="opaque-pointer-types-for-encapsulation">Opaque Pointer Types for Encapsulation</h3>
+
+        <p>When exposing a Rust object to C, you rarely want C to see the internal fields. You want an "Opaque Pointer" (or Handle).</p>
+
+        <p>In Rust:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct Database { ... }
+
+#[no_mangle]
+pub extern "C" fn db_new() -&gt; *mut Database {
+    Box::into_raw(Box::new(Database::new()))
+}
+
+#[no_mangle]
+pub extern "C" fn db_query(ptr: *mut Database, q: *const c_char) {
+    let db = unsafe { &amp;*ptr }; // Borrow
+    // ... use db ...
+}
+
+#[no_mangle]
+pub extern "C" fn db_free(ptr: *mut Database) {
+    if !ptr.is_null() {
+        unsafe { drop(Box::from_raw(ptr)); } // Reclaim and Drop
+    }
+}</code></pre>
+
+        <p>In C Header:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>typedef struct Database Database; // Incomplete type
+Database* db_new();
+void db_query(Database* db, const char* q);
+void db_free(Database* db);</code></pre>
+
+        <p>This prevents C code from messing with the struct fields or relying on the layout.</p>
+
+        <h3 id="converting-between-c-strings-and-rust-strings">Converting Between C Strings and Rust Strings</h3>
+
+        <p><strong>Performance Tip:</strong></p>
+
+        <p><code>CStr::from_ptr</code> requires scanning the string for the null terminator (<code>strlen</code>), which is <img src="../image/image-0-1.jpg" alt="image-0-1.jpg">.</p>
+
+        <p>If the C API provides a length (e.g., <code>void process(char* s, size_t len)</code>), use <code>slice::from_raw_parts</code> to create a byte slice directly, bypassing the scan.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let slice = unsafe { std::slice::from_raw_parts(ptr as *const u8, len) };
+let s = std::str::from_utf8(slice)?;</code></pre>
+
+        <h3 id="working-with-variadic-functions">Working with Variadic Functions</h3>
+
+        <p>Rust supports calling C variadic functions (like <code>printf</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" {
+    fn printf(format: *const c_char, ...) -&gt; c_int;
+}
+
+unsafe {
+    printf(b"Value: %d\n\0".as_ptr() as *const _, 10);
+}</code></pre>
+
+        <p>You cannot define variadic functions in Rust easily (stable Rust does not support it). You must typically use a <code>va_list</code> approach if you need to expose a variadic-like interface, or simply expose multiple functions with different arities.</p>
+
+        <h2 id="bindgen-and-build-integration">Bindgen and Build Integration</h2>
+
+        <p>Writing <code>extern "C"</code> blocks manually is tedious and error-prone. If the C header changes, your Rust code silently breaks (UB).</p>
+
+        <h3 id="automatically-generating-rust-bindings-with-bindgen">Automatically Generating Rust Bindings with Bindgen</h3>
+
+        <p><code>bindgen</code> is a tool that parses C header files and generates the corresponding Rust <code>extern</code> definitions, structs, and enums.</p>
+
+        <ol>
+            <li>Add dependency:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>[build-dependencies]
+bindgen = "0.69"</code></pre>
+            </li>
+            <li>Create wrapper.h:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#include &lt;openssl/ssl.h&gt;
+#include &lt;openssl/err.h&gt;</code></pre>
+            </li>
+            <li>Write build.rs:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::env;
+use std::path::PathBuf;
+
+fn main() {
+    println!("cargo:rustc-link-lib=ssl");
+    println!("cargo:rustc-link-lib=crypto");
+
+    let bindings = bindgen::Builder::default()
+        .header("wrapper.h")
+        .parse_callbacks(Box::new(bindgen::CargoCallbacks))
+        .generate()
+        .expect("Unable to generate bindings");
+
+    let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
+    bindings
+        .write_to_file(out_path.join("bindings.rs"))
+        .expect("Couldn't write bindings!");
+}</code></pre>
+            </li>
+            <li>Include in lib.rs:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#![allow(non_upper_case_globals)]
+#![allow(non_camel_case_types)]
+#![allow(non_snake_case)]
+
+include!(concat!(env!("OUT_DIR"), "/bindings.rs"));</code></pre>
+            </li>
+        </ol>
+
+        <p><code>bindgen</code> handles layout, alignment, and integer types automatically. It even generates tests to verify struct sizes match the C ABI.</p>
+
+        <h3 id="writing-buildrs-for-cc-compilation">Writing build.rs for C/C++ Compilation</h3>
+
+        <p>If you need to compile C code as part of your Rust build (e.g., a vendored library), use the <code>cc</code> crate.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// build.rs
+fn main() {
+    cc::Build::new()
+        .file("src/native/mylib.c")
+        .compile("mylib"); // Produces libmylib.a
+}</code></pre>
+
+        <p>This compiles the C code using the system's C compiler (<code>gcc</code>, <code>clang</code>, <code>msvc</code>) and links it statically into your Rust binary.</p>
+
+        <h3 id="linking-static-and-dynamic-libraries">Linking Static and Dynamic Libraries</h3>
+
+        <p><code>cargo:rustc-link-lib=NAME</code> links dynamic libraries (<code>-lNAME</code>).</p>
+
+        <p><code>cargo:rustc-link-lib=static=NAME</code> links static libraries.</p>
+
+        <p><code>cargo:rustc-link-search=PATH</code> adds a search path (<code>-LPATH</code>).</p>
+
+        <p>Systems programmers must understand the difference.</p>
+
+        <ul>
+            <li>Dynamic: Smaller binary. Requires <code>.so</code>/<code>.dll</code> to be present at runtime. Susceptible to "DLL dependency conflicts."</li>
+            <li>Static: Larger binary. Self-contained. No runtime dependencies. Preferred for deployment reliability (e.g., in containers or embedded).</li>
+        </ul>
+
+        <h3 id="cross-compilation-and-platform-specific-builds">Cross-Compilation and Platform-Specific Builds</h3>
+
+        <p>FFI often complicates cross-compilation. If you are compiling on x86_64 for an ARM target, your host's <code>gcc</code> cannot compile the C dependencies. You must provide a cross-compiler (e.g., <code>aarch64-linux-gnu-gcc</code>) to the <code>cc</code> crate or <code>bindgen</code>.</p>
+
+        <p>Environment variables like <code>CC_aarch64_unknown_linux_gnu</code> allow you to specify the compiler for specific targets.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>FFI is the bridge that connects Rust to the legacy of software history. We have learned that types are just bits, and as long as we agree on the layout (ABI), Rust and C can talk.</p>
+
+        <p>We mastered ownership transfer by using <code>Box::into_raw</code> and <code>from_raw</code> to move objects safely across the boundary. We learned to treat panics in FFI with caution and to catch them before they cross language boundaries. We also saw how <code>bindgen</code> automates repetitive binding generation, allowing us to focus on architectural design rather than mechanical translation.</p>
+
+        <p>In the next chapter, we descend from libraries to the kernel itself. We will bypass libc entirely and make direct System Calls. We will learn how the OS manages memory via <code>mmap</code>, how processes are born via <code>clone</code>, and how to wield the raw power of the operating system interfaces.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="10.asynchronous-runtime-internals.html">&larr; Chapter 10</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="12.operating-system-interfaces.html">Chapter 12 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 9: Thread Synchronization Primitives &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="08.concurrent-data-structures.html">&larr; Chapter 8</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="10.asynchronous-runtime-internals.html">Chapter 10 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 9: Thread Synchronization Primitives</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#low-level-synchronization">Low-Level Synchronization</a>
+                    <ul>
+                        <li><a href="#implementing-mutexes-with-atomics">Implementing Mutexes with Atomics</a></li>
+                        <li><a href="#building-condition-variables-from-scratch">Building Condition Variables from Scratch</a></li>
+                        <li><a href="#rwlock-internals-and-writer-starvation">RwLock Internals and Writer Starvation</a></li>
+                        <li><a href="#semaphores-and-counting-synchronization">Semaphores and Counting Synchronization</a></li>
+                        <li><a href="#futex-and-os-level-primitives">Futex and OS-Level Primitives</a></li>
+                        <li><a href="#understanding-futex-operations-on-linux">Understanding Futex Operations on Linux</a></li>
+                        <li><a href="#parking-lots-efficient-mutex-implementation">Parking Lot's Efficient Mutex Implementation</a></li>
+                        <li><a href="#platform-specific-synchronization">Platform-Specific Synchronization</a></li>
+                        <li><a href="#spin-locks-vs-os-backed-locks-when-to-use-each">Spin Locks vs. OS-Backed Locks: When to Use Each</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#wait-free-and-lock-free-algorithms">Wait-Free and Lock-Free Algorithms</a>
+                    <ul>
+                        <li><a href="#distinguishing-wait-free-lock-free-and-obstruction-free">Distinguishing Wait-Free, Lock-Free, and Obstruction-Free</a></li>
+                        <li><a href="#wait-free-bounded-queues">Wait-Free Bounded Queues</a></li>
+                        <li><a href="#the-cost-of-wait-free-guarantees">The Cost of Wait-Free Guarantees</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#designing-for-scalability">Designing for Scalability</a>
+                    <ul>
+                        <li><a href="#avoiding-false-sharing-and-cache-line-contention">Avoiding False Sharing and Cache Line Contention</a></li>
+                        <li><a href="#work-stealing-queues-for-task-parallelism">Work-Stealing Queues for Task Parallelism</a></li>
+                        <li><a href="#numa-aware-data-structure-design">NUMA-Aware Data Structure Design</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we built data structures that avoided locks entirely. While lock-free programming is the pinnacle of throughput for specific data access patterns, it is not a universal solution. Sometimes, you simply need to stop a thread. You need to wait for an event, protect a critical section that involves complex multi-step invariants, or coordinate the startup of a system.</p>
+
+        <p>For these tasks, we need synchronization primitives: Mutexes, Condition Variables, Semaphores, and Reader-Writer Locks.</p>
+
+        <p>In safe Rust, <code>std::sync::Mutex</code> and <code>std::sync::RwLock</code> are the default tools. They are safe, robust, and generally fast enough. However, for a systems programmer, "fast enough" is a challenge, not a benchmark. The standard library primitives are general-purpose; they must work on every operating system and handle every edge case. They are not optimized for your specific latency requirements or memory constraints.</p>
+
+        <p>This chapter is about building these primitives from scratch. We will start with the hardware atomics, move up to the operating system's thread-parking facilities (Futexes), and construct efficient, low-memory-footprint locks. We will explore the trade-offs between spinning and sleeping, and we will implement the algorithms that power high-performance crates like <code>parking_lot</code>.</p>
+
+        <h2 id="low-level-synchronization">Low-Level Synchronization</h2>
+
+        <p>At the lowest level, all synchronization is built on atomic integers. A lock is essentially a boolean flag: 0 means "unlocked," 1 means "locked."</p>
+
+        <h3 id="implementing-mutexes-with-atomics">Implementing Mutexes with Atomics</h3>
+
+        <p>The simplest mutex is a Spinlock. It tries to set the flag to 1. If it fails, it tries again immediately, burning CPU cycles in a tight loop.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicBool, Ordering};
+use std::cell::UnsafeCell;
+use std::ops::{Deref, DerefMut};
+
+pub struct SpinLock&lt;T&gt; {
+    locked: AtomicBool,
+    data: UnsafeCell&lt;T&gt;,
+}
+
+unsafe impl&lt;T: Send&gt; Sync for SpinLock&lt;T&gt; {}
+
+impl&lt;T&gt; SpinLock&lt;T&gt; {
+    pub fn new(data: T) -&gt; Self {
+        Self {
+            locked: AtomicBool::new(false),
+            data: UnsafeCell::new(data),
+        }
+    }
+
+    pub fn lock(&amp;self) -&gt; SpinLockGuard&lt;T&gt; {
+        // "Test-and-Test-and-Set" optimization
+        // Loop until we successfully swap false -&gt; true
+        loop {
+            // Optimization: Read with Relaxed first to avoid cache-invalidation
+            // traffic caused by failed writes (compare_exchange).
+            // If it looks locked, just spin.
+            if self.locked.load(Ordering::Relaxed) {
+                std::hint::spin_loop();
+                continue;
+            }
+
+            // Attempt to acquire
+            if self.locked.compare_exchange_weak(
+                false, true,
+                Ordering::Acquire, // Success: Establish Critical Section
+                Ordering::Relaxed // Failure: Just retry
+            ).is_ok() {
+                break;
+            }
+        }
+
+        SpinLockGuard { lock: self }
+    }
+}
+
+pub struct SpinLockGuard&lt;'a, T&gt; {
+    lock: &amp;'a SpinLock&lt;T&gt;,
+}
+
+impl&lt;'a, T&gt; Deref for SpinLockGuard&lt;'a, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T { unsafe { &amp;*self.lock.data.get() } }
+}
+
+impl&lt;'a, T&gt; DerefMut for SpinLockGuard&lt;'a, T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut T { unsafe { &amp;mut *self.lock.data.get() } }
+}
+
+impl&lt;'a, T&gt; Drop for SpinLockGuard&lt;'a, T&gt; {
+    fn drop(&amp;mut self) {
+        // Release the lock
+        self.lock.locked.store(false, Ordering::Release);
+    }
+}</code></pre>
+
+        <p><strong>Critique of Spinlocks:</strong></p>
+
+        <p>Spinlocks are extremely fast (nanoseconds) if the critical section is very short and there is no contention.</p>
+
+        <p>However, in user-space, they are dangerous. If the thread holding the lock is preempted by the OS scheduler, all other threads will spin for the entire timeslice (e.g., 10ms), wasting 100% of the CPU.</p>
+
+        <p>Rule: Use spinlocks only in embedded systems (no OS) or kernel drivers where you can disable interrupts. In user-space, you must eventually sleep.</p>
+
+        <h3 id="building-condition-variables-from-scratch">Building Condition Variables from Scratch</h3>
+
+        <p>A Condition Variable allows a thread to sleep until a specific state change occurs. It is always paired with a Mutex.</p>
+
+        <p>Implementing a Condvar requires an OS primitive to park the thread. On Linux, this is futex. On Windows, <code>WaitOnAddress</code>.</p>
+
+        <p>The logic is:</p>
+
+        <ol>
+            <li>Thread A locks Mutex. Checks condition. It is false.</li>
+            <li>Thread A atomically "Unlocks Mutex and Sleeps".</li>
+            <li>Thread B locks Mutex. Changes condition.</li>
+            <li>Thread B signals Condvar.</li>
+            <li>Thread A wakes up. Re-acquires Mutex.</li>
+        </ol>
+
+        <p>Building this atomically without race conditions is subtle. If Thread B signals after A unlocks but before A sleeps, the signal is lost ("Lost Wakeup Problem"). This requires the Futex syscall, which takes the expected value of the atomic variable to ensure no state change happened before sleeping.</p>
+
+        <h3 id="rwlock-internals-and-writer-starvation">RwLock Internals and Writer Starvation</h3>
+
+        <p>An RwLock (Reader-Writer Lock) allows multiple concurrent readers or one exclusive writer.</p>
+
+        <p>State: An <code>AtomicUsize</code>.</p>
+
+        <ul>
+            <li>Bits 0..30: Reader count.</li>
+            <li>Bit 31: Writer locked/waiting flag.</li>
+        </ul>
+
+        <p><strong>Writer Starvation:</strong></p>
+
+        <p>A naive implementation prioritizes readers.</p>
+
+        <ol>
+            <li>Reader A holds lock.</li>
+            <li>Writer waits.</li>
+            <li>Reader B arrives. Since Reader A holds it, Reader B increments count and enters.</li>
+            <li>Reader A finishes. Reader B still holds it.</li>
+            <li>Reader C arrives...
+                The writer can be blocked indefinitely if a steady stream of readers arrives.</li>
+        </ol>
+
+        <p><strong>Solution:</strong></p>
+
+        <p>When a writer wants the lock, it sets a "Writer Waiting" bit. New readers check this bit. If set, they do not acquire the lock; they wait. This drains the current readers and hands off to the writer.</p>
+
+        <h3 id="semaphores-and-counting-synchronization">Semaphores and Counting Synchronization</h3>
+
+        <p>A Semaphore is a generalized Mutex. Instead of 0/1, it has a counter N. It allows N threads to enter.</p>
+
+        <p>Uses:</p>
+
+        <ul>
+            <li>Rate limiting (only 10 concurrent requests).</li>
+            <li>Resource pooling (database connection pool).</li>
+            <li>Signaling (Producer-Consumer channel capacity).</li>
+        </ul>
+
+        <p>Implementation typically uses a Mutex + Condvar, or direct Futex manipulation on the counter.</p>
+
+        <h3 id="futex-and-os-level-primitives">Futex and OS-Level Primitives</h3>
+
+        <p>To beat the standard library, you must understand the "Fast Userspace Mutex" (Futex).</p>
+
+        <p>A Futex is not a specific kernel object. It is a mechanism where the kernel puts a thread to sleep associated with a 32-bit integer address in userspace.</p>
+
+        <h3 id="understanding-futex-operations-on-linux">Understanding Futex Operations on Linux</h3>
+
+        <p><code>sys_futex(addr, FUTEX_WAIT, expected_val, timeout)</code>:</p>
+
+        <ul>
+            <li>Atomically check if <code>*addr == expected_val</code>.</li>
+            <li>If true, put the calling thread to sleep on a queue associated with <code>addr</code>.</li>
+            <li>If false, return <code>EAGAIN</code> immediately (the lock changed state, retry).</li>
+        </ul>
+
+        <p><code>sys_futex(addr, FUTEX_WAKE, count)</code>:</p>
+
+        <ul>
+            <li>Wake up <code>count</code> threads waiting on <code>addr</code>.</li>
+        </ul>
+
+        <p>This is efficient because the "Fast path" (locking an uncontended mutex) requires no system calls. You just CAS the integer from 0 to 1. You only call the OS if there is contention.</p>
+
+        <h3 id="parking-lots-efficient-mutex-implementation">Parking Lot's Efficient Mutex Implementation</h3>
+
+        <p>The <code>parking_lot</code> crate is the standard for high-performance locking in Rust. It improves on <code>std::sync::Mutex</code> (which often wraps <code>pthread_mutex</code>) by using a global hashtable of wait queues.</p>
+
+        <p><strong>The Problem with Pthreads:</strong></p>
+
+        <p><code>pthread_mutex</code> often allocates separate wait queues for every mutex, or stores the wait queue node on the heap. This bloats memory (a <code>pthread_mutex</code> is often 40-64 bytes).</p>
+
+        <p><strong>The Parking Lot Strategy:</strong></p>
+
+        <ol>
+            <li>The Mutex itself is just 1 byte (an <code>AtomicU8</code>).
+                <ul>
+                    <li>0: Unlocked.</li>
+                    <li>1: Locked, no waiters.</li>
+                    <li>2: Locked, waiters exist.</li>
+                </ul>
+            </li>
+            <li>If threads need to wait, they hash the address of the Mutex.</li>
+            <li>They look up a bucket in a global, static "Parking Lot" (hashtable).</li>
+            <li>They add themselves to a queue in that bucket.</li>
+            <li>They futex-wait on the bucket, not the mutex.</li>
+        </ol>
+
+        <p>Result: A Mutex is 1 byte. Thousands of mutexes consume almost no memory.</p>
+
+        <h3 id="platform-specific-synchronization">Platform-Specific Synchronization</h3>
+
+        <p><strong>Windows: SRW Locks (Slim Reader/Writer)</strong></p>
+
+        <p>Windows provides <code>SRWLOCK</code>. It is pointer-sized and extremely fast. It is non-recursive and cannot be upgraded (Read -&gt; Write) atomically, but it is the preferred primitive over <code>CRITICAL_SECTION</code>.</p>
+
+        <p><strong>macOS: <code>os_unfair_lock</code></strong></p>
+
+        <p>Replaces the deprecated <code>OSSpinLock</code>. It is a futex-like lock that helps the scheduler avoid priority inversion (where a low-priority thread holds a lock needed by a high-priority thread).</p>
+
+        <h3 id="spin-locks-vs-os-backed-locks-when-to-use-each">Spin Locks vs. OS-Backed Locks: When to Use Each</h3>
+
+        <p><strong>Hybrid Approach (Adaptive Locking):</strong></p>
+
+        <p>Most production mutexes (including std on Linux and <code>parking_lot</code>) are hybrid.</p>
+
+        <ol>
+            <li>Phase 1: Spin. If the lock is held, spin for a few iterations (e.g., 100 cycles). Often the owner is running on another core and will release it instantly.</li>
+            <li>Phase 2: Yield. If still locked, call <code>thread::yield_now()</code> to give up the timeslice to a ready thread.</li>
+            <li>Phase 3: Sleep. If still locked, perform the Futex wait syscall.</li>
+        </ol>
+
+        <p><strong>Tuning:</strong></p>
+
+        <p>If your critical section is incrementing an integer, use <code>AtomicUsize</code> or a Spinlock.</p>
+
+        <p>If your critical section involves I/O, memory allocation, or looping, always use an OS-backed Mutex.</p>
+
+        <h2 id="wait-free-and-lock-free-algorithms">Wait-Free and Lock-Free Algorithms</h2>
+
+        <p>We touched on this in Chapter 8, but we must formalize the definitions.</p>
+
+        <h3 id="distinguishing-wait-free-lock-free-and-obstruction-free">Distinguishing Wait-Free, Lock-Free, and Obstruction-Free</h3>
+
+        <p>These terms define the Progress Guarantee of an algorithm.</p>
+
+        <ol>
+            <li>Obstruction-Free: If we pause all threads except one, that one thread will finish its operation.
+                <ul>
+                    <li>Weakest guarantee. Allows livelock (threads interfering with each other indefinitely).</li>
+                    <li>Example: Basic STM (Software Transactional Memory).</li>
+                </ul>
+            </li>
+            <li>Lock-Free: At least one thread is guaranteed to make progress in a finite number of steps.
+                <ul>
+                    <li>System-wide progress. Individual threads might starve, but the system keeps moving.</li>
+                    <li>Example: Treiber Stack, Michael-Scott Queue.</li>
+                </ul>
+            </li>
+            <li>Wait-Free: Every thread is guaranteed to finish its operation in a bounded number of steps, regardless of what other threads do.
+                <ul>
+                    <li>Strongest guarantee. No starvation.</li>
+                    <li>Example: Atomic increment (<code>fetch_add</code>). Complex wait-free structures are notoriously hard to implement and often slower on average than lock-free ones due to the overhead of "helping" mechanisms.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h3 id="wait-free-bounded-queues">Wait-Free Bounded Queues</h3>
+
+        <p>A fixed-size ring buffer can be made wait-free for single-producer single-consumer (SPSC) without any atomic read-modify-write instructions (only loads/stores with ordering).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct SpscQueue&lt;T&gt; {
+    buffer: Vec&lt;UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;&gt;,
+    head: AtomicUsize, // Written by consumer
+    tail: AtomicUsize, // Written by producer
+    mask: usize,
+}
+
+impl&lt;T&gt; SpscQueue&lt;T&gt; {
+    pub fn push(&amp;self, item: T) -&gt; Result&lt;(), T&gt; {
+        let tail = self.tail.load(Ordering::Relaxed);
+        let head = self.head.load(Ordering::Acquire); // Sync with consumer
+
+        if tail.wrapping_sub(head) &gt;= self.mask + 1 {
+            return Err(item); // Full
+        }
+
+        unsafe {
+            let slot = &amp;mut *self.buffer[tail &amp; self.mask].get();
+            slot.write(item);
+        }
+
+        self.tail.store(tail.wrapping_add(1), Ordering::Release);
+        Ok(())
+    }
+}</code></pre>
+
+        <p>This is wait-free because <code>push</code> contains no loops and no dependencies on the consumer's varying state (other than the full check).</p>
+
+        <h3 id="the-cost-of-wait-free-guarantees">The Cost of Wait-Free Guarantees</h3>
+
+        <p>Wait-free algorithms often require copying data or complex state descriptors so that if a thread sleeps, another thread can complete its work. This "helping" overhead often makes Wait-Free slower than Lock-Free in the average case. Use Wait-Free primarily for hard real-time systems where worst-case latency matters more than average throughput.</p>
+
+        <h2 id="designing-for-scalability">Designing for Scalability</h2>
+
+        <p>Scalability is the ability of a system to improve performance as resources (cores) are added. A lock that works fine at 4 cores might collapse at 64 cores.</p>
+
+        <h3 id="avoiding-false-sharing-and-cache-line-contention">Avoiding False Sharing and Cache Line Contention</h3>
+
+        <p>We discussed padding in Chapter 5. In synchronization primitives, this is vital. The lock state itself should be on a different cache line than the data it protects if the data is read frequently by others (uncommon for Mutex, common for RwLock readers).</p>
+
+        <p><strong>The Global Lock Anti-Pattern:</strong></p>
+
+        <p>Never use a single global <code>static Mutex&lt;HashMap&gt;</code>.</p>
+
+        <p>At 64 cores, 63 threads will be sleeping.</p>
+
+        <p>Use sharding or lock-free structures.</p>
+
+        <h3 id="work-stealing-queues-for-task-parallelism">Work-Stealing Queues for Task Parallelism</h3>
+
+        <p>The gold standard for task scheduling (used by Tokio, Rayon, Go scheduler) is Work-Stealing.</p>
+
+        <ul>
+            <li>Create <img src="../image/image-0-4.jpg" alt="image-0-4.jpg"> threads (one per core).</li>
+            <li>Each thread has a local Deque (Double-Ended Queue).</li>
+            <li>Push: Thread pushes new tasks to the bottom of its own deque.</li>
+            <li>Pop: Thread runs tasks from the bottom of its own deque (LIFO order - better cache locality).</li>
+            <li>Steal: If a thread's deque is empty, it tries to steal tasks from the top of another thread's deque (FIFO order - stealing the "coldest" task).</li>
+        </ul>
+
+        <p>This minimizes synchronization. The owner accesses the bottom; thieves access the top. Conflict only happens if the queue is almost empty.</p>
+
+        <p>The local deque is usually a Chase-Lev Deque, a complex lock-free structure using circular buffers and race detection.</p>
+
+        <h3 id="numa-aware-data-structure-design">NUMA-Aware Data Structure Design</h3>
+
+        <p><strong>Non-Uniform Memory Access (NUMA):</strong></p>
+
+        <p>On large servers (dual socket AMD EPYC / Intel Xeon), memory is attached to specific CPU sockets. Accessing memory on the "other" socket is slower.</p>
+
+        <p>A scalable lock or data structure on NUMA hardware must be "Node-Local".</p>
+
+        <p>Instead of one global queue, have one queue per NUMA node. Threads prefer checking their local node's queue before checking remote ones.</p>
+
+        <p><strong>Cohort Locking:</strong></p>
+
+        <p>A hierarchical lock.</p>
+
+        <ol>
+            <li>Threads acquire a local "Node Lock" (spin lock).</li>
+            <li>The holder of the Node Lock tries to acquire the "Global Lock".</li>
+            <li>Once acquired, the lock is passed around locally within the NUMA node (Wait-Free handover) before being released back to the Global Lock.
+                This keeps the lock "cache-hot" on one socket for a while, improving throughput.</li>
+        </ol>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have descended to the metal and built the machinery that coordinates chaos. We implemented Spinlocks, discussed the kernel interface for sleeping threads (Futex), and analyzed the memory-efficient design of <code>parking_lot</code>.</p>
+
+        <p>We distinguished between the progress guarantees of Lock-Free and Wait-Free, realizing that "Wait-Free" is a stringent requirement for real-time systems but often overkill for general throughput. Finally, we looked at the architecture of scalable systems: work-stealing and NUMA awareness.</p>
+
+        <p>In the next chapter, we combine everything. We take our knowledge of memory layout, unsafe pointers, lock-free queues, and synchronization, and we apply it to the engine of modern Rust: The Asynchronous Runtime. We will dissect how async/await works under the hood and how to build a runtime that multiplexes millions of tasks onto a handful of threads.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="08.concurrent-data-structures.html">&larr; Chapter 8</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="10.asynchronous-runtime-internals.html">Chapter 10 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

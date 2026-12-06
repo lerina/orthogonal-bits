@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 15: Custom Allocators and Memory Management &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="V.advanced-design-patterns-and-optimization.html">&larr; Part V</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="16.compiler-intrinsics-and-inline-assembly.html">Chapter 16 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 15: Custom Allocators and Memory Management</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#the-globalalloc-trait">The GlobalAlloc Trait</a>
+                    <ul>
+                        <li><a href="#implementing-a-custom-global-allocator">Implementing a Custom Global Allocator</a></li>
+                        <li><a href="#alignment-and-layout-requirements">Alignment and Layout Requirements</a></li>
+                        <li><a href="#handling-allocation-failure-gracefully">Handling Allocation Failure Gracefully</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#specialized-allocators">Specialized Allocators</a>
+                    <ul>
+                        <li><a href="#object-pools-for-frequent-allocations">Object Pools for Frequent Allocations</a></li>
+                        <li><a href="#slab-allocators-for-kernel-like-environments">Slab Allocators for Kernel-like Environments</a></li>
+                        <li><a href="#stack-based-allocators-for-temporary-data">Stack-Based Allocators for Temporary Data</a></li>
+                        <li><a href="#combining-allocators-with-the-allocator-api">Combining Allocators with the Allocator API</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#allocator-integration">Allocator Integration</a>
+                    <ul>
+                        <li><a href="#box-vec-and-hashmap-with-custom-allocators">Box, Vec, and HashMap with Custom Allocators</a></li>
+                        <li><a href="#allocator-aware-data-structures">Allocator-Aware Data Structures</a></li>
+                        <li><a href="#performance-profiling-of-allocation-patterns">Performance Profiling of Allocation Patterns</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#memory-management-strategies">Memory Management Strategies</a>
+                    <ul>
+                        <li><a href="#reference-counting-vs-ownership-strategies">Reference Counting vs. Ownership Strategies</a></li>
+                        <li><a href="#weak-references-and-breaking-cycles">Weak References and Breaking Cycles</a></li>
+                        <li><a href="#generational-indices-for-handle-based-systems">Generational Indices for Handle-Based Systems</a></li>
+                        <li><a href="#memory-defragmentation-techniques">Memory Defragmentation Techniques</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>Memory allocation is the underlying mechanism that powers every program. In safe Rust, it often remains implicit; we call <code>Vec::push</code> or <code>Box::new</code>, and the system allocator, typically <code>malloc</code>, manages the allocation details behind the scenes.</p>
+
+        <p>However, general-purpose allocators like <code>malloc</code> (or <code>jemalloc</code> / <code>mimalloc</code>) are designed to be "good enough" for everything. They handle allocations from 8 bytes to 8 gigabytes, from one thread or a thousand threads, with reasonable speed and fragmentation. They are jacks of all trades, masters of none.</p>
+
+        <p>In high-performance systems, you often know more than the general-purpose allocator. You might know that:</p>
+
+        <ul>
+            <li>"I am allocating 10,000 particles, all exactly 64 bytes."</li>
+            <li>"This entire graph structure will be freed at the end of the frame."</li>
+            <li>"This data must live in high-bandwidth memory (HBM) or a specific NUMA node."</li>
+        </ul>
+
+        <p>By applying this understanding, custom allocators can significantly outperform general-purpose allocators, reducing allocation costs from hundreds of CPU cycles to just a few in specialized scenarios.</p>
+
+        <p>This chapter explores the <code>GlobalAlloc</code> trait, the unstable <code>Allocator</code> API, and the implementation of specialized memory strategies like Bump Allocators, Slab Allocators, and Arenas. We will learn to take control of the heap.</p>
+
+        <h2 id="the-globalalloc-trait">The GlobalAlloc Trait</h2>
+
+        <p>The <code>GlobalAlloc</code> trait allows you to replace the default allocator for your entire binary. This is useful for:</p>
+
+        <ul>
+            <li>Embedded Systems: Where <code>malloc</code> doesn't exist.</li>
+            <li>Instrumentation: Tracking total memory usage or detecting leaks.</li>
+            <li>Performance: Swapping in <code>jemalloc</code> or <code>mimalloc</code> on systems where the libc allocator is slow.</li>
+        </ul>
+
+        <h3 id="implementing-a-custom-global-allocator">Implementing a Custom Global Allocator</h3>
+
+        <p>To replace the global allocator, you must implement the <code>GlobalAlloc</code> trait on a static variable and mark it with <code>#[global_allocator]</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct TrackingAllocator {
+    allocator: System,
+    bytes_allocated: AtomicUsize,
+}
+
+unsafe impl GlobalAlloc for TrackingAllocator {
+    unsafe fn alloc(&amp;self, layout: Layout) -&gt; *mut u8 {
+        let ptr = self.allocator.alloc(layout);
+        if !ptr.is_null() {
+            self.bytes_allocated.fetch_add(layout.size(), Ordering::Relaxed);
+        }
+        ptr
+    }
+
+    unsafe fn dealloc(&amp;self, ptr: *mut u8, layout: Layout) {
+        self.allocator.dealloc(ptr, layout);
+        self.bytes_allocated.fetch_sub(layout.size(), Ordering::Relaxed);
+    }
+}
+
+#[global_allocator]
+static GLOBAL: TrackingAllocator = TrackingAllocator {
+    allocator: System,
+    bytes_allocated: AtomicUsize::new(0),
+};</code></pre>
+
+        <p>This allocator delegates to the system allocator but tracks usage. Since <code>alloc</code> takes <code>&amp;self</code> (shared reference), we use atomics for thread safety.</p>
+
+        <h3 id="alignment-and-layout-requirements">Alignment and Layout Requirements</h3>
+
+        <p>The <code>Layout</code> struct passed to <code>alloc</code> contains <code>size</code> and <code>align</code>.</p>
+
+        <p>Safety Rule: The pointer returned by <code>alloc</code> must be aligned to at least <code>layout.align()</code>.</p>
+
+        <p>If you write a bump allocator that ignores alignment, safe Rust code will crash (SIGBUS) or behave incorrectly when accessing fields.</p>
+
+        <p>To align a pointer <code>ptr</code> to <code>align</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn align_up(addr: usize, align: usize) -&gt; usize {
+    (addr + align - 1) &amp; !(align - 1)
+}</code></pre>
+
+        <h3 id="handling-allocation-failure-gracefully">Handling Allocation Failure Gracefully</h3>
+
+        <p>Rust's default behavior on OOM (Out Of Memory) is to abort the process. This is harsh but safe.</p>
+
+        <p><code>GlobalAlloc::alloc</code> returns a null pointer on failure. The Rust runtime (<code>alloc</code> crate) checks this and calls the OOM handler (which aborts).</p>
+
+        <p>To handle OOM manually (e.g., in a kernel or critical server), you typically use fallible allocation APIs like <code>Vec::try_reserve</code> or the unstable <code>Allocator</code> trait methods which return <code>Result</code>.</p>
+
+        <h2 id="specialized-allocators">Specialized Allocators</h2>
+
+        <p>Replacing the global allocator affects everything. Often, we want to optimize specific data structures.</p>
+
+        <h3 id="object-pools-for-frequent-allocations">Object Pools for Frequent Allocations</h3>
+
+        <p>If you allocate and free the same type of object repeatedly (e.g., network packets, recurring digital entities), <code>malloc</code> overhead accumulates. An Object Pool reuses memory.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct ObjectPool&lt;T&gt; {
+    pool: Vec&lt;T&gt;,
+}
+
+impl&lt;T&gt; ObjectPool&lt;T&gt; {
+    fn alloc(&amp;mut self) -&gt; T {
+        if let Some(obj) = self.pool.pop() {
+            obj
+        } else {
+            // Create new if empty
+            T::default()
+        }
+    }
+
+    fn free(&amp;mut self, obj: T) {
+        self.pool.push(obj);
+    }
+}</code></pre>
+
+        <p>This simple vector-based stack is <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> and cache-hot. The "freed" object is likely still in L1 cache when "allocated" again.</p>
+
+        <h3 id="slab-allocators-for-kernel-like-environments">Slab Allocators for Kernel-like Environments</h3>
+
+        <p>A Slab Allocator (used in the Linux kernel) is efficient for fixed-size objects. It avoids fragmentation.</p>
+
+        <p>The <code>slab</code> crate provides a high-performance implementation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use slab::Slab;
+
+let mut slab = Slab::new();
+let key = slab.insert("hello"); // Returns an index (usize)
+let val = slab[key]; // Access via index
+slab.remove(key); // Slot is marked free and reused later</code></pre>
+
+        <p>Internally, Slab uses a <code>Vec</code>. The "free list" is threaded through the empty slots in the vector (store next free index in the empty slot). This is pointer-free and extremely fast.</p>
+
+        <h3 id="stack-based-allocators-for-temporary-data">Stack-Based Allocators for Temporary Data</h3>
+
+        <p>Allocating on the stack is free (subtract SP register). But stack size is limited and fixed at compile time.</p>
+
+        <p>For dynamic-but-short-lived data, we can allocate a large byte array on the stack and sub-allocate from it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// A simple stack buffer
+let mut buffer: [u8; 1024] = [0; 1024];
+let mut bump = Bump::new(&amp;mut buffer);
+
+let x: &amp;mut i32 = bump.alloc(10);
+let y: &amp;mut f64 = bump.alloc(3.14);</code></pre>
+
+        <p>This avoids heap traffic entirely. However, you must ensure you don't overflow the buffer.</p>
+
+        <h3 id="combining-allocators-with-the-allocator-api">Combining Allocators with the Allocator API</h3>
+
+        <p>Rust's Allocator API (unstable, <code>feature(allocator_api)</code>) allows parametrizing collections.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#![feature(allocator_api)]
+use std::alloc::Allocator;
+
+struct MyAlloc;
+unsafe impl Allocator for MyAlloc { ... }
+
+fn main() {
+    let alloc = MyAlloc;
+    // Vec uses MyAlloc instead of Global
+    let v: Vec&lt;i32, MyAlloc&gt; = Vec::new_in(alloc);
+}</code></pre>
+
+        <p>This is the future of systems Rust. It allows:</p>
+
+        <ol>
+            <li>Arena-backed collections: <code>Vec</code> inside a bump arena.</li>
+            <li>Fallible allocation: <code>Vec::try_new_in</code> returns <code>Result</code>.</li>
+            <li>NUMA-aware collections: Allocators that pin memory to specific CPU sockets.</li>
+        </ol>
+
+        <h2 id="allocator-integration">Allocator Integration</h2>
+
+        <p>How do we use these allocators in practice?</p>
+
+        <h3 id="box-vec-and-hashmap-with-custom-allocators">Box, Vec, and HashMap with Custom Allocators</h3>
+
+        <p>Using the <code>bumpalo</code> crate (a popular bump allocator):</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use bumpalo::Bump;
+use bumpalo::collections::Vec as BumpVec;
+
+let bump = Bump::new();
+let mut v: BumpVec&lt;i32&gt; = BumpVec::new_in(&amp;bump);
+v.push(10);
+v.push(20);</code></pre>
+
+        <p>When <code>v</code> is dropped, it does nothing (no deallocation).</p>
+
+        <p>When <code>bump</code> is dropped, it frees all memory at once.</p>
+
+        <p>This is incredibly fast for building complex trees or graphs (ASTs, DOMs) where individual node deallocation is unnecessary.</p>
+
+        <h3 id="allocator-aware-data-structures">Allocator-Aware Data Structures</h3>
+
+        <p>If you are building your own data structure (e.g., a B-Tree), you should accept an allocator generic.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct MyTree&lt;T, A: Allocator = Global&gt; {
+    root: *mut Node&lt;T&gt;,
+    alloc: A,
+}</code></pre>
+
+        <p>This makes your library usable in kernels, embedded systems, and high-performance engines without forcing a dependency on <code>malloc</code>.</p>
+
+        <h3 id="performance-profiling-of-allocation-patterns">Performance Profiling of Allocation Patterns</h3>
+
+        <p>Use DHAT (discussed in Chapter 3) to verify your custom allocator is actually working.</p>
+
+        <p>If you implement an Object Pool but see the pool constantly resizing its internal vector, you haven't solved the allocation problem; you've just moved it. Pre-allocate the pool capacity!</p>
+
+        <h2 id="memory-management-strategies">Memory Management Strategies</h2>
+
+        <p>Beyond simple allocation, we must manage the lifecycle of memory.</p>
+
+        <h3 id="reference-counting-vs-ownership-strategies">Reference Counting vs. Ownership Strategies</h3>
+
+        <p><strong>Ownership (<code>Box</code>/<code>Unique</code>):</strong></p>
+
+        <ul>
+            <li>Deterministic destruction.</li>
+            <li>No runtime overhead.</li>
+            <li>Preferred whenever the graph is a tree (parent owns children).</li>
+        </ul>
+
+        <p><strong>Reference Counting (<code>Rc</code>/<code>Arc</code>):</strong></p>
+
+        <ul>
+            <li>Non-deterministic destruction time.</li>
+            <li>Overhead of counter updates.</li>
+            <li>Necessary for DAGs (Directed Acyclic Graphs) or shared resources.</li>
+        </ul>
+
+        <p><strong>Optimization:</strong></p>
+
+        <p>If you have <code>Arc&lt;T&gt;</code>, check <code>Arc::strong_count</code>. If it is 1, you have exclusive access. You can mutate it without cloning (<code>Arc::make_mut</code>). This is "Copy-on-Write" logic used in <code>Cow</code> and <code>im</code> (immutable data structures) crates.</p>
+
+        <h3 id="weak-references-and-breaking-cycles">Weak References and Breaking Cycles</h3>
+
+        <p>Reference counting leaks memory if cycles exist (A -&gt; B -&gt; A).</p>
+
+        <p>Rust provides <code>Weak&lt;T&gt;</code>. A <code>Weak</code> pointer does not prevent deallocation.</p>
+
+        <ul>
+            <li>Upgrade: Call <code>upgrade()</code> to get <code>Option&lt;Arc&lt;T&gt;&gt;</code>.</li>
+            <li>Use Case: Parent pointers in a tree. Children own the parent (strong? no, cycle). Parent owns children (strong). Children have Weak pointer to parent.</li>
+        </ul>
+
+        <h3 id="generational-indices-for-handle-based-systems">Generational Indices for Handle-Based Systems</h3>
+
+        <p>For complex game states or entity systems, pointers are dangerous (dangling) and <code>Rc</code> is slow (cache thrashing).</p>
+
+        <p>Use Generational Indices.</p>
+
+        <ol>
+            <li>Store objects in a <code>Vec&lt;Entry&lt;T&gt;&gt;</code>.</li>
+            <li><code>Entry</code> contains a generation counter (<code>u32</code>).</li>
+            <li>The "Handle" (pointer) is <code>(index: u32, generation: u32)</code>.</li>
+        </ol>
+
+        <p>To access:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get(&amp;self, handle: Handle) -&gt; Option&lt;&amp;T&gt; {
+    let entry = self.vec.get(handle.index)?;
+    if entry.generation == handle.generation {
+        Some(&amp;entry.data)
+    } else {
+        None // Stale handle! The slot was reused.
+    }
+}</code></pre>
+
+        <p>This provides memory safety without the borrow checker's rigidity. Handles can be copied freely, stored in other components, and serialized. If the object they point to is deleted, the handle becomes safely invalid rather than unsafe/dangling.</p>
+
+        <h3 id="memory-defragmentation-techniques">Memory Defragmentation Techniques</h3>
+
+        <p>Long-running systems (databases) suffer from fragmentation. The heap becomes highly fragmented with scattered used and free blocks. Allocating a large contiguous block becomes impossible despite plenty of total free bytes.</p>
+
+        <p><strong>Compacting Garbage Collection:</strong></p>
+
+        <p>Languages like Java move objects to pack them tightly. Rust cannot do this automatically because we have raw pointers.</p>
+
+        <p><strong>Manual Defragmentation:</strong></p>
+
+        <p>Using indices (handles) instead of pointers allows you to move the underlying data.</p>
+
+        <ol>
+            <li>Pause the world (or lock).</li>
+            <li>Move <code>data[src]</code> to <code>data[dst]</code>.</li>
+            <li>Update the index mapping: <code>map[id] = dst</code>.</li>
+            <li>Since users hold <code>id</code>, not pointers, their references remain valid.</li>
+        </ol>
+
+        <p>This is the ultimate power of handle-based systems: complete control over physical layout over time.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have taken control of the heap. We moved from the general-purpose <code>malloc</code> to specialized Bump, Pool, and Slab allocators. We learned how to hook into the global allocator and how to parameterize our structures with the <code>Allocator</code> API.</p>
+
+        <p>We explored the trade-offs between Pointers (fast, rigid ownership), Reference Counting (flexible, slower), and Handles (safe, relocatable, requires lookup).</p>
+
+        <p>In the next chapter, we will go even lower. We will look at the code the compiler generates and learn to write it ourselves. We will explore compiler intrinsics and inline assembly to access CPU instructions that are not available through safe Rust and are not directly exposed through standard unsafe abstractions.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="V.advanced-design-patterns-and-optimization.html">&larr; Part V</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="16.compiler-intrinsics-and-inline-assembly.html">Chapter 16 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

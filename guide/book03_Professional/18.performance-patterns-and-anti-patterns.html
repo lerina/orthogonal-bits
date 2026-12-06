@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 18: Performance Patterns and Anti-Patterns &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="17.compile-time-computation-and-code-generation.html">&larr; Chapter 17</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="19.building-production-systems.html">Chapter 19 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 18: Performance Patterns and Anti-Patterns</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#common-performance-anti-patterns">Common Performance Anti-Patterns</a>
+                    <ul>
+                        <li><a href="#unnecessary-allocations-in-hot-paths">Unnecessary Allocations in Hot Paths</a></li>
+                        <li><a href="#clone-abuse-and-excessive-copying">Clone Abuse and Excessive Copying</a></li>
+                        <li><a href="#string-manipulation-inefficiencies">String Manipulation Inefficiencies</a></li>
+                        <li><a href="#inappropriate-use-of-hash-maps">Inappropriate Use of Hash Maps</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#optimization-patterns">Optimization Patterns</a>
+                    <ul>
+                        <li><a href="#small-string-optimization-sso-techniques">Small String Optimization (SSO) Techniques</a></li>
+                        <li><a href="#copy-on-write-patterns-with-cow">Copy-on-Write Patterns with Cow</a></li>
+                        <li><a href="#lazy-evaluation-and-memoization">Lazy Evaluation and Memoization</a></li>
+                        <li><a href="#precalculation-and-lookup-table-strategies">Precalculation and Lookup Table Strategies</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#algorithmic-optimization">Algorithmic Optimization</a>
+                    <ul>
+                        <li><a href="#choosing-the-right-data-structure">Choosing the Right Data Structure</a></li>
+                        <li><a href="#amortized-complexity-and-worst-case-behavior">Amortized Complexity and Worst-Case Behavior</a></li>
+                        <li><a href="#branch-prediction-and-branchless-programming">Branch Prediction and Branchless Programming</a></li>
+                        <li><a href="#cache-oblivious-algorithms">Cache-Oblivious Algorithms</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#profiler-guided-optimization">Profiler-Guided Optimization</a>
+                    <ul>
+                        <li><a href="#identifying-real-bottlenecks-vs-perceived-slowness">Identifying Real Bottlenecks vs. Perceived Slowness</a></li>
+                        <li><a href="#optimizing-based-on-actual-usage-patterns">Optimizing Based on Actual Usage Patterns</a></li>
+                        <li><a href="#regression-testing-for-performance">Regression Testing for Performance</a></li>
+                        <li><a href="#balancing-code-clarity-with-performance">Balancing Code Clarity with Performance</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>Performance engineering is often more art than science. While we have metrics and profilers, interpreting them requires experience. Over time, experienced systems programmers develop an intuition for patterns that "smell" fast or slow.</p>
+
+        <p>This chapter serves as a catalog of these patterns. We will examine common mistakes, known as anti-patterns, that intermediate Rust developers often make in the name of safety or convenience, but which quietly degrade performance. We will then study proven design patterns used in high-performance libraries such as <code>ripgrep</code>, <code>serde</code>, and <code>polars</code>, analyzing how they achieve both speed and reliability.</p>
+
+        <p>We will move beyond micro-optimizations and look at algorithmic structures, API design choices, and memory management strategies that define the performance characteristics of an entire system.</p>
+
+        <h2 id="common-performance-anti-patterns">Common Performance Anti-Patterns</h2>
+
+        <p>Identifying bottlenecks starts with knowing where to look. Here are the most common performance killers in Rust codebases.</p>
+
+        <h3 id="unnecessary-allocations-in-hot-paths">Unnecessary Allocations in Hot Paths</h3>
+
+        <p>The number one rule of high performance is: Do not allocate in a loop.</p>
+
+        <p><code>malloc</code> (and <code>free</code>) are expensive. They involve locking, searching free lists, and potentially system calls.</p>
+
+        <p><strong>Anti-Pattern:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process_lines(lines: &amp;[String]) {
+    for line in lines {
+        // Allocates a new String every iteration
+        let upper = line.to_uppercase(); 
+        process(&amp;upper);
+    } // Drops the String
+}</code></pre>
+
+        <p><strong>Pattern (Buffer Reuse):</strong></p>
+
+        <p>Hoist the allocation out of the loop.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process_lines(lines: &amp;[String]) {
+    let mut buffer = String::with_capacity(1024);
+    for line in lines {
+        buffer.clear(); // Keeps capacity, resets length to 0
+        // Write to buffer instead of allocating new
+        use std::fmt::Write;
+        write!(&amp;mut buffer, "{}", line.to_uppercase()).unwrap(); 
+        process(&amp;buffer);
+    }
+}</code></pre>
+
+        <h3 id="clone-abuse-and-excessive-copying">Clone Abuse and Excessive Copying</h3>
+
+        <p>The borrow checker is strict. When the compiler says "move occurs," the easiest fix is <code>.clone()</code>.</p>
+
+        <p>In a large codebase, these clones accumulate.</p>
+
+        <p><strong>Anti-Pattern:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Clone)]
+struct BigConfig { data: Vec&lt;u8&gt; } // 1MB
+
+fn handler(config: BigConfig) { ... }
+
+// Call site
+handler(config.clone()); // 1MB memcpy</code></pre>
+
+        <p><strong>Pattern (Shared Ownership or References):</strong></p>
+
+        <ul>
+            <li>Use <code>Rc&lt;BigConfig&gt;</code> or <code>Arc&lt;BigConfig&gt;</code> if shared ownership is needed.</li>
+            <li>Use <code>&amp;BigConfig</code> if ownership is not needed.</li>
+            <li><code>Cow</code> (Clone-on-Write): Use <code>Cow&lt;'a, T&gt;</code> if you might need to mutate it, but usually just read it.</li>
+        </ul>
+
+        <h3 id="string-manipulation-inefficiencies">String Manipulation Inefficiencies</h3>
+
+        <p>Strings are heavy. <code>String</code> is <code>Vec&lt;u8&gt;</code> guaranteed to be UTF-8.</p>
+
+        <p><code>format!</code> is convenient but slow (parsing the format string at runtime, allocating the result).</p>
+
+        <p><strong>Anti-Pattern:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let key = format!("{}-{}", part1, part2);
+map.get(&amp;key);</code></pre>
+
+        <p><strong>Pattern (Compound Borrowing):</strong></p>
+
+        <p>If <code>map</code> is <code>HashMap&lt;String, V&gt;</code>, you can query it with a type that borrows as a string but isn't a <code>String</code>. However, <code>(str, str)</code> doesn't implement <code>Borrow&lt;String&gt;</code>.</p>
+
+        <p>Often, creating a custom <code>CompositeKey</code> struct or using crates like <code>string_cache</code> (interning) is vastly superior for lookup keys.</p>
+
+        <h3 id="inappropriate-use-of-hash-maps">Inappropriate Use of Hash Maps</h3>
+
+        <p><code>HashMap</code> is <img src="../image/image-0-0.jpg" alt="image-0-0.jpg">, but the constant factor is high. Hashing a string takes time.</p>
+
+        <p>For small collections (<img src="../image/image-0-7.jpg" alt="image-0-7.jpg">), linear search over a <code>Vec&lt;(K, V)&gt;</code> is often faster than a hash map due to cache locality and lack of hashing overhead.</p>
+
+        <p><strong>Anti-Pattern:</strong></p>
+
+        <p>Using <code>HashMap&lt;u32, V&gt;</code> when the keys are dense (0, 1, 2...). Use <code>Vec&lt;V&gt;</code> instead.</p>
+
+        <h2 id="optimization-patterns">Optimization Patterns</h2>
+
+        <p>How do we make things faster?</p>
+
+        <h3 id="small-string-optimization-sso-techniques">Small String Optimization (SSO) Techniques</h3>
+
+        <p>Standard <code>String</code> allocates on the heap even for "a".</p>
+
+        <p><code>smartstring</code>, <code>compact_str</code>, or <code>smol_str</code> crates implement SSO. They store small strings inline (inside the struct bytes normally used for pointer/capacity), avoiding heap allocation entirely for strings <code>&lt; 24</code> bytes.</p>
+
+        <h3 id="copy-on-write-patterns-with-cow">Copy-on-Write Patterns with Cow</h3>
+
+        <p>We discussed <code>Cow</code> in Chapter 6. It is the ultimate tool for "lazy modification."</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::borrow::Cow;
+
+fn sanitize(input: &amp;str) -&gt; Cow&lt;str&gt; {
+    if input.contains("bad") {
+        Cow::Owned(input.replace("bad", "good"))
+    } else {
+        Cow::Borrowed(input)
+    }
+}</code></pre>
+
+        <p>This allocates only when the string is actually dirty.</p>
+
+        <h3 id="lazy-evaluation-and-memoization">Lazy Evaluation and Memoization</h3>
+
+        <p>Don't compute it until you need it.</p>
+
+        <p>Rust iterators are lazy by default. <code>vec.iter().map(f)</code> does nothing until you call <code>collect</code> or <code>next</code>.</p>
+
+        <p><strong>Memoization:</strong></p>
+
+        <p>Cache the result of expensive functions. <code>once_cell</code> or <code>lazy_static</code> are good for global constants. For function-level memoization, simply checking a <code>HashMap</code> cache before computing is the standard pattern.</p>
+
+        <h3 id="precalculation-and-lookup-table-strategies">Precalculation and Lookup Table Strategies</h3>
+
+        <p>As discussed in Chapter 17, pre-computing tables at compile time (<code>build.rs</code> or <code>const fn</code>) is unbeatable.</p>
+
+        <ul>
+            <li>CRC32: Table-based approach vs bit-shifting loop.</li>
+            <li>Trigonometry: Sine/Cosine tables for fixed-point arithmetic in games/embedded.</li>
+        </ul>
+
+        <h2 id="algorithmic-optimization">Algorithmic Optimization</h2>
+
+        <p>Data structures matter more than code.</p>
+
+        <h3 id="choosing-the-right-data-structure">Choosing the Right Data Structure</h3>
+
+        <ul>
+            <li>B-Tree vs. Hash Map: <code>BTreeMap</code> is often faster than <code>HashMap</code> for iteration and range queries. It also has better cache locality than a BST.</li>
+            <li><code>Vec</code> vs. <code>LinkedList</code>: <code>Vec</code> is almost always better. <code>LinkedList</code> creates a pointer chase that destroys cache performance. Only use <code>LinkedList</code> if you need <img src="../image/image-0-0.jpg" alt="image-0-0.jpg"> splicing in the middle and you already have a pointer to the node.</li>
+            <li>Bloom Filters: Before querying a slow database or disk, check a Bloom Filter (in-memory bitset). If it says "no", the data is definitely not there. Saves expensive I/O.</li>
+        </ul>
+
+        <h3 id="amortized-complexity-and-worst-case-behavior">Amortized Complexity and Worst-Case Behavior</h3>
+
+        <p><code>Vec::push</code> is amortized <img src="../image/image-0-0.jpg" alt="image-0-0.jpg">. Occasionally it is <img src="../image/image-0-1.jpg" alt="image-0-1.jpg"> (reallocation).</p>
+
+        <p>For real-time systems, amortized guarantees are insufficient. You need worst-case guarantees.</p>
+
+        <ul>
+            <li>Pattern: Pre-allocate <code>Vec::with_capacity</code>.</li>
+            <li>Pattern: Incremental resizing (hashing) to spread the cost over many operations.</li>
+        </ul>
+
+        <h3 id="branch-prediction-and-branchless-programming">Branch Prediction and Branchless Programming</h3>
+
+        <p>Modern CPUs execute instructions speculatively. A mispredicted branch costs ~15-20 cycles.</p>
+
+        <p><strong>Branchless Code:</strong></p>
+
+        <p>Replace control flow with data flow.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Branching
+if x &gt; 0 { y = 1; } else { y = 0; }
+
+// Branchless (Assembler: cmov)
+y = (x &gt; 0) as i32;</code></pre>
+
+        <p>This is heavily used in sorting networks and cryptography.</p>
+
+        <h3 id="cache-oblivious-algorithms">Cache-Oblivious Algorithms</h3>
+
+        <p>Algorithms designed to work well regardless of cache size (L1, L2, L3) by recursively dividing the problem.</p>
+
+        <ul>
+            <li>Matrix Multiplication: Tiled algorithms.</li>
+            <li>Layout: Z-order curve (Morton code) for 2D arrays improves locality for both X and Y traversals.</li>
+        </ul>
+
+        <h2 id="profiler-guided-optimization">Profiler-Guided Optimization</h2>
+
+        <p>Optimization is a loop.</p>
+
+        <h3 id="identifying-real-bottlenecks-vs-perceived-slowness">Identifying Real Bottlenecks vs. Perceived Slowness</h3>
+
+        <p>Developers often guess: "The database is slow." Profiling reveals: "We are spending 50% of time serializing JSON before sending to the database."</p>
+
+        <p>Use <code>flamegraph</code> (Chapter 3) constantly.</p>
+
+        <h3 id="optimizing-based-on-actual-usage-patterns">Optimizing Based on Actual Usage Patterns</h3>
+
+        <p>Does your user mostly read or mostly write?</p>
+
+        <ul>
+            <li>Read-Heavy: Use <code>ArcSwap</code> or <code>RwLock</code>. Use Copy-On-Write structures.</li>
+            <li>Write-Heavy: Use Sharding (Chapter 8). Use Log-Structured Merge (LSM) trees (append-only) instead of B-Trees (in-place update).</li>
+        </ul>
+
+        <h3 id="regression-testing-for-performance">Regression Testing for Performance</h3>
+
+        <p>Add benchmarks to your CI.</p>
+
+        <p>If a PR makes <code>parser_benchmark</code> 10% slower, fail the build. Performance is a feature; regressions are bugs. <code>criterion</code> supports outputting JSON for tracking history.</p>
+
+        <h3 id="balancing-code-clarity-with-performance">Balancing Code Clarity with Performance</h3>
+
+        <p>The fastest code is often highly complex and difficult-to-read assembly.</p>
+
+        <p>Rule: Only optimize the hot path.</p>
+
+        <p>Keep the 90% of cold code clean, idiomatic, and safe.</p>
+
+        <p>Isolate the 10% of hot code into <code>unsafe</code> blocks or specialized modules with heavy documentation explaining why the optimization exists.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have built a library of mental models. We know that allocations are slow, branching is risky, and memory layout is the determining factor. We have learned to identify common anti-patterns, such as cloning inside loops or excessive use of hash maps, and replace them with robust systems-level patterns such as buffer reuse and a struct-of-arrays layout.</p>
+
+        <p>We are nearing the end. We have the theory, the tools, and the patterns. In Chapter 19, we will zoom out to the system level. We will discuss API Design for Performance, how to handle errors without allocating, and how to harden our production systems against the chaos of the real world.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="17.compile-time-computation-and-code-generation.html">&larr; Chapter 17</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="19.building-production-systems.html">Chapter 19 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

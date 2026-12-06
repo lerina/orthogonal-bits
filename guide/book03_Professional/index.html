@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Index &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <header role="banner" aria-label="Book header">
+    <span class="brand">
+            orthogonal_bits <span class="muted">~</span>
+            <a href="../index.html" aria-label="Home (top level)">/resources</a>
+        </span>
+        <h1>Professional Rust Programming</h1>
+        <h2>Performance Optimization, Unsafe Code, and Systems-Level Design</h2>
+        <p><strong>Owen Calder</strong></p>
+    </header>
+
+    <hr>
+
+    <section aria-label="Copyright and legal information">
+        <p>Copyright &copy; 2026 by Owen Calder</p>
+        <p>All rights reserved. No part of this publication may be reproduced or transmitted in any form without prior written permission, except for brief quotations in critical reviews.</p>
+        <p>This book provides educational guidance on Rust systems programming, memory safety, and concurrent architectures. It is sold with the understanding that the author is not rendering professional services. While every effort has been made to ensure the accuracy of the technical content, the author disclaims all liability for system instability, memory corruption, security breaches, or data loss resulting from the use of this material. Systems programming involving unsafe blocks or high-concurrency patterns carries inherent risks. Readers should test all code in isolated environments before deployment.</p>
+        <p>All trademarks, service marks, logos, and brand names used in this publication are the property of their respective owners. The use of these names, trademarks, and brands is for identification and educational purposes only and does not imply endorsement by the trademark holders.</p>
+        <p>First Edition: 2026</p>
+    </section>
+
+    <hr>
+
+    <!--
+      Navigation: collapsible Table of Contents
+      ----------------------------------------
+      Disclosure pattern:
+        • The <button> carries aria-expanded + aria-controls.
+        • The controlled <ul> uses the `hidden` attribute when collapsed,
+          which removes it from BOTH the visual layout and the
+          accessibility tree.
+        • The button is wrapped in the <h2>, so "Table of Contents" still
+          appears in the heading list for quick heading navigation.
+        • The decorative triangle is aria-hidden.
+    -->
+    <nav aria-label="Table of Contents" role="navigation">
+        <h2 class="toc-heading">
+            <button type="button"
+                    class="toc-toggle"
+                    id="toc-toggle"
+                    aria-expanded="false"
+                    aria-controls="toc-list">
+                <span class="toc-toggle-icon" aria-hidden="true"></span>
+                Table of Contents
+            </button>
+        </h2>
+
+        <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+            <li>
+                <a href="introduction-beyond-safe-rust.html">Introduction: Beyond Safe Rust</a>
+            </li>
+            <li>
+                <a href="I.foundations-of-performance-and-memory.html">Part I: Foundations of Performance and Memory</a>
+                <ul>
+                    <li><a href="01.rusts-memory-model-and-performance-characteristics.html">Chapter 1: Rust's Memory Model and Performance Characteristics</a></li>
+                    <li><a href="02.the-unsafe-rust-foundation.html">Chapter 2: The Unsafe Rust Foundation</a></li>
+                    <li><a href="03.profiling-benchmarking-and-performance-analysis.html">Chapter 3: Profiling, Benchmarking, and Performance Analysis</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="II.unsafe-code-patterns-and-abstractions.html">Part II: Unsafe Code Patterns and Abstractions</a>
+                <ul>
+                    <li><a href="04.building-safe-abstractions-with-unsafe-code.html">Chapter 4: Building Safe Abstractions with Unsafe Code</a></li>
+                    <li><a href="05.memory-layout-optimization.html">Chapter 5: Memory Layout Optimization</a></li>
+                    <li><a href="06.zero-copy-and-in-place-operations.html">Chapter 6: Zero-Copy and In-Place Operations</a></li>
+                    <li><a href="07.advanced-trait-implementations-and-generic-programming.html">Chapter 7: Advanced Trait Implementations and Generic Programming</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="III.concurrency-and-parallelism.html">Part III: Concurrency and Parallelism</a>
+                <ul>
+                    <li><a href="08.concurrent-data-structures.html">Chapter 8: Concurrent Data Structures</a></li>
+                    <li><a href="09.thread-synchronization-primitives.html">Chapter 9: Thread Synchronization Primitives</a></li>
+                    <li><a href="10.asynchronous-runtime-internals.html">Chapter 10: Asynchronous Runtime Internals</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="IV.systems-programming-techniques.html">Part IV: Systems Programming Techniques</a>
+                <ul>
+                    <li><a href="11.foreign-function-interface-ffi.html">Chapter 11: Foreign Function Interface (FFI)</a></li>
+                    <li><a href="12.operating-system-interfaces.html">Chapter 12: Operating System Interfaces</a></li>
+                    <li><a href="13.embedded-systems-and-no-std-programming.html">Chapter 13: Embedded Systems and No-Std Programming</a></li>
+                    <li><a href="14.simd-and-vectorization.html">Chapter 14: SIMD and Vectorization</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="V.advanced-design-patterns-and-optimization.html">Part V: Advanced Design Patterns and Optimization</a>
+                <ul>
+                    <li><a href="15.custom-allocators-and-memory-management.html">Chapter 15: Custom Allocators and Memory Management</a></li>
+                    <li><a href="16.compiler-intrinsics-and-inline-assembly.html">Chapter 16: Compiler Intrinsics and Inline Assembly</a></li>
+                    <li><a href="17.compile-time-computation-and-code-generation.html">Chapter 17: Compile-Time Computation and Code Generation</a></li>
+                    <li><a href="18.performance-patterns-and-anti-patterns.html">Chapter 18: Performance Patterns and Anti-Patterns</a></li>
+                    <li><a href="19.building-production-systems.html">Chapter 19: Building Production Systems</a></li>
+                    <li><a href="20.case-studies-in-systems-programming.html">Chapter 20: Case Studies in Systems Programming</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="conclusion-the-responsible-systems-programmer.html">Conclusion: The Responsible Systems Programmer</a>
+            </li>
+            <li>
+                <a href="appendices.html">Appendices</a>
+                <ul>
+                    <li><a href="appendix-a-unsafe-code-audit-checklist.html">Appendix A: Unsafe Code Audit Checklist</a></li>
+                    <li><a href="appendix-b-platform-specific-system-programming.html">Appendix B: Platform-Specific System Programming</a></li>
+                    <li><a href="appendix-c-simd-instruction-reference.html">Appendix C: SIMD Instruction Reference</a></li>
+                    <li><a href="appendix-d-optimization-techniques-quick-reference.html">Appendix D: Optimization Techniques Quick Reference</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+        <p>Select a chapter from the Table of Contents above to begin reading.</p>
+    </main>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>

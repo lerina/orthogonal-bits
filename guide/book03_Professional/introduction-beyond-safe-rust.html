@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Introduction: Beyond Safe Rust &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="index.html">&larr; Index</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="I.foundations-of-performance-and-memory.html">Part I &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Introduction: Beyond Safe Rust</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#the-journey-to-systems-level-mastery">The Journey to Systems-Level Mastery</a></li>
+                <li><a href="#what-makes-a-systems-programmer">What Makes a Systems Programmer</a></li>
+                <li><a href="#book-structure-and-learning-path">Book Structure and Learning Path</a></li>
+                <li><a href="#setting-up-your-development-environment">Setting Up Your Development Environment</a></li>
+                <li><a href="#the-philosophy-of-unsafe-code">The Philosophy of Unsafe Code</a></li>
+                <li><a href="#understanding-the-hardware">Understanding the Hardware</a></li>
+                <li><a href="#the-road-ahead">The Road Ahead</a></li>
+            </ul>
+        </nav>
+
+        <p>Welcome to the deep end of Rust programming. By picking up this book, you have likely mastered the fundamentals of the language. You understand the borrow checker, you are comfortable with lifetimes, and you know how to structure applications using traits and generic constraints. You have seen the benefits of memory safety without garbage collection and the elegance of Rust's type system. However, you have also likely encountered the boundaries where safe Rust refuses to compile perfectly valid high-performance logic, or where the standard library's abstractions introduce overhead that your specific use case cannot afford.</p>
+
+        <p>This book is about crossing that boundary. It is about the transition from a consumer of safe abstractions to a creator of systems-level primitives. Systems programming requires a shift in perspective. It demands that you stop viewing the compiler solely as a safety net and start viewing it as a tool for code generation and invariant enforcement. To write professional, production-grade systems software in Rust, you must understand not just how to write code that compiles, but how that code translates into machine instructions, how it interacts with the operating system, and how it manipulates memory at the byte level.</p>
+
+        <p>We will explore the rigorous discipline of writing unsafe code. In the Rust community, "unsafe" is often discussed with a mix of high respect and caution. This book aims to replace that caution with engineering precision. Unsafe Rust is not a license to write C-style spaghetti code. It is a sharp scalpel intended for precise, surgical operations on memory and control flow. When used correctly, it allows you to build abstractions that are both mathematically safe for their users and mechanically optimal for the hardware.</p>
+
+        <h2 id="the-journey-to-systems-level-mastery">The Journey to Systems-Level Mastery</h2>
+
+        <p>The borrow checker is a remarkable achievement in programming language theory. It statically verifies memory safety by enforcing strict rules regarding ownership and aliasing. However, the borrow checker is conservative by design. It rejects all unsafe programs, but it also rejects many safe programs that it cannot prove are safe. Systems programming often exists in this gray area. This is the space of valid, safe, and performant programs that the compiler's heuristics cannot verify.</p>
+
+        <p>Consider the implementation of a doubly linked list, or a high-performance graph structure where nodes hold mutable references to each other. In safe Rust, implementing these structures is often awkward, requiring <code>Rc&lt;RefCell&lt;T&gt;&gt;</code> or purely index-based arenas that sacrifice direct pointer ergonomics. Similarly, interfacing with hardware, interacting with the operating system kernel, or optimizing a hot loop by removing bounds checks are tasks where safe Rust cannot help you.</p>
+
+        <p>This is where unsafe code becomes necessary. It allows you to step around the compiler's restrictions to assert invariants that you, the programmer, can prove are true, even if the compiler cannot. This capability is essential for writing low-level primitives. The standard library itself is built on this foundation. Types like <code>Vec</code>, <code>String</code>, and <code>Mutex</code> are all safe wrappers around unsafe memory manipulation and operating system primitives. To master systems programming, you must learn to build your own foundational layers.</p>
+
+        <p>Performance versus safety is often presented as a binary choice. The prevailing myth is that you can have high performance (C/C++) or high safety (Java/Python/Safe Rust), but not both simultaneously without some cost. Rust challenges this by offering a third option: encapsulated unsafety. The philosophy you will adopt in this book is "unsafe capabilities with safe interfaces." You will learn to isolate the dangerous, performance-critical operations within small, verifiable modules, exposing a completely safe API to the rest of the application. This allows the majority of your codebase to remain safe and verified by the compiler, while the critical sections achieve the raw throughput of optimized assembly.</p>
+
+        <h2 id="what-makes-a-systems-programmer">What Makes a Systems Programmer</h2>
+
+        <p>Becoming a systems programmer requires more than learning new syntax. It requires a fundamental understanding of the hardware your code runs on. High-level application development often treats memory as a uniform abstract space. In systems programming, memory is a hierarchy of caches, main memory, and paging files, each with vastly different latency characteristics.</p>
+
+        <p>Accessing a value from the L1 cache might take 3 to 4 CPU cycles. Accessing that same value from main RAM can take 300 cycles. If your code triggers a page fault that requires reading from an SSD, you are looking at millions of cycles. A systems programmer does not just count allocations. They count cache misses, pipeline stalls, and branch mispredictions. You will learn to design data structures not just for logical correctness, but for spatial locality. This ensures that data accessed together resides together in memory to maximize cache utilization.</p>
+
+        <p>We must also think in terms of performance budgets. When you are writing a real-time audio processor, a high-frequency trading engine, or an embedded controller, you often have a strict time budget for every operation. A garbage collection pause or an unexpected memory reallocation is not an annoyance. It is a failure of the system. In this book, we will analyze the runtime cost of Rust's features. We will look at dynamic dispatch (<code>dyn Trait</code>) and understand the cost of vtable lookups. We will examine the overhead of <code>Arc</code> reference counting and when to replace it with hazard pointers or epoch-based reclamation for concurrent scaling.</p>
+
+        <p>Designing for zero-cost abstractions is a core tenet of Rust systems programming. A zero-cost abstraction is one that imposes no global overhead (you don't pay for what you don't use) and compiles down to the same machine code you would have written by hand. We will analyze the assembly output of our Rust code to verify that our high-level iterators and generic constraints are indeed compiling away, leaving behind tight, optimized loops.</p>
+
+        <p>Maintaining invariants across unsafe boundaries is perhaps the most critical skill you will develop. When you write unsafe code, you are manually upholding the guarantees that the borrow checker usually enforces: no data races, no use-after-free, and no aliasing violations. A single mistake here leads to undefined behavior. We will define "invariant" rigorously. It is a property of the program state that must always be true before and after a public function call. You will learn to document these invariants clearly and verify them using tools like <code>Miri</code>.</p>
+
+        <h2 id="book-structure-and-learning-path">Book Structure and Learning Path</h2>
+
+        <p>This book is structured to guide you progressively from foundational knowledge to advanced implementation. We do not jump straight into writing a kernel. We build the mental models required to understand why the kernel works that way.</p>
+
+        <p>Part I, "Foundations of Performance and Memory," strips away the abstractions. We will examine the raw memory layout of Rust types, how padding and alignment affect cache performance, and how the OS manages memory. You will learn to use profilers to see exactly what your CPU is doing.</p>
+
+        <p>Part II, "Unsafe Code Patterns and Abstractions," is the core of the methodology. Here we define the "Unsafe Contract." We will write custom smart pointers, handle uninitialized memory correctly using <code>MaybeUninit</code>, and learn to optimize data layouts. We will use <code>Miri</code> extensively to catch subtle bugs that the compiler misses.</p>
+
+        <p>Part III, "Concurrency and Parallelism," moves from single-threaded optimization to multi-core scaling. We will build lock-free data structures, understand atomic memory orderings (<code>Acquire</code>, <code>Release</code>, <code>SeqCst</code>), and implement our own synchronization primitives. This section bridges the gap between theoretical computer science and practical implementation.</p>
+
+        <p>Part IV, "Systems Programming Techniques," focuses on integration. We will cover FFI (Foreign Function Interface) to talk to C code, make direct system calls to the Linux or Windows kernel, and explore techniques for embedded development where the standard library is not available.</p>
+
+        <p>Part V, "Advanced Design Patterns and Optimization," covers the edges of what is possible: SIMD vectorization, custom allocators, procedural macros for code generation, and compiler intrinsics.</p>
+
+        <p>To get the most out of this book, you should follow along with the companion code repository. Systems programming is an empirical science. You cannot learn it solely by reading. You must write code, crash programs, inspect core dumps, and read assembly.</p>
+
+        <h2 id="setting-up-your-development-environment">Setting Up Your Development Environment</h2>
+
+        <p>Before we proceed to Chapter 1, you must ensure your environment is configured for systems work. Standard <code>cargo build</code> is insufficient for the depth of analysis we will perform. You will need a suite of tools that allow you to inspect the intermediate states of your compilation and the runtime behavior of your binary.</p>
+
+        <p>First, ensure you have a nightly toolchain installed. While we aim to write stable Rust wherever possible, exploring the bleeding edge of optimization intrinsics and unstable features often requires nightly access. You can install it alongside stable using <code>rustup</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>rustup toolchain install nightly
+rustup component add rust-src --toolchain nightly</code></pre>
+
+        <p>The <code>rust-src</code> component is vital because it allows the compiler (and IDEs) to access the source code of the standard library. When you are debugging a panic or a performance regression, you often need to step directly into the implementation of <code>std::vec::Vec</code> or <code>std::collections::HashMap</code>.</p>
+
+        <p>Next, you need tools to view the output of the compiler. <code>cargo-expand</code> is an invaluable tool for inspecting the code generated by macros. Rust relies heavily on macros for ergonomic abstractions (like <code>println!</code>, <code>vec!</code>, or custom derives). Seeing the expanded code often reveals hidden borrowings or function calls.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cargo-expand</code></pre>
+
+        <p>For performance analysis, reading assembly is a non-negotiable skill. We will use <code>cargo-asm</code> (or <code>cargo-show-asm</code>) to view the assembly generated for specific functions. This allows us to verify if a bounds check was optimized away or if a function was successfully inlined.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cargo-show-asm</code></pre>
+
+        <p>Crucially, you must install <code>Miri</code>. <code>Miri</code> is an interpreter for Rust's mid-level intermediate representation (MIR). It can detect undefined behavior that does not cause a crash but is technically illegal, such as unaligned pointer access or data races. <code>Miri</code> is the ultimate arbiter of truth for your unsafe code. If <code>Miri</code> complains, your code is wrong, even if it runs fine on your machine.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>rustup component add miri</code></pre>
+
+        <p>Finally, for benchmarking, we will move beyond the basic <code>cargo bench</code> and use <code>criterion</code>. <code>criterion</code> provides statistical rigor, detecting regression with confidence intervals and outlier analysis. We will also use <code>flamegraph</code> tools to visualize CPU time consumption.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cargo-criterion</code></pre>
+
+        <p>With these tools in hand, you are ready to begin.</p>
+
+        <h2 id="the-philosophy-of-unsafe-code">The Philosophy of Unsafe Code</h2>
+
+        <p>It is important to establish the correct mindset regarding unsafe code before writing a single line of it. In Rust, the keyword <code>unsafe</code> does not mean "the code is dangerous." It means "the safety of this code depends on the programmer, not the compiler."</p>
+
+        <p>When you write a safe function in Rust, the compiler guarantees that no matter what arguments are passed to it (assuming they match the types), the function cannot cause undefined behavior. It might panic, it might return an error, or it might loop forever, but it will not corrupt memory.</p>
+
+        <p>When you write an unsafe function, you are defining a contract. You are stating, "This function is safe to execute only if the caller satisfies specific preconditions." For example, <code>slice::get_unchecked(index)</code> is unsafe. The contract states that the caller must ensure <code>index &lt; slice.len()</code>. If the caller satisfies this, the function is safe. If the caller violates this, the result is undefined behavior.</p>
+
+        <p>The responsibility of the systems programmer is to ensure that these contracts are clearly documented and, whenever possible, properly encapsulated. The objective is to restrict the scope of trust to the smallest practical boundary. If the entire codebase is written in unsafe code, you are effectively writing C with different syntax. The strength of Rust lies in reducing the trusted computing base, which is the portion of code that must be absolutely correct for the system to remain secure.</p>
+
+        <p>We also need to address the concept of "Undefined Behavior" (UB). Coming from other languages, you might treat UB as "an error that might crash the program." In systems programming, particularly with LLVM-based compilers like <code>rustc</code>, UB is far more insidious. If your code triggers UB, the compiler is permitted to do anything. It might delete your code. It might execute the else branch of an if statement when the condition is true. It might corrupt data in a completely unrelated module.</p>
+
+        <p>The compiler assumes that undefined behavior never occurs and performs optimizations based on that premise. If you violate the aliasing rules of a mutable reference, the compiler may assume that no other pointer can access the same data and reorder reads and writes accordingly. Such transformations can invalidate your logic without producing any immediate or obvious failure. This book will teach you to treat undefined behavior with serious caution, not merely because it can cause crashes, but because it can silently corrupt program correctness in ways that are extremely difficult to reason about or debug.</p>
+
+        <h2 id="understanding-the-hardware">Understanding the Hardware</h2>
+
+        <p>Systems programming is the art of sympathetic cooperation with the machine. To write high-performance Rust, you must visualize how the hardware executes your code.</p>
+
+        <p>Modern CPUs are superscalar, out-of-order execution machines. They do not execute instructions strictly one at a time. Instead, they consume a stream of instructions, predict which branches are likely to be taken, and execute operations in parallel across multiple execution units. A branch misprediction, which occurs when the processor incorrectly predicts the outcome of a conditional statement, forces the CPU to flush its pipeline and restart execution, costing dozens of cycles. We will examine how to write branchless code that reduces these penalties by using arithmetic transformations and conditional move instructions to avoid unpredictable control flow.</p>
+
+        <p>Memory bandwidth is often the bottleneck in modern applications. The CPU is vastly faster than the link to the RAM. This leads to the "Von Neumann bottleneck." The solution is the cache hierarchy. The CPU keeps recently accessed data in small, ultra-fast caches (L1, L2, L3). If your data is scattered randomly across the heap (like in a linked list or a tree with individual node allocations), the CPU spends most of its time waiting for data to arrive from RAM. This is a "cache miss."</p>
+
+        <p>This is why <code>Vec&lt;T&gt;</code> is often faster than sophisticated tree structures. A vector stores data contiguously. When the CPU fetches the first element, it inevitably fetches the next few elements into the cache line. Subsequent accesses are almost instant. We will explore Data-Oriented Design (DOD), a methodology that prioritizes the layout of data in memory over the logical relationships of objects. We will learn to use SoA (Structure of Arrays) instead of AoS (Array of Structures) to maximize SIMD (Single Instruction, Multiple Data) usage and cache locality.</p>
+
+        <p>We will also discuss "false sharing," a concurrency performance killer where two threads contend for the same cache line even though they are modifying different variables, simply because those variables sit next to each other in memory. You will learn to use padding and alignment to prevent this.</p>
+
+        <p>The cost of safe abstractions is generally low, but never zero in a strictly physical sense. While Rust claims "zero-cost abstractions," this refers to runtime overhead compared to manual implementation. However, abstractions can hide complexity. A simple function call might involve pushing registers to the stack, jumping to a new address, and disrupting the instruction pipeline. Inlining is the compiler's main weapon against this. We will learn how to guide the inliner using <code>#[inline]</code> and <code>#[inline(always)]</code>, and importantly, when not to inline to prevent instruction cache bloating.</p>
+
+        <h2 id="the-road-ahead">The Road Ahead</h2>
+
+        <p>The path we will take is rigorous. We will dissect the standard library to see how the masters wrote <code>Vec</code> and <code>String</code>. We will implement our own versions of these types to understand the nuance of pointer arithmetic and capacity management.</p>
+
+        <p>We will look at the <code>Send</code> and <code>Sync</code> traits, which are the cornerstones of Rust's thread safety. Understanding exactly when a type is <code>Send</code> (safe to move between threads) or <code>Sync</code> (safe to share between threads via references) is critical when building custom concurrent types. We will implement these traits manually for our unsafe types, taking on the burden of proving thread safety.</p>
+
+        <p>We will also explore the distinct world of <code>no_std</code> Rust. For embedded devices, operating system kernels, or WebAssembly modules, you often cannot afford the overhead of the standard library or a system allocator. We will learn to write code using only the core library, managing our own panic handlers and memory constraints.</p>
+
+        <p>Throughout this book, we will rely on evidence, not intuition. Optimization without measurement is wasted effort. We will adopt a scientific approach. We will formulate a hypothesis about performance (e.g., "switching to a u16 index will reduce memory pressure"), design a benchmark to test it, and analyze the results. You will learn that sometimes, the "clever" optimization is slower because it confuses the compiler or creates a dependency chain that stalls the CPU.</p>
+
+        <p>Systems programming is one of the most rewarding disciplines in computer science. It gives you the tools to understand not just what your computer is doing, but precisely how it is doing it. It empowers you to write software that extracts every ounce of computing power available. It requires patience, discipline, and a willingness to understand the machine at its lowest levels.</p>
+
+        <p>If you are ready to leave the safety of the shore and navigate the open waters of systems programming, let us begin. Chapter 1 awaits, where we will strip away the syntax and look directly at the memory of the machine.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="index.html">&larr; Index</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="I.foundations-of-performance-and-memory.html">Part I &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

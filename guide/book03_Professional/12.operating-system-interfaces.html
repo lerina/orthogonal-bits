@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 12: Operating System Interfaces &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="11.foreign-function-interface-ffi.html">&larr; Chapter 11</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="13.embedded-systems-and-no-std-programming.html">Chapter 13 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 12: Operating System Interfaces</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#direct-system-calls">Direct System Calls</a>
+                    <ul>
+                        <li><a href="#using-libc-vs-raw-syscalls">Using Libc vs. Raw Syscalls</a></li>
+                        <li><a href="#the-syscall-macro-pattern">The syscall! Macro Pattern</a></li>
+                        <li><a href="#platform-specific-system-calls">Platform-Specific System Calls</a></li>
+                        <li><a href="#error-handling-with-system-call-failures">Error Handling with System Call Failures</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#memory-management-at-the-os-level">Memory Management at the OS Level</a>
+                    <ul>
+                        <li><a href="#mmap-and-virtual-memory-manipulation">mmap and Virtual Memory Manipulation</a></li>
+                        <li><a href="#page-aligned-allocations-and-huge-pages">Page-Aligned Allocations and Huge Pages</a></li>
+                        <li><a href="#memory-mapped-io-for-device-interaction">Memory-Mapped I/O for Device Interaction</a></li>
+                        <li><a href="#mprotect-and-memory-permission-control">mprotect and Memory Permission Control</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#process-and-thread-management">Process and Thread Management</a>
+                    <ul>
+                        <li><a href="#creating-processes-with-forkexec-patterns">Creating Processes with Fork/Exec Patterns</a></li>
+                        <li><a href="#thread-creation-without-stdthread">Thread Creation Without std::thread</a></li>
+                        <li><a href="#setting-thread-affinity-and-scheduling-policies">Setting Thread Affinity and Scheduling Policies</a></li>
+                        <li><a href="#signal-handling-and-async-signal-safety">Signal Handling and Async-Signal Safety</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#file-system-and-io-operations">File System and I/O Operations</a>
+                    <ul>
+                        <li><a href="#direct-io-and-bypassing-page-cache">Direct I/O and Bypassing Page Cache</a></li>
+                        <li><a href="#file-locking-mechanisms-flock-fcntl">File Locking Mechanisms (flock, fcntl)</a></li>
+                        <li><a href="#inotify-kqueue-and-file-system-watches">Inotify, kqueue, and File System Watches</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we navigated the Foreign Function Interface (FFI) to talk to C libraries. Now, we bypass the middleman. We will talk directly to the kernel.</p>
+
+        <p>The standard library (<code>std</code>) is designed to be portable. It abstracts away the differences between Linux, Windows, and macOS. However, high-performance systems programming often requires leveraging OS-specific features that <code>std</code> does not expose. You might need <code>io_uring</code> for asynchronous I/O on Linux, <code>kqueue</code> on BSD, or specific memory management flags for huge pages.</p>
+
+        <p>This chapter is about "Systems Programming" in its purest form. We will learn how to make system calls, manage virtual memory manually using <code>mmap</code>, control process creation with fine-grained precision, and handle signals without crashing. We will strip away the abstractions and wield the raw power of the operating system.</p>
+
+        <h2 id="direct-system-calls">Direct System Calls</h2>
+
+        <p>A system call (syscall) is the fundamental interface between a user-space process and the kernel. When you call <code>File::open</code> in Rust, it eventually calls <code>libc::open</code>, which executes a CPU instruction (like <code>syscall</code> on x86_64) to trap into the kernel.</p>
+
+        <h3 id="using-libc-vs-raw-syscalls">Using Libc vs. Raw Syscalls</h3>
+
+        <p>There are two ways to invoke a syscall in Rust:</p>
+
+        <ol>
+            <li>Via libc: The standard C library (glibc, musl) provides C functions that wrap the raw syscalls. This is the standard, portable way.</li>
+            <li>Raw Syscalls: Using inline assembly or the <code>syscall!</code> macro to execute the CPU instruction directly. This bypasses libc entirely.</li>
+        </ol>
+
+        <p>Why bypass libc?</p>
+
+        <ul>
+            <li>No <code>std</code>: In embedded or minimal environments (like building a container runtime), you might not want to link against a heavy libc.</li>
+            <li>Performance: Libc adds a small overhead (function call, <code>errno</code> handling). For extremely high-frequency calls, this might matter.</li>
+            <li>Unavailable Features: New kernel features (like <code>clone3</code> or recent <code>io_uring</code> opcodes) might not be exposed by the system's installed libc version yet.</li>
+        </ul>
+
+        <h3 id="the-syscall-macro-pattern">The syscall! Macro Pattern</h3>
+
+        <p>On Linux, the <code>syscall</code> crate (or inline assembly) allows raw invocation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Using the 'libc' crate is usually preferred, but here is the raw mechanism.
+use std::arch::asm;
+
+unsafe fn raw_write(fd: usize, buf: *const u8, len: usize) -&gt; isize {
+    let ret: isize;
+    asm!(
+        "syscall",
+        in("rax") 1, // Syscall number for WRITE on x86_64
+        in("rdi") fd,
+        in("rsi") buf,
+        in("rdx") len,
+        lateout("rax") ret,
+        // Clobbers
+        lateout("rcx") _,
+        lateout("r11") _,
+        options(nostack, preserves_flags)
+    );
+    ret
+}</code></pre>
+
+        <p>This is brittle. Syscall numbers change across architectures (x86 vs ARM). The <code>libc</code> crate handles these differences.</p>
+
+        <h3 id="platform-specific-system-calls">Platform-Specific System Calls</h3>
+
+        <p>To use platform-specific features, you typically use <code>libc</code> constants and functions.</p>
+
+        <p><strong>Linux: splice</strong></p>
+
+        <p>Zero-copy data transfer between file descriptors (e.g., Network Socket -&gt; Pipe -&gt; File).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::os::unix::io::AsRawFd;
+
+fn zero_copy_transfer(sock: &amp;TcpStream, file: &amp;File) -&gt; std::io::Result&lt;()&gt; {
+    let fd_in = sock.as_raw_fd();
+    let fd_out = file.as_raw_fd();
+
+    // splice() moves data inside the kernel without copying to userspace
+    let len = unsafe {
+        libc::splice(
+            fd_in, std::ptr::null_mut(),
+            fd_out, std::ptr::null_mut(),
+            4096,
+            libc::SPLICE_F_MOVE
+        )
+    };
+
+    if len &lt; 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}</code></pre>
+
+        <h3 id="error-handling-with-system-call-failures">Error Handling with System Call Failures</h3>
+
+        <p>Kernel errors are returned as negative integers (in raw syscalls) or -1 (in libc wrappers).</p>
+
+        <p>The error code is stored in <code>errno</code>.</p>
+
+        <p>In Rust, <code>std::io::Error::last_os_error()</code> captures <code>errno</code>.</p>
+
+        <p>When using <code>libc</code> directly, always check the return value.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let res = unsafe { libc::ioctl(fd, request, arg) };
+if res &lt; 0 {
+    // Handle error
+    let err = std::io::Error::last_os_error();
+    if err.kind() == std::io::ErrorKind::Interrupted {
+        // EINTR: Retry the syscall
+    }
+}</code></pre>
+
+        <h2 id="memory-management-at-the-os-level">Memory Management at the OS Level</h2>
+
+        <p><code>malloc</code> (and Rust's <code>GlobalAlloc</code>) is a userspace manager. It gets memory from the kernel in large chunks using <code>mmap</code> (or <code>sbrk</code>) and slices it up. Sometimes, we want to call <code>mmap</code> ourselves.</p>
+
+        <h3 id="mmap-and-virtual-memory-manipulation">mmap and Virtual Memory Manipulation</h3>
+
+        <p><code>mmap</code> maps a file or an anonymous region of memory into the process's address space.</p>
+
+        <p><strong>Anonymous Mapping (Manual Allocation):</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::ptr;
+
+// Allocate 1GB of memory
+let size = 1024 * 1024 * 1024;
+let ptr = unsafe {
+    libc::mmap(
+        ptr::null_mut(),
+        size,
+        libc::PROT_READ | libc::PROT_WRITE,
+        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+        -1, // No file descriptor
+        0
+    )
+};
+
+if ptr == libc::MAP_FAILED {
+    panic!("mmap failed");
+}</code></pre>
+
+        <p>This memory is page-aligned (usually 4KB).</p>
+
+        <h3 id="page-aligned-allocations-and-huge-pages">Page-Aligned Allocations and Huge Pages</h3>
+
+        <p>Standard pages are 4KB. Modern CPUs have huge TLBs (Translation Lookaside Buffers) that can map larger regions (2MB or 1GB). Using Huge Pages reduces TLB misses, significantly improving performance for large-memory applications (databases, caches).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Request Huge Pages (requires OS configuration)
+let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_HUGETLB;</code></pre>
+
+        <h3 id="memory-mapped-io-for-device-interaction">Memory-Mapped I/O for Device Interaction</h3>
+
+        <p>Drivers often expose hardware registers via files (e.g., <code>/dev/uio0</code> or GPU drivers). Mmapping these files allows direct control of hardware from userspace.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let file = File::open("/dev/mem")?; // Requires root
+let ptr = unsafe {
+    libc::mmap(..., file.as_raw_fd(), 0)
+};
+// Write to ptr directly controls hardware</code></pre>
+
+        <p>This is inherently unsafe. You must use volatile reads/writes (<code>ptr::read_volatile</code>, <code>ptr::write_volatile</code>) to prevent the compiler from optimizing away memory accesses that look redundant but actually trigger hardware side effects.</p>
+
+        <h3 id="mprotect-and-memory-permission-control">mprotect and Memory Permission Control</h3>
+
+        <p>You can change the permissions of memory pages at runtime.</p>
+
+        <ul>
+            <li>JIT Compilers: Write machine code to memory (Read/Write), then make it executable (Read/Execute) using <code>mprotect</code>.</li>
+            <li>Security: Make data read-only after initialization.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>unsafe {
+    libc::mprotect(
+        ptr,
+        size,
+        libc::PROT_READ | libc::PROT_EXEC
+    );
+}</code></pre>
+
+        <h2 id="process-and-thread-management">Process and Thread Management</h2>
+
+        <p>Rust's <code>std::process::Command</code> and <code>std::thread::spawn</code> are high-level wrappers. Sometimes we need more control.</p>
+
+        <h3 id="creating-processes-with-forkexec-patterns">Creating Processes with Fork/Exec Patterns</h3>
+
+        <p>On Unix, process creation is a two-step process: <code>fork()</code> copies the current process, and <code>exec()</code> replaces the memory with a new program.</p>
+
+        <p><strong>The Danger of Fork in Multithreaded Programs:</strong></p>
+
+        <p>If a multithreaded program calls <code>fork</code>, only the calling thread is copied to the child. The other threads vanish. If another thread held a Mutex (like <code>malloc</code>'s internal lock), the child process inherits a locked mutex with no owner to unlock it. Calling <code>malloc</code> in the child will deadlock.</p>
+
+        <p>Rule: After <code>fork</code>, do async-signal-safe operations only (syscalls like <code>exec</code>, <code>read</code>, <code>write</code>). Do not touch <code>std</code>, do not allocate memory.</p>
+
+        <p>The <code>nix</code> crate provides safe wrappers for these dangerous syscalls, but the logic remains subtle.</p>
+
+        <h3 id="thread-creation-without-stdthread">Thread Creation Without std::thread</h3>
+
+        <p>You can create threads using <code>libc::pthread_create</code> or <code>libc::clone</code> (Linux). This allows setting stack size or stack location manually (e.g., for implementing green threads or stackful coroutines).</p>
+
+        <h3 id="setting-thread-affinity-and-scheduling-policies">Setting Thread Affinity and Scheduling Policies</h3>
+
+        <p>To optimize latency, you can pin a thread to a specific CPU core (<code>sched_setaffinity</code>). This prevents the OS scheduler from migrating the thread, keeping L1/L2 caches hot.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let core_id = 2;
+let mut cpuset: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+unsafe { libc::CPU_SET(core_id, &amp;mut cpuset) };
+
+unsafe {
+    libc::sched_setaffinity(0, std::mem::size_of_val(&amp;cpuset), &amp;cpuset);
+}</code></pre>
+
+        <h3 id="signal-handling-and-async-signal-safety">Signal Handling and Async-Signal Safety</h3>
+
+        <p>Signals (<code>SIGINT</code>, <code>SIGTERM</code>, <code>SIGSEGV</code>) are software interrupts. When a signal arrives, the OS pauses the thread and jumps to a signal handler.</p>
+
+        <p><strong>The Restriction:</strong></p>
+
+        <p>A signal handler can run at any instruction boundary. It might interrupt a <code>malloc</code> call. Therefore, the handler cannot call <code>malloc</code>, <code>printf</code>, or acquire a mutex. It must be async-signal-safe.</p>
+
+        <p>In Rust, typical signal handling involves:</p>
+
+        <ol>
+            <li>Block Signals: Block signals in the main thread mask.</li>
+            <li>Signal Thread: Create a dedicated thread that calls <code>sigwait</code> (synchronous waiting).</li>
+            <li>Channel: The signal thread sends an event over a channel to the application loop.</li>
+        </ol>
+
+        <p>This converts asynchronous interrupts into synchronous events, restoring sanity.</p>
+
+        <h2 id="file-system-and-io-operations">File System and I/O Operations</h2>
+
+        <h3 id="direct-io-and-bypassing-page-cache">Direct I/O and Bypassing Page Cache</h3>
+
+        <p>Standard read/write goes through the OS Page Cache.</p>
+
+        <ul>
+            <li>Pros: Caching. fast for repeated reads.</li>
+            <li>Cons: Memory overhead. For databases that manage their own cache (Postgres, MySQL), the double buffering is wasteful.</li>
+        </ul>
+
+        <p><strong>O_DIRECT:</strong></p>
+
+        <p>Opens a file in Direct I/O mode. Reads/Writes bypass the cache and go directly to disk (DMA).</p>
+
+        <ul>
+            <li>Requirement: Buffers must be aligned to the disk sector size (usually 512 or 4096 bytes).</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::os::unix::fs::OpenOptionsExt;
+
+let mut options = std::fs::OpenOptions::new();
+options.read(true).custom_flags(libc::O_DIRECT);
+let file = options.open("data.db")?;
+
+// Buffer must be aligned!
+#[repr(align(4096))]
+struct AlignedBuffer([u8; 4096]);</code></pre>
+
+        <h3 id="file-locking-mechanisms-flock-fcntl">File Locking Mechanisms (flock, fcntl)</h3>
+
+        <p><code>flock</code> (BSD style) and <code>fcntl</code> (POSIX style) allow advisory locking of files.</p>
+
+        <ul>
+            <li>Advisory: Processes must opt-in to check the lock. It doesn't prevent <code>cat</code> from reading the file.</li>
+            <li>fcntl: Supports byte-range locking (lock bytes 100-200). Essential for shared databases (SQLite).</li>
+        </ul>
+
+        <h3 id="inotify-kqueue-and-file-system-watches">Inotify, kqueue, and File System Watches</h3>
+
+        <p>Monitoring files for changes (e.g., hot-reloading config) requires OS support.</p>
+
+        <ul>
+            <li>Linux: <code>inotify</code>.</li>
+            <li>macOS/BSD: <code>kqueue</code> / <code>FSEvents</code>.</li>
+            <li>Windows: <code>ReadDirectoryChangesW</code>.</li>
+        </ul>
+
+        <p>The <code>notify</code> crate abstracts these, but understanding the underlying limits (e.g., <code>inotify</code> handle limits) is important for robust system design.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have peeled away the final layer of software abstraction. We are no longer writing "Rust programs"; we are writing "Linux programs" or "Windows programs" using Rust syntax.</p>
+
+        <p>We learned that <code>libc</code> is just a wrapper around assembly syscalls. We discovered that memory is not just a heap, but a map of pages that we can manipulate with <code>mmap</code> and <code>mprotect</code>. We saw that processes and threads are kernel objects that we can clone, pin, and signal.</p>
+
+        <p>This power comes with the ultimate responsibility. The kernel does not panic; it forcefully terminates the process. A bad pointer in a syscall can terminate your process instantly. But with this power, you can build databases, language runtimes, and operating system components that extract every ounce of performance the hardware offers.</p>
+
+        <p>In the next chapter, we move from the high-end server to the constrained device. We will explore Embedded Systems and <code>no_std</code> programming, where we don't even have an operating system to make syscalls to.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="11.foreign-function-interface-ffi.html">&larr; Chapter 11</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="13.embedded-systems-and-no-std-programming.html">Chapter 13 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

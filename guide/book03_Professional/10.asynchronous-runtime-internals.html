@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 10: Asynchronous Runtime Internals &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="09.thread-synchronization-primitives.html">&larr; Chapter 9</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="IV.systems-programming-techniques.html">Part IV &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Chapter 10: Asynchronous Runtime Internals</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#asyncawait-under-the-hood">Async/Await Under the Hood</a>
+                    <ul>
+                        <li><a href="#the-future-trait-and-its-execution-model">The Future Trait and Its Execution Model</a></li>
+                        <li><a href="#state-machine-transformation-of-async-functions">State Machine Transformation of Async Functions</a></li>
+                        <li><a href="#pin-unpin-and-self-referential-structs">Pin, Unpin, and Self-Referential Structs</a></li>
+                        <li><a href="#waker-and-task-notification-mechanisms">Waker and Task Notification Mechanisms</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#building-a-minimal-async-runtime">Building a Minimal Async Runtime</a>
+                    <ul>
+                        <li><a href="#task-spawning-and-scheduling">Task Spawning and Scheduling</a></li>
+                        <li><a href="#implementing-the-waker">Implementing the Waker</a></li>
+                        <li><a href="#implementing-a-simple-executor">Implementing a Simple Executor</a></li>
+                        <li><a href="#reactor-pattern-for-io-readiness">Reactor Pattern for I/O Readiness</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#async-io-patterns">Async I/O Patterns</a>
+                    <ul>
+                        <li><a href="#zero-copy-async-io-with-io-uring">Zero-Copy Async I/O with io_uring</a></li>
+                        <li><a href="#vectored-io-for-efficiency">Vectored I/O for Efficiency</a></li>
+                        <li><a href="#buffering-strategies-in-async-contexts">Buffering Strategies in Async Contexts</a></li>
+                        <li><a href="#backpressure-and-flow-control">Backpressure and Flow Control</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#performance-optimization-in-async-code">Performance Optimization in Async Code</a>
+                    <ul>
+                        <li><a href="#reducing-allocations-with-task-local-storage">Reducing Allocations with Task-Local Storage</a></li>
+                        <li><a href="#inline-futures-and-stack-allocated-state-machines">Inline Futures and Stack-Allocated State Machines</a></li>
+                        <li><a href="#avoiding-unnecessary-boxing-of-futures">Avoiding Unnecessary Boxing of Futures</a></li>
+                        <li><a href="#work-stealing-vs-thread-per-core-models">Work-Stealing vs. Thread-Per-Core Models</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion">Conclusion</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapters, we managed concurrency using operating system threads. We built locks, queues, and atomic primitives to coordinate these threads. This model, often called "1:1 threading" (one user thread maps to one kernel thread), is robust and simple. However, it hits a scalability wall.</p>
+
+        <p>Operating system threads are expensive. Each thread consumes a stack (typically 2MB of virtual memory), requires a control block in the kernel, and incurs context-switching overhead (saving registers, flushing TLBs) that takes microseconds. If you are building a web server to handle 10,000 concurrent connections, 10,000 OS threads will exhaust your RAM and spend all their CPU time context switching.</p>
+
+        <p>Asynchronous programming solves this by introducing "M:N threading." We multiplex <img src="../image/image-0-5.jpg" alt="image-0-5.jpg"> user-space tasks onto <img src="../image/image-0-4.jpg" alt="image-0-4.jpg"> kernel threads. These tasks, often called "green threads" or "futures," are extremely lightweight. A suspended future may consume only a few dozen bytes of memory. Context switching occurs in user space and can complete in a matter of nanoseconds under typical conditions.</p>
+
+        <p>In Rust, asynchronous programming is unique. Unlike Go or Java, which have heavy runtimes with garbage collectors and growable stacks, Rust's async model is "zero-cost." It compiles async/await syntax into state machines. It does not allocate stacks. It does not run a background scheduler unless you explicitly bring one.</p>
+
+        <p>This chapter is a deep dive into the mechanics of this system. We will manually expand the async syntax to see the generated structures. We will grapple with the <code>Pin</code> type, arguably the most subtle concept in Rust's type system. We will build a functioning async runtime from scratch, including both an executor and a reactor, and explore high-performance I/O patterns such as <code>io_uring</code> that are reshaping modern systems programming.</p>
+
+        <h2 id="asyncawait-under-the-hood">Async/Await Under the Hood</h2>
+
+        <p>To a systems programmer, "hidden complexity" is unacceptable. We must understand exactly what bytes are generated when we type <code>async fn</code>.</p>
+
+        <h3 id="the-future-trait-and-its-execution-model">The Future Trait and Its Execution Model</h3>
+
+        <p>At the heart of Rust's async model is the <code>Future</code> trait.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub trait Future {
+    type Output;
+    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;Self::Output&gt;;
+}
+
+pub enum Poll&lt;T&gt; {
+    Ready(T),
+    Pending,
+}</code></pre>
+
+        <p>This is a poll-based model. A future does not run in the background. It does nothing until a thread calls <code>poll</code> on it. When polled, the future advances its state as far as it can.</p>
+
+        <ul>
+            <li>If it finishes, it returns <code>Poll::Ready(value)</code>.</li>
+            <li>If it is blocked (e.g., waiting for a socket to become readable), it registers a "Waker" and returns <code>Poll::Pending</code>.</li>
+        </ul>
+
+        <p>This differs from push-based models (like JavaScript Promises or C# Tasks), where the operation starts immediately and notifies a callback upon completion. The poll-based model allows Rust to be lazy and allocation-free. A future is just a state machine struct sitting on the stack (or heap) waiting to be poked.</p>
+
+        <h3 id="state-machine-transformation-of-async-functions">State Machine Transformation of Async Functions</h3>
+
+        <p>When you write an <code>async fn</code>, the compiler transforms it into a struct implementing <code>Future</code>. This struct contains:</p>
+
+        <ol>
+            <li>All arguments to the function.</li>
+            <li>All local variables that live across an <code>.await</code> point.</li>
+            <li>A state discriminant (enum tag) to track where execution paused.</li>
+        </ol>
+
+        <p>Consider this function:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn process(socket: TcpStream) -&gt; usize {
+    let mut buf = [0u8; 1024];
+    let len = socket.read(&amp;mut buf).await.unwrap(); // Point A
+    let processed = compute(&amp;buf[..len]);
+    socket.write(&amp;processed).await.unwrap(); // Point B
+    len
+}</code></pre>
+
+        <p>The compiler generates a state machine roughly equivalent to this:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// The generated anonymous structure
+struct ProcessFuture {
+    state: State,
+    socket: TcpStream, // Argument
+    // Local variables that persist across waits:
+    buf: [u8; 1024],
+    len: usize,
+    // Intermediate futures being awaited:
+    read_future: ReadFuture&lt;'?&gt;,
+    write_future: WriteFuture&lt;'?&gt;,
+}
+
+enum State {
+    Start,
+    WaitingForRead,
+    WaitingForWrite,
+    Done,
+}</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl Future for ProcessFuture {
+    type Output = usize;
+
+    fn poll(mut self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;usize&gt; {
+        loop {
+            match self.state {
+                State::Start =&gt; {
+                    // Initialize read
+                    let fut = self.socket.read(&amp;mut self.buf);
+                    self.read_future = fut;
+                    self.state = State::WaitingForRead;
+                }
+                State::WaitingForRead =&gt; {
+                    // Poll the inner read future
+                    // Crucial: We must pin the inner future
+                    let pinned = unsafe { self.as_mut().map_unchecked_mut(|s| &amp;mut s.read_future) };
+                    match pinned.poll(cx) {
+                        Poll::Ready(val) =&gt; {
+                            self.len = val.unwrap();
+                            let processed = compute(&amp;self.buf[..self.len]);
+                            // Initialize write
+                            let fut = self.socket.write(&amp;processed);
+                            self.write_future = fut;
+                            self.state = State::WaitingForWrite;
+                        }
+                        Poll::Pending =&gt; return Poll::Pending,
+                    }
+                }
+                // ... handle Write similarly ...
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>Memory Layout Implications:</strong></p>
+
+        <p>The size of <code>ProcessFuture</code> is the sum of its local variables plus the size of the largest inner future. This is pre-calculated at compile time. This is why Rust async is "zero-allocation" by default; the entire task state is a single contiguous block of memory.</p>
+
+        <h3 id="pin-unpin-and-self-referential-structs">Pin, Unpin, and Self-Referential Structs</h3>
+
+        <p>Why <code>self: Pin&lt;&amp;mut Self&gt;</code> instead of just <code>&amp;mut Self</code>?</p>
+
+        <p>In the generated struct above, look at <code>read_future</code>. It takes a reference to <code>self.buf</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let fut = self.socket.read(&amp;mut self.buf);</code></pre>
+
+        <p>The <code>read_future</code> struct (stored inside <code>ProcessFuture</code>) contains a pointer to <code>self.buf</code> (also stored inside <code>ProcessFuture</code>).</p>
+
+        <p>This is a self-referential struct.</p>
+
+        <p>If we moved <code>ProcessFuture</code> in memory (e.g., <code>let b = process_future;</code> or resizing a <code>Vec</code> containing it), the <code>buf</code> would move to a new address. However, the <code>read_future</code> would still point to the old address. Writing to that pointer would corrupt memory (use-after-free).</p>
+
+        <p><strong>The Pin Guarantee:</strong></p>
+
+        <p><code>Pin&lt;&amp;mut T&gt;</code> is a wrapper around a pointer that prevents the pointed-to value (<code>T</code>) from being moved.</p>
+
+        <ul>
+            <li>Once a future is pinned, it stays at that memory address until it is dropped.</li>
+            <li>It cannot be swapped (<code>mem::swap</code>).</li>
+            <li>It cannot be moved out (<code>mem::replace</code>).</li>
+        </ul>
+
+        <p><strong>Unpin:</strong></p>
+
+        <p>Most types (integers, generic structs) are safe to move even if pinned. They implement the <code>Unpin</code> auto-trait. <code>Pin&lt;&amp;mut T&gt;</code> behaves exactly like <code>&amp;mut T</code> for <code>Unpin</code> types.</p>
+
+        <p>Generated async futures are <code>!Unpin</code>. They opt-out. This forces the API to use <code>Pin</code> to ensure safety.</p>
+
+        <h3 id="waker-and-task-notification-mechanisms">Waker and Task Notification Mechanisms</h3>
+
+        <p>If <code>poll</code> returns <code>Pending</code>, how does the executor know when to call <code>poll</code> again? Polling in a busy loop would burn 100% CPU.</p>
+
+        <p>The <code>Context</code> argument contains a <code>Waker</code>.</p>
+
+        <p>The <code>Waker</code> is essentially a vtable that allows the future to signal the executor.</p>
+
+        <ol>
+            <li>Executor calls <code>poll(future, waker)</code>.</li>
+            <li>Future calls <code>socket.read()</code>.</li>
+            <li>Socket checks OS. No data.</li>
+            <li>Socket registers the waker with the Reactor (e.g., puts it in a map <code>fd -&gt; waker</code>).</li>
+            <li>Future returns <code>Pending</code>.</li>
+            <li>Executor goes to sleep.</li>
+            <li>... time passes ...</li>
+            <li>Network packet arrives. OS wakes up Reactor thread (via <code>epoll</code>).</li>
+            <li>Reactor looks up <code>fd</code>, finds <code>waker</code>.</li>
+            <li>Reactor calls <code>waker.wake()</code>.</li>
+            <li>Executor wakes up, sees the task is ready, and calls <code>poll</code> again.</li>
+        </ol>
+
+        <h2 id="building-a-minimal-async-runtime">Building a Minimal Async Runtime</h2>
+
+        <p>To demystify the runtime, we will build one. A runtime consists of two parts:</p>
+
+        <ol>
+            <li>Executor: Schedules and polls tasks.</li>
+            <li>Reactor: Monitors I/O resources and wakes tasks.</li>
+        </ol>
+
+        <h3 id="task-spawning-and-scheduling">Task Spawning and Scheduling</h3>
+
+        <p>A "Task" is the unit of execution. It wraps a <code>Future</code>. Since tasks must be shared between the executor queue and the waker, they are usually heap-allocated and reference-counted.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker, RawWaker, RawWakerVTable};
+use crossbeam::channel::{unbounded, Sender, Receiver};
+
+// The definition of a Task
+struct Task {
+    // The future logic. Mutex for exclusive polling access.
+    // 'static because the task must own the future.
+    future: Mutex&lt;Pin&lt;Box&lt;dyn Future&lt;Output = ()&gt; + Send + 'static&gt;&gt;&gt;,
+    // Channel to send this task back to the executor queue
+    executor_queue: Sender&lt;Arc&lt;Task&gt;&gt;,
+}
+
+impl Task {
+    fn spawn(future: impl Future&lt;Output = ()&gt; + Send + 'static, sender: Sender&lt;Arc&lt;Task&gt;&gt;) {
+        let task = Arc::new(Task {
+            future: Mutex::new(Box::pin(future)),
+            executor_queue: sender.clone(),
+        });
+        sender.send(task).unwrap();
+    }
+
+    fn poll(self: Arc&lt;Self&gt;) {
+        // Construct a Waker from the Task itself
+        let waker = waker_ref(self.clone());
+        let mut cx = Context::from_waker(&amp;waker);
+
+        let mut future = self.future.lock().unwrap();
+        match future.as_mut().poll(&amp;mut cx) {
+            Poll::Ready(()) =&gt; {} // Task finished
+            Poll::Pending =&gt; {} // Task will be rescheduled via waker
+        }
+    }
+}</code></pre>
+
+        <h3 id="implementing-the-waker">Implementing the Waker</h3>
+
+        <p>The <code>Waker</code> requires a <code>RawWakerVTable</code> (unsafe virtual table) to define how to clone, wake, and drop.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn waker_ref(task: Arc&lt;Task&gt;) -&gt; Waker {
+    let raw = Arc::into_raw(task) as *const ();
+    let vtable = &amp;Task::VTABLE;
+    unsafe { Waker::from_raw(RawWaker::new(raw, vtable)) }
+}
+
+impl Task {
+    const VTABLE: RawWakerVTable = RawWakerVTable::new(
+        Self::clone_waker,
+        Self::wake,
+        Self::wake_by_ref,
+        Self::drop_waker,
+    );
+
+    unsafe fn clone_waker(ptr: *const ()) -&gt; RawWaker {
+        let arc = Arc::from_raw(ptr as *const Task);
+        std::mem::forget(arc.clone()); // Increment RefCount
+        std::mem::forget(arc); // Don't drop original
+        RawWaker::new(ptr, &amp;Self::VTABLE)
+    }
+
+    unsafe fn wake(ptr: *const ()) {
+        let arc = Arc::from_raw(ptr as *const Task);
+        // Reschedule the task
+        let _ = arc.executor_queue.send(arc.clone());
+    }
+
+    unsafe fn wake_by_ref(ptr: *const ()) {
+        let arc = std::mem::ManuallyDrop::new(Arc::from_raw(ptr as *const Task));
+        let _ = arc.executor_queue.send(Arc::clone(&amp;arc));
+    }
+
+    unsafe fn drop_waker(ptr: *const ()) {
+        let _ = Arc::from_raw(ptr as *const Task); // Decrement RefCount
+    }
+}</code></pre>
+
+        <h3 id="implementing-a-simple-executor">Implementing a Simple Executor</h3>
+
+        <p>The executor is just a loop that pulls tasks from the channel and polls them.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Executor {
+    ready_queue: Receiver&lt;Arc&lt;Task&gt;&gt;,
+}
+
+impl Executor {
+    fn run(&amp;self) {
+        while let Ok(task) = self.ready_queue.recv() {
+            task.poll();
+        }
+    }
+}</code></pre>
+
+        <p>This is a simplistic executor. Real executors (Tokio, smol) use:</p>
+
+        <ul>
+            <li>Work-Stealing Queues: To distribute tasks across cores.</li>
+            <li>LIFO Slot: To optimize cache locality by polling the just-woken task immediately.</li>
+            <li>Park/Unpark: To sleep when no tasks are ready.</li>
+        </ul>
+
+        <h3 id="reactor-pattern-for-io-readiness">Reactor Pattern for I/O Readiness</h3>
+
+        <p>The Reactor connects the async world to the OS.</p>
+
+        <ol>
+            <li>Registration: When <code>TcpStream</code> is created, it registers its file descriptor with the Reactor.</li>
+            <li>Wait: When the executor has no ready tasks, it calls <code>reactor.wait()</code>.</li>
+            <li>Epoll: The reactor calls <code>epoll_wait</code>. The OS blocks until an FD is ready.</li>
+            <li>Wakeup: The reactor sees FD 5 is readable. It looks up the <code>Waker</code> associated with FD 5 and calls <code>wake()</code>.</li>
+        </ol>
+
+        <p><strong>Integration with epoll/kqueue/IOCP:</strong></p>
+
+        <p><code>epoll</code> (Linux) and <code>kqueue</code> (BSD/macOS) are readiness-based. They tell you when you can read.</p>
+
+        <p><code>IOCP</code> (Windows) and <code>io_uring</code> (Linux) are completion-based. They tell you when a read has finished.</p>
+
+        <p>Adapting IOCP/<code>io_uring</code> to the Rust Future model (which assumes readiness) requires a shim layer. The future submits the operation to the kernel, stores the buffer in a stable location, and <code>poll</code> checks if the completion event has arrived.</p>
+
+        <h2 id="async-io-patterns">Async I/O Patterns</h2>
+
+        <p>Writing high-performance async code requires different patterns than synchronous code.</p>
+
+        <h3 id="zero-copy-async-io-with-io-uring">Zero-Copy Async I/O with io_uring</h3>
+
+        <p>The standard <code>read</code> syscall copies data from kernel space to user space. <code>io_uring</code> allows zero-copy operations, but it clashes with Rust's ownership model.</p>
+
+        <p><strong>The Problem:</strong></p>
+
+        <p>In <code>async fn read(&amp;mut self, buf: &amp;mut [u8])</code>, the future borrows <code>buf</code>.</p>
+
+        <p>If the future is cancelled (dropped) while the kernel is writing to <code>buf</code>, the memory might be freed while the kernel is still using it. This is a use-after-free vulnerability.</p>
+
+        <p><strong>The Solution: Owned Buffers</strong></p>
+
+        <p>To use <code>io_uring</code> safely, the kernel (or the runtime) must own the buffer.</p>
+
+        <p>APIs like <code>monoio</code> or <code>glommio</code> use traits like:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn read(self, buf: Vec&lt;u8&gt;) -&gt; (usize, Vec&lt;u8&gt;)</code></pre>
+
+        <p>You pass ownership of the buffer to the runtime. The runtime ensures the buffer stays alive until the kernel operation completes, even if the future is dropped.</p>
+
+        <h3 id="vectored-io-for-efficiency">Vectored I/O for Efficiency</h3>
+
+        <p>Just as in synchronous code, avoiding multiple syscalls is vital.</p>
+
+        <p>Async runtimes expose <code>AsyncWrite::poll_write_vectored</code>.</p>
+
+        <p>However, verify that the underlying implementation actually uses <code>writev</code>. Some implementations might fall back to looping over buffers, defeating the purpose. In async code, this fallback is worse because it might return <code>Pending</code> halfway through the list of buffers, requiring complex state tracking.</p>
+
+        <h3 id="buffering-strategies-in-async-contexts">Buffering Strategies in Async Contexts</h3>
+
+        <p><strong>BufReader/BufWriter:</strong></p>
+
+        <p>Wrapping a <code>TcpStream</code> in <code>BufReader</code> is common. In async, be aware of the "buffer locking" effect. <code>BufReader</code> holds the buffer. If you split the stream into read/write halves, ensuring the buffer is accessible without locking issues requires <code>Arc&lt;Mutex&lt;BufReader&gt;&gt;</code> or specialized split methods provided by the runtime (e.g., <code>tokio::io::split</code>).</p>
+
+        <p><strong>Pipeline Buffering:</strong></p>
+
+        <p>When processing streams (e.g., parsing HTTP), reading 1 byte at a time is disastrous. Always read chunks (e.g., 8KB). Use crate <code>bytes</code> for ref-counted, zero-copy slicing of network packets.</p>
+
+        <p><code>BytesMut</code> allows reading data from the network and splitting off <code>Bytes</code> handles to pass to the application layer without copying memory.</p>
+
+        <h3 id="backpressure-and-flow-control">Backpressure and Flow Control</h3>
+
+        <p>In a synchronous thread-per-request server, backpressure is natural. If the client sends too fast, the server thread blocks on processing, the TCP window fills up, and the OS stops the client.</p>
+
+        <p>In async, we spawn tasks. If tasks spawn faster than they complete, memory usage grows unbounded (The "Unbounded Queue" problem).</p>
+
+        <p><strong>Bounded Channels:</strong></p>
+
+        <p>Always use <code>mpsc::channel(N)</code>. If the channel is full, the sender future returns <code>Pending</code>. This propagates backpressure up to the TCP socket read, causing it to stop reading, which fills the TCP window.</p>
+
+        <p><strong>Concurrency Limits:</strong></p>
+
+        <p>Use <code>Semaphore</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let semaphore = Arc::new(Semaphore::new(100)); // Max 100 concurrent DB queries
+
+async fn handle_request() {
+    let permit = semaphore.acquire().await.unwrap();
+    db.query().await;
+    drop(permit);
+}</code></pre>
+
+        <p>Without this, a sudden spike in traffic could initiate 10,000 queries simultaneously, crushing the database.</p>
+
+        <h2 id="performance-optimization-in-async-code">Performance Optimization in Async Code</h2>
+
+        <p>Async is not fast by default. It is efficient by default. Making it fast requires tuning.</p>
+
+        <h3 id="reducing-allocations-with-task-local-storage">Reducing Allocations with Task-Local Storage</h3>
+
+        <p><code>thread_local!</code> is fast in synchronous code. In async code, a task can move between threads. Accessing <code>thread_local</code> works, but it refers to the executor thread, not the task. This is usually useless for task logic.</p>
+
+        <p><code>tokio::task_local!</code> exists, but it is slower (<code>HashMap</code> lookup).</p>
+
+        <p><strong>Optimization:</strong></p>
+
+        <p>Pass context explicitly or use a "Context Object" pattern.</p>
+
+        <p>For scratch buffers, reuse them.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bad: Allocates 8KB every call
+async fn read_data(stream: &amp;mut TcpStream) {
+    let mut buf = vec![0; 8192];
+    stream.read(&amp;mut buf).await;
+}
+
+// Good: Reuse buffer
+struct Connection {
+    stream: TcpStream,
+    buf: Vec&lt;u8&gt;, // Pre-allocated
+}</code></pre>
+
+        <h3 id="inline-futures-and-stack-allocated-state-machines">Inline Futures and Stack-Allocated State Machines</h3>
+
+        <p>Calling <code>Box::pin(async { ... })</code> allocates the state machine on the heap. This is a "dynamic dispatch" future.</p>
+
+        <p>If you can, avoid boxing.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Allocates on heap
+let result = process().await;
+
+// If 'process' is an async fn, it returns a concrete type (impl Future).
+// The state machine is embedded directly in the caller's state machine.
+// No heap allocation.</code></pre>
+
+        <p>However, recursive async functions must be boxed, because they would imply an infinite-sized struct.</p>
+
+        <h3 id="avoiding-unnecessary-boxing-of-futures">Avoiding Unnecessary Boxing of Futures</h3>
+
+        <p>Many libraries define traits like:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait Service {
+    fn call(&amp;self) -&gt; Pin&lt;Box&lt;dyn Future&lt;Output = ()&gt; + Send&gt;&gt;;
+}</code></pre>
+
+        <p>This forces allocation on every call.</p>
+
+        <p><strong>Solution: Type Alias Impl Trait (TAIT) (Unstable but emulatable).</strong></p>
+
+        <p>Use associated types to define the future type.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait Service {
+    type Future: Future&lt;Output = ()&gt;;
+    fn call(&amp;self) -&gt; Self::Future;
+}</code></pre>
+
+        <p>This allows the compiler to inline the future state machine into the caller, enabling compiler optimizations that are impossible across a <code>Box&lt;dyn Future&gt;</code> boundary.</p>
+
+        <h3 id="work-stealing-vs-thread-per-core-models">Work-Stealing vs. Thread-Per-Core Models</h3>
+
+        <p>There are two dominant runtime architectures.</p>
+
+        <ol>
+            <li>Work-Stealing (Tokio, Go):
+                <ul>
+                    <li><img src="../image/image-0-5.jpg" alt="image-0-5.jpg"> tasks, <img src="../image/image-0-4.jpg" alt="image-0-4.jpg"> threads.</li>
+                    <li>Global/Local queues. Threads steal work.</li>
+                    <li>Pros: Resilient to load imbalances. If one task takes 10ms, other threads pick up the slack. Easy to use (<code>Send</code> bounds required).</li>
+                    <li>Cons: Cache thrashing. A task might run on Core 1, yield, and resume on Core 2. Data must migrate between L1/L2 caches. Synchronization overhead on queues.</li>
+                </ul>
+            </li>
+            <li>Thread-Per-Core (Glommio, Monoio, Seastar):
+                <ul>
+                    <li>Pin one thread to one core.</li>
+                    <li>Tasks are spawned on a specific core and never move.</li>
+                    <li>Pros: Extreme locality. No <code>Send</code> bounds required (Single-threaded within the core). Zero synchronization overhead on queues. Ideal for NVMe I/O and high-throughput networking.</li>
+                    <li>Cons: Load imbalance. If Core 1 is overloaded and Core 2 is idle, Core 2 cannot help. Requires careful partitioning of data (sharding).</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p><strong>Guidance:</strong></p>
+
+        <p>For general microservices, use Work-Stealing (Tokio). The ease of use outweighs the cache costs.</p>
+
+        <p>For databases, storage engines, or HFT proxies, use Thread-Per-Core.</p>
+
+        <h2 id="conclusion">Conclusion</h2>
+
+        <p>We have peeled back the layers of the async keyword. We found that it is not a runtime feature, but a compile-time transformation into self-referential state machines. We learned that <code>Pin</code> is the type-system clamp that holds these delicate structures in place.</p>
+
+        <p>We built a runtime, discovering that it is fundamentally a loop connecting a queue (Executor) to the OS (Reactor). We explored <code>io_uring</code> and the challenges of zero-copy I/O in a world of ownership.</p>
+
+        <p>Finally, we analyzed the performance characteristics. We saw that async systems trade stack usage for heap usage (if boxed) or complex struct layouts (if inline). We learned that backpressure is the only thing preventing a fast async system from destroying itself under load.</p>
+
+        <p>In the next part of the book, Part IV: Systems Programming Techniques, we leave the pure Rust world. We will learn how to interface with the rest of the world using FFI (Foreign Function Interface). We will call C code, be called by C code, and integrate our high-performance Rust components into legacy systems.</p>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="09.thread-synchronization-primitives.html">&larr; Chapter 9</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="IV.systems-programming-techniques.html">Part IV &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

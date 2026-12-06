@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix B: Platform-Specific System Programming &mdash; Professional Rust Programming</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* ----- CHAPTER NAVIGATION (per-file addition) ----- */
+        .chapter-nav {
+            margin: 1.25rem 0;
+            text-align: center;
+            font-size: 0.95rem;
+            color: #888;
+        }
+        .chapter-nav a {
+            margin: 0 0.25rem;
+        }
+        body.light-mode .chapter-nav {
+            color: #555;
+        }
+        .book-title {
+            font-size: 0.95rem;
+            margin: 0 0 0.75rem;
+            color: #888;
+        }
+        body.light-mode .book-title {
+            color: #555;
+        }
+
+        /* ----- TABLE STYLING (per-file addition) ----- */
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+        th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid #333; vertical-align: top; }
+        th { background: #1e1e1e; color: #f0f0f0; font-weight: 600; }
+        body.light-mode th { background: #eee; color: #111; }
+        body.light-mode th, body.light-mode td { border-bottom-color: #ccc; }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <!-- Top chapter navigation -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="appendices.html">&larr; Appendices</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="appendix-c-simd-instruction-reference.html">Appendix C &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Book header">
+        <p class="book-title"><a href="index.html">Professional Rust Programming</a></p>
+        <h1>Appendix B: Platform-Specific System Programming</h1>
+    </header>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- Collapsible Chapter Contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#linux-system-call-reference">Linux System Call Reference</a></li>
+                <li><a href="#windows-api-patterns">Windows API Patterns</a></li>
+                <li><a href="#macos-bsd-specifics">macOS/BSD Specifics</a></li>
+                <li><a href="#cross-platform-abstractions">Cross-Platform Abstractions</a></li>
+            </ul>
+        </nav>
+
+        <p>When performance or functionality demands require bypassing the standard library, you must speak the native language of the operating system. This appendix provides a reference for making direct system calls and leveraging OS-specific APIs on Linux, Windows, and macOS.</p>
+
+        <h2 id="linux-system-call-reference">Linux System Call Reference</h2>
+
+        <p>On Linux, the stable ABI is the system call interface. You can invoke these via the <code>libc</code> crate (wrapper functions) or the <code>syscall</code> crate (raw instructions).</p>
+
+        <p><strong>Essential Syscalls for High Performance</strong></p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Syscall</th>
+                    <th>Purpose</th>
+                    <th>Rust Crate</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>I/O</td>
+                    <td><code>io_uring_setup</code></td>
+                    <td>Async I/O initialization</td>
+                    <td><code>io-uring</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>splice</code></td>
+                    <td>Zero-copy data transfer between FDs</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>vmsplice</code></td>
+                    <td>Zero-copy transfer user pages &lt;-&gt; kernel pipe</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>sendfile</code></td>
+                    <td>Zero-copy file transfer to socket</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td>Memory</td>
+                    <td><code>mmap</code></td>
+                    <td>Map files/anonymous memory</td>
+                    <td><code>libc</code>, <code>mmap</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>madvise</code></td>
+                    <td>Hints to kernel (e.g., HUGEPAGE, WILLNEED)</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>memfd_create</code></td>
+                    <td>Create anonymous file (RAM-backed)</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td>Process</td>
+                    <td><code>clone3</code></td>
+                    <td>Fine-grained process/thread creation</td>
+                    <td><code>libc</code> (partial)</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>unshare</code></td>
+                    <td>Namespace isolation (containers)</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>pidfd_open</code></td>
+                    <td>Race-free process management handles</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td>Events</td>
+                    <td><code>epoll_create1</code></td>
+                    <td>Scalable I/O event notification</td>
+                    <td><code>libc</code>, <code>mio</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>eventfd</code></td>
+                    <td>Lightweight event signaling (u64 counter)</td>
+                    <td><code>libc</code></td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>signalfd</code></td>
+                    <td>Handle signals via file descriptor reads</td>
+                    <td><code>libc</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p><strong>Raw Syscall Example (<code>x86_64</code>)</strong></p>
+
+        <p>Sometimes libc is unavailable (<code>no_std</code>) or too slow.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[inline(always)]
+unsafe fn sys_write(fd: usize, buf: *const u8, len: usize) -&gt; isize {
+    let ret: isize;
+    std::arch::asm!(
+        "syscall",
+        in("rax") 1, // SYS_write
+        in("rdi") fd,
+        in("rsi") buf,
+        in("rdx") len,
+        lateout("rax") ret,
+        lateout("rcx") _, // Clobbered by syscall
+        lateout("r11") _, // Clobbered by syscall
+        options(nostack, preserves_flags)
+    );
+    ret
+}</code></pre>
+
+        <h2 id="windows-api-patterns">Windows API Patterns</h2>
+
+        <p>Windows does not use "system calls" as a stable binary interface. The stable interface is the set of DLLs (kernel32.dll, ntdll.dll, user32.dll). You interact with these via the <code>windows</code> crate (official Microsoft bindings) or <code>winapi</code> (legacy).</p>
+
+        <p><strong>Key Windows APIs</strong></p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>API Function</th>
+                    <th>Purpose</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Async I/O</td>
+                    <td><code>CreateIoCompletionPort</code></td>
+                    <td>Scalable I/O events (IOCP)</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>GetQueuedCompletionStatusEx</code></td>
+                    <td>Dequeue multiple I/O events</td>
+                </tr>
+                <tr>
+                    <td>Files</td>
+                    <td><code>ReadFile</code>, <code>WriteFile</code></td>
+                    <td>With OVERLAPPED struct for async</td>
+                </tr>
+                <tr>
+                    <td>Memory</td>
+                    <td><code>VirtualAlloc</code></td>
+                    <td>Primitive allocation (like mmap)</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>VirtualLock</code></td>
+                    <td>Pin memory to RAM (prevent swapping)</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>MapViewOfFile</code></td>
+                    <td>Memory-mapped I/O</td>
+                </tr>
+                <tr>
+                    <td>Threads</td>
+                    <td><code>CreateThread</code></td>
+                    <td>Low-level thread creation</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td><code>SetThreadAffinityMask</code></td>
+                    <td>Pin thread to core</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p><strong>Handling HANDLEs and Safety</strong></p>
+
+        <p>Windows handles are resources that must be closed.</p>
+
+        <p>The <code>windows</code> crate provides RAII wrappers (<code>OwnedHandle</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use windows::Win32::Foundation::{HANDLE, CloseHandle};
+
+struct SafeHandle(HANDLE);
+
+impl Drop for SafeHandle {
+    fn drop(&amp;mut self) {
+        if !self.0.is_invalid() {
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+}</code></pre>
+
+        <h2 id="macos-bsd-specifics">macOS/BSD Specifics</h2>
+
+        <p>macOS is built on Darwin (BSD-derived). It shares many POSIX calls with Linux but has unique high-performance subsystems.</p>
+
+        <p><strong><code>kqueue</code> vs. <code>epoll</code></strong></p>
+
+        <p>BSD uses <code>kqueue</code> for event notification. It is generally considered superior to <code>epoll</code> because it can batch updates.</p>
+
+        <ul>
+            <li><code>kevent()</code>: Both registers interest and waits for events in a single syscall.</li>
+            <li><code>EVFILT_VNODE</code>: Monitor file changes (like <code>inotify</code> but strictly for FDs).</li>
+            <li><code>EVFILT_PROC</code>: Monitor process exit/fork.</li>
+        </ul>
+
+        <p><strong>Mach Ports</strong></p>
+
+        <p>At the lowest level, macOS uses Mach kernel primitives. Threads communicate via message passing on "Mach Ports."</p>
+
+        <p>Rust access to Mach ports is usually done via <code>libc</code> or <code>mach</code> crate. This is necessary for deep system integration (e.g., task ports, debuggers).</p>
+
+        <p><strong><code>os_unfair_lock</code></strong></p>
+
+        <p>Do not use <code>pthread_mutex</code> on macOS for high performance. Use <code>os_unfair_lock</code>.</p>
+
+        <p>It is a lightweight (4-byte) futex-based lock that properly communicates thread priority to the scheduler to avoid priority inversion.</p>
+
+        <h2 id="cross-platform-abstractions">Cross-Platform Abstractions</h2>
+
+        <p>When writing portable systems code, isolate OS-specific logic.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "windows")]
+mod windows;
+
+#[cfg(target_os = "linux")]
+pub use linux::OsImpl;
+#[cfg(target_os = "windows")]
+pub use windows::OsImpl;</code></pre>
+
+        <p><strong>Conditional Compilation Strategies</strong></p>
+
+        <p>Use <code>cfg</code> attributes heavily.</p>
+
+        <ul>
+            <li><code>#[cfg(unix)]</code>: Matches Linux, macOS, BSD, Android. Good for <code>libc::c_int</code> or file descriptor logic.</li>
+            <li><code>#[cfg(target_os = "macos")]</code>: Specific Darwin features.</li>
+            <li><code>#[cfg(all(unix, not(target_os = "macos")))]</code>: Linux/BSD excluding macOS.</li>
+        </ul>
+
+        <p><strong>Common Pitfalls</strong></p>
+
+        <ol>
+            <li><strong><code>c_long</code> Size:</strong> On Linux <code>x86_64</code>, <code>c_long</code> is 64-bit. On Windows <code>x64</code>, <code>c_long</code> is 32-bit. Use <code>libc::c_long</code>, never <code>i64</code>.</li>
+            <li><strong>Struct Layout:</strong> Windows structs often require 8-byte alignment (<code>#[repr(C, packed(8))]</code>) even on 32-bit systems in some headers. Check documentation.</li>
+            <li><strong>String Encoding:</strong> Linux paths are arbitrary bytes (<code>[u8]</code>). Windows paths are UTF-16 (<code>[u16]</code>). Use <code>std::path::Path</code> or <code>OsString</code> to bridge the gap, but be prepared for conversion costs on Windows.</li>
+        </ol>
+
+    </main>
+
+    <hr>
+
+    <!-- Bottom chapter navigation (identical to top) -->
+    <nav class="chapter-nav" aria-label="Chapter navigation" role="navigation">
+        <a href="appendices.html">&larr; Appendices</a> &middot;
+        <a href="index.html">Index</a> &middot;
+        <a href="appendix-c-simd-instruction-reference.html">Appendix C &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+
