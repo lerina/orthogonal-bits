@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 17: Synchronization Primitives and Patterns — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="16.advanced-async-patterns.html">← Chapter 16: Advanced Async Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="18.concurrency-patterns-and-best-practices.html">Chapter 18: Concurrency Patterns and Best Practices →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 17: Synchronization Primitives and Patterns</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#thread-parking">Thread Parking and Unparking</a>
+                    <ul>
+                        <li><a href="#parking-mechanism">The Mechanism</a></li>
+                        <li><a href="#when-to-use-parking">When to Use Parking</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#condition-variables">Condition Variables (Condvar)</a>
+                    <ul>
+                        <li><a href="#condvar-api">The API</a></li>
+                        <li><a href="#spurious-wakeup">The &quot;Spurious Wakeup&quot;</a></li>
+                        <li><a href="#notify-one-vs-all">notify_one vs notify_all</a></li>
+                        <li><a href="#lost-signal">Common Pitfall: The Lost Signal</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#barriers">Barriers</a>
+                    <ul>
+                        <li><a href="#barrier-leader">The Leader</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#one-time-init">One-Time Initialization</a>
+                    <ul>
+                        <li><a href="#oncelock">OnceLock: The Modern Standard</a></li>
+                        <li><a href="#once-primitive">Once: The Low-Level Primitive</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#semaphores">Semaphores</a>
+                    <ul>
+                        <li><a href="#sync-semaphore-impl">Implementing a Sync Semaphore with Condvar</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#thread-pool-case-study">Case Study: Implementing a Thread Pool</a>
+                    <ul>
+                        <li><a href="#pool-architecture">Architecture</a></li>
+                        <li><a href="#pool-critique">Critique of this Implementation</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#anti-patterns">Common Anti-Patterns</a>
+                    <ul>
+                        <li><a href="#busy-waiting">1. Busy Waiting (Spinning)</a></li>
+                        <li><a href="#holding-locks-waits">2. Holding Locks During Waits</a></li>
+                        <li><a href="#ignoring-poisoning">3. Ignoring Poisoning</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the preceding chapters on concurrency, we established the fundamental distinction between passing messages (Channels) and sharing state (Mutex/RwLock). We explored how async/await transforms this landscape by allowing thousands of tasks to yield cooperatively on a few threads.</p>
+
+        <p>However, moving data and locking data are not the only ways threads need to coordinate. Sometimes, threads need to wait for a specific event to occur. Sometimes, they need to reach a specific checkpoint together before proceeding. Sometimes, initialization logic needs to run exactly once, regardless of how many threads attempt it simultaneously.</p>
+
+        <p>These scenarios require <strong>Synchronization Primitives</strong>.</p>
+
+        <p>In this chapter, we will explore the tools that orchestrate the timing and ordering of threads. We will look at <code>Barrier</code> for bulk synchronization, <code>Condvar</code> (Condition Variable) for event-based waiting, and <code>Once</code> / <code>OnceLock</code> for safe initialization. We will also cover the mechanism of thread parking, which underpins the implementation of almost all these primitives. By understanding these tools, you will be able to build complex coordination logic that goes beyond simple resource protection.</p>
+
+        <h2 id="thread-parking">Thread Parking and Unparking</h2>
+
+        <p>At the lowest level of the standard library's synchronization primitives lies the concept of <strong>Thread Parking</strong>. This is the mechanism by which a thread tells the operating system: &quot;I have nothing to do. Put me to sleep until someone specifically wakes me up.&quot;</p>
+
+        <p>This is distinct from <code>thread::sleep</code>, which wakes up after a duration. Parking wakes up on a signal.</p>
+
+        <p>The API is exposed via <code>std::thread::park()</code> and <code>std::thread::Thread::unpark()</code>.</p>
+
+        <h3 id="parking-mechanism">The Mechanism</h3>
+
+        <p>Every thread in Rust has a single associated &quot;token.&quot;</p>
+
+        <ul>
+            <li><code>park()</code>: Consumes the token. If the token is not present, the thread blocks (sleeps). If the token is already present, it returns immediately.</li>
+            <li><code>unpark()</code>: Atomically places the token in the thread's slot. If the thread is sleeping, it wakes up. If it is already running, the token stays there for the next call to <code>park()</code>.</li>
+        </ul>
+
+        <p>This token-based system avoids the &quot;lost wakeup&quot; problem. If you unpark a thread before it parks, the token remains, so the subsequent <code>park</code> returns immediately.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let parked_thread = thread::Builder::new()
+        .name("Worker".into())
+        .spawn(|| {
+            println!("Worker: Doing some work...");
+            thread::sleep(Duration::from_millis(100));
+
+            println!("Worker: Parking...");
+            thread::park(); // Blocks here
+
+            println!("Worker: Woke up!");
+        })
+        .unwrap();
+
+    println!("Main: Sleeping...");
+    thread::sleep(Duration::from_millis(500));
+
+    println!("Main: Unparking worker...");
+    parked_thread.thread().unpark(); // Wakes the worker
+
+    parked_thread.join().unwrap();
+}</code></pre>
+
+        <h3 id="when-to-use-parking">When to Use Parking</h3>
+
+        <p>You rarely use <code>park</code> directly in application logic. It is a primitive used to build other synchronization tools (like channels or custom mutexes). If you are building a custom executor or a specialized lock, parking is your tool. For general application logic, use higher-level primitives like <code>Condvar</code> or Channels.</p>
+
+        <h2 id="condition-variables">Condition Variables (Condvar)</h2>
+
+        <p>A <code>Mutex</code> protects data. A <strong>Condition Variable</strong> (<code>Condvar</code>) waits for an <em>event</em> regarding that data.</p>
+
+        <p>Consider a producer-consumer scenario with a bounded buffer.</p>
+
+        <ol>
+            <li>Producer locks <code>Mutex</code>.</li>
+            <li>Checks buffer. It is full.</li>
+            <li>Producer must wait.</li>
+        </ol>
+
+        <p>If the producer just loops (spin-wait) locking and unlocking, it burns CPU cycles (100% usage). Ideally, it should sleep until the consumer removes an item.</p>
+
+        <p>But it cannot just sleep holding the lock (deadlock). It must release the lock, sleep, and re-acquire the lock when woken up. This atomic &quot;unlock-and-sleep&quot; operation is what <code>Condvar</code> provides.</p>
+
+        <h3 id="condvar-api">The API</h3>
+
+        <p><code>Condvar</code> is always used in conjunction with a <code>Mutex</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, Mutex, Condvar};
+use std::thread;
+
+fn main() {
+    // The pair acts as a single unit: Data + Signal
+    let pair = Arc::new((Mutex::new(false), Condvar::new()));
+    let pair2 = Arc::clone(&amp;pair);
+
+    thread::spawn(move || {
+        let (lock, cvar) = &amp;*pair2;
+
+        // 1. Lock the mutex
+        let mut started = lock.lock().unwrap();
+
+        // 2. Modify data
+        *started = true;
+
+        // 3. Notify the waiting thread
+        // We notify *while* holding the lock, though notifying after is also valid.
+        cvar.notify_one();
+        println!("Worker: Notification sent.");
+    });
+
+    let (lock, cvar) = &amp;*pair;
+    let mut started = lock.lock().unwrap();
+
+    // 4. Wait for the condition
+    while !*started {
+        println!("Main: Waiting...");
+        // wait() unlocks the mutex and puts the thread to sleep.
+        // When it returns, it has re-acquired the mutex.
+        started = cvar.wait(started).unwrap();
+    }
+
+    println!("Main: Condition met!");
+}</code></pre>
+
+        <h3 id="spurious-wakeup">The &quot;Spurious Wakeup&quot;</h3>
+
+        <p>Notice the <code>while</code> loop:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>while !*started {
+    started = cvar.wait(started).unwrap();
+}</code></pre>
+
+        <p>Why not just <code>if !*started</code>?</p>
+
+        <p>This is due to <strong>Spurious Wakeups</strong>. On many operating systems (POSIX), <code>pthread_cond_wait</code> is allowed to wake up for no reason. Even if no one called <code>notify()</code>, the thread might wake up.</p>
+
+        <p>Therefore, you must <strong>always check the condition in a loop</strong>. Never assume that returning from <code>wait()</code> means the condition is true. It only means you have the lock again.</p>
+
+        <h3 id="notify-one-vs-all">notify_one vs notify_all</h3>
+
+        <ul>
+            <li><code>notify_one()</code>: Wakes up exactly one waiting thread. Efficient if any thread can do the work (e.g., pulling one item from a queue).</li>
+            <li><code>notify_all()</code>: Wakes up all waiting threads. Necessary if the state change implies everyone can proceed (e.g., a &quot;shutdown&quot; flag was set, or a &quot;start race&quot; gun fired).</li>
+        </ul>
+
+        <h3 id="lost-signal">Common Pitfall: The Lost Signal</h3>
+
+        <p>If you call <code>notify()</code> <em>before</em> the other thread calls <code>wait()</code>, the notification is lost. <code>Condvar</code> has no memory (unlike <code>Thread</code> Parking tokens). This is why the condition check (<code>while !*started</code>) is critical. If the worker runs fast and sets <code>started = true</code> before the main thread reaches the loop, the loop condition is false, <code>wait()</code> is skipped, and we proceed correctly.</p>
+
+        <h2 id="barriers">Barriers</h2>
+
+        <p>A <code>Barrier</code> enables multiple threads to synchronize the beginning of some computation. It blocks until a specific number of threads have reached the barrier point.</p>
+
+        <p>This is useful for:</p>
+
+        <ul>
+            <li>Phased simulations (Step 1 -&gt; Sync -&gt; Step 2).</li>
+            <li>Parallel data processing where all chunks must be processed before the reduction step.</li>
+            <li>Ensuring all threads are initialized before starting a benchmark.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, Barrier};
+use std::thread;
+
+fn main() {
+    let n = 10;
+    // Create a barrier that blocks until 10 threads call wait()
+    let barrier = Arc::new(Barrier::new(n));
+    let mut handles = vec![];
+
+    for i in 0..n {
+        let b = Arc::clone(&amp;barrier);
+        handles.push(thread::spawn(move || {
+            println!("Thread {} initializing...", i);
+            // Simulate work
+            thread::sleep(std::time::Duration::from_millis(i as u64 * 100));
+
+            // Wait for everyone else
+            println!("Thread {} waiting at barrier", i);
+            let wait_result = b.wait();
+
+            if wait_result.is_leader() {
+                println!("Thread {} is the leader! (Barrier opened)", i);
+            }
+
+            println!("Thread {} executing phase 2...", i);
+        }));
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+}</code></pre>
+
+        <h3 id="barrier-leader">The Leader</h3>
+
+        <p>The <code>wait()</code> function returns a <code>BarrierWaitResult</code>. This struct has a method <code>is_leader()</code>. Exactly one thread (arbitrarily chosen) will return <code>true</code> for <code>is_leader()</code>. This allows you to perform a single serial action (like swapping buffers or logging a timestamp) before all threads proceed, without needing an extra mutex.</p>
+
+        <h2 id="one-time-init">One-Time Initialization</h2>
+
+        <p>A common requirement is &quot;Lazy Initialization&quot;: compute a value only when it is first requested, but ensure it is computed <em>only once</em>, even if multiple threads request it simultaneously.</p>
+
+        <p>In older Rust (pre-1.70), we used <code>std::sync::Once</code> combined with a <code>static mut</code> or <code>UnsafeCell</code>.</p>
+
+        <p>In modern Rust (1.70+), we use <code>std::sync::OnceLock</code>.</p>
+
+        <h3 id="oncelock">OnceLock: The Modern Standard</h3>
+
+        <p><code>OnceLock&lt;T&gt;</code> is a synchronization primitive that can be written to only once. It provides a shared reference <code>&amp;T</code> to the value.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::OnceLock;
+use std::thread;
+
+// A static global config
+static CONFIG: OnceLock&lt;String&gt; = OnceLock::new();
+
+fn get_config() -&gt; &amp;'static str {
+    // get_or_init takes a closure.
+    // If the value exists, it returns it.
+    // If not, it runs the closure, stores the result, and returns it.
+    // This is thread-safe: the closure runs exactly once.
+    CONFIG.get_or_init(|| {
+        println!("Initializing config (expensive operation)...");
+        "Production Config".to_string()
+    })
+}
+
+fn main() {
+    let mut handles = vec![];
+
+    for _ in 0..5 {
+        handles.push(thread::spawn(|| {
+            let cfg = get_config();
+            println!("Got: {}", cfg);
+        }));
+    }
+
+    for h in handles {
+        h.join().unwrap();
+    }
+}</code></pre>
+
+        <p>The output will show &quot;Initializing config...&quot; exactly once.</p>
+
+        <h3 id="once-primitive">Once: The Low-Level Primitive</h3>
+
+        <p>If you do not need to store a value but just want to run code once (e.g., initializing a C library via FFI), use <code>std::sync::Once</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::Once;
+
+static START: Once = Once::new();
+
+fn initialize() {
+    START.call_once(|| {
+        println!("Called once!");
+        // unsafe { c_lib_init(); }
+    });
+}</code></pre>
+
+        <p>If <code>call_once</code> panics, the <code>Once</code> is considered &quot;poisoned&quot; (incomplete). Future calls may panic or retry depending on the implementation details (Rust guarantees poisoning propagates).</p>
+
+        <h2 id="semaphores">Semaphores</h2>
+
+        <p>You might notice <code>Semaphore</code> is missing from <code>std::sync</code>. Rust's standard library does not include a semaphore.</p>
+
+        <p>A Semaphore is essentially a Mutex that allows N concurrent owners instead of 1. It is useful for rate limiting (e.g., allowing only 10 concurrent database queries).</p>
+
+        <p>For async code, <code>tokio::sync::Semaphore</code> is ubiquitous.</p>
+
+        <p>For synchronous code, you typically use <code>std::sync::Condvar</code> to build one, or use the <code>std_semaphore</code> crate (though often Channels are preferred for rate limiting).</p>
+
+        <h3 id="sync-semaphore-impl">Implementing a Sync Semaphore with Condvar:</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Semaphore {
+    count: Mutex&lt;usize&gt;,
+    cvar: Condvar,
+}
+
+impl Semaphore {
+    fn new(n: usize) -&gt; Self {
+        Self {
+            count: Mutex::new(n),
+            cvar: Condvar::new(),
+        }
+    }
+
+    fn acquire(&amp;self) {
+        let mut count = self.count.lock().unwrap();
+        while *count == 0 {
+            count = self.cvar.wait(count).unwrap();
+        }
+        *count -= 1;
+    }
+
+    fn release(&amp;self) {
+        let mut count = self.count.lock().unwrap();
+        *count += 1;
+        self.cvar.notify_one();
+    }
+}</code></pre>
+
+        <h2 id="thread-pool-case-study">Case Study: Implementing a Thread Pool</h2>
+
+        <p>Let's synthesize our knowledge of Threads, Channels, <code>Arc</code>, <code>Mutex</code>, and <code>Condvar</code> by building a naive Thread Pool.</p>
+
+        <p>A thread pool maintains a fixed number of worker threads waiting for jobs.</p>
+
+        <h3 id="pool-architecture">Architecture:</h3>
+
+        <ol>
+            <li><strong>Job:</strong> A closure <code>Box&lt;dyn FnOnce() + Send + 'static&gt;</code>.</li>
+            <li><strong>Channel:</strong> Sends Jobs from the main thread to workers.</li>
+            <li><strong>Workers:</strong> Loop forever, receiving jobs and executing them.</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: Option&lt;mpsc::Sender&lt;Job&gt;&gt;,
+}
+
+struct Worker {
+    id: usize,
+    thread: Option&lt;thread::JoinHandle&lt;()&gt;&gt;,
+}
+
+impl ThreadPool {
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        // We use a channel to distribute work.
+        // We wrap the receiver in Arc&lt;Mutex&gt; so all workers can share it.
+        // Note: mpsc::Receiver is not Sync, so we need Mutex to share it.
+        let (sender, receiver) = mpsc::channel();
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool {
+            workers,
+            sender: Some(sender),
+        }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+        // If sender is None (pool dropped), we can't execute
+        if let Some(sender) = &amp;self.sender {
+            sender.send(job).unwrap();
+        }
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        // Drop the sender to close the channel.
+        // This causes the workers' loops to exit (recv returns Error).
+        drop(self.sender.take());
+
+        for worker in &amp;mut self.workers {
+            if let Some(thread) = worker.thread.take() {
+                thread.join().unwrap();
+            }
+        }
+    }
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || loop {
+            // 1. Acquire Lock
+            // 2. Receive Job
+            // 3. Release Lock (implied by temporary scope of lock().unwrap())
+
+            // Note: We must be careful not to hold the lock while executing the job!
+            let message = receiver.lock().unwrap().recv();
+
+            match message {
+                Ok(job) =&gt; {
+                    // println!("Worker {} executing.", id);
+                    job();
+                }
+                Err(_) =&gt; {
+                    // Channel closed
+                    break;
+                }
+            }
+        });
+
+        Worker {
+            id,
+            thread: Some(thread),
+        }
+    }
+}
+
+fn main() {
+    let pool = ThreadPool::new(4);
+
+    for i in 0..8 {
+        pool.execute(move || {
+            println!("Task {} running", i);
+            thread::sleep(std::time::Duration::from_millis(100));
+        });
+    }
+
+    // Pool drops here, joining threads.
+}</code></pre>
+
+        <h3 id="pool-critique">Critique of this Implementation:</h3>
+
+        <p>Using <code>Mutex&lt;mpsc::Receiver&gt;</code> is a common pattern, but it introduces contention. All workers fight for the single mutex to get the next job.</p>
+
+        <p>Optimized pools (like <code>rayon</code> or <code>tokio</code>) use &quot;Work Stealing&quot; queues where each worker has its own queue, reducing synchronization overhead. However, for a general-purpose blocking thread pool, the <code>Arc&lt;Mutex&lt;Receiver&gt;&gt;</code> pattern is robust and correct.</p>
+
+        <h2 id="anti-patterns">Common Anti-Patterns</h2>
+
+        <h3 id="busy-waiting">1. Busy Waiting (Spinning)</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// BAD
+while !*shared_bool.lock().unwrap() {
+    // Burns 100% CPU
+}</code></pre>
+
+        <p><strong>Fix:</strong> Use <code>Condvar</code>.</p>
+
+        <h3 id="holding-locks-waits">2. Holding Locks During Waits</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// BAD
+let guard = mutex.lock().unwrap();
+thread::sleep(Duration::from_secs(5)); // Blocks everyone else for 5s</code></pre>
+
+        <p><strong>Fix:</strong> Drop the lock before sleeping, or use <code>Condvar::wait</code> if waiting for a condition.</p>
+
+        <h3 id="ignoring-poisoning">3. Ignoring Poisoning</h3>
+
+        <p>Using <code>unwrap()</code> on locks is idiomatic for application code, but if you are writing a robust library or server that must survive individual thread panics, you should handle the <code>PoisonError</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>match lock.lock() {
+    Ok(guard) =&gt; use_guard(guard),
+    Err(poisoned) =&gt; {
+        // We can still access the data, but it might be inconsistent
+        let guard = poisoned.into_inner();
+        // Try to repair data or log error
+    }
+}</code></pre>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Synchronization primitives are the traffic lights of concurrency.</p>
+
+        <ol>
+            <li><strong>Thread::park:</strong> The fundamental building block for sleeping threads.</li>
+            <li><strong>Condvar:</strong> Used with Mutexes to wait for specific data states (avoiding busy loops).</li>
+            <li><strong>Barrier:</strong> Ensures a group of threads reach a checkpoint together.</li>
+            <li><strong>OnceLock:</strong> Guarantees initialization runs exactly once, thread-safely.</li>
+        </ol>
+
+        <p>By mastering these, you can implement arbitrary coordination logic. However, manually coordinating threads is difficult. In the next chapter, we will explore Concurrency Patterns and Best Practices, looking at higher-level libraries like Rayon and Actix that abstract these primitives into safer, more ergonomic paradigms like Data Parallelism and the Actor Model.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="16.advanced-async-patterns.html">← Chapter 16: Advanced Async Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="18.concurrency-patterns-and-best-practices.html">Chapter 18: Concurrency Patterns and Best Practices →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

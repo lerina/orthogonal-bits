@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fundamentals: Prerequisites — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Callout box */
+        .callout {
+            border-left: 4px solid #88c0ff;
+            background: #1a1a1a;
+            padding: 0.75rem 1rem;
+            border-radius: 0 4px 4px 0;
+            margin: 1.5rem 0;
+        }
+        body.light-mode .callout {
+            border-left-color: #0055cc;
+            background: #eee;
+        }
+        .callout p:first-child { margin-top: 0; }
+        .callout p:last-child { margin-bottom: 0; }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="index.html">← Index</a>
+        <a href="introduction-beyond-the-basics.html">Introduction: Beyond the Basics →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Fundamentals: Prerequisites</h1>
+        <p><em>Everything you must know before starting this book</em></p>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#how-to-use-this-page">How to Use This Page</a></li>
+                <li>
+                    <a href="#variables-and-types">1. Variables, Mutability, and Types</a>
+                    <ul>
+                        <li><a href="#bindings">Bindings and Mutability</a></li>
+                        <li><a href="#scalar-types">Scalar Types</a></li>
+                        <li><a href="#compound-types">Compound Types</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#functions-control-flow">2. Functions and Control Flow</a>
+                    <ul>
+                        <li><a href="#functions">Functions</a></li>
+                        <li><a href="#statements-expressions">Statements vs. Expressions</a></li>
+                        <li><a href="#control-flow">Control Flow</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#stack-and-heap">3. The Stack and the Heap</a>
+                </li>
+                <li>
+                    <a href="#ownership">4. Ownership</a>
+                    <ul>
+                        <li><a href="#ownership-rules">The Three Rules</a></li>
+                        <li><a href="#moves">Moves</a></li>
+                        <li><a href="#copy-and-clone">Copy and Clone</a></li>
+                        <li><a href="#ownership-and-functions">Ownership and Functions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#borrowing">5. Borrowing and References</a>
+                    <ul>
+                        <li><a href="#borrowing-rules">The Borrowing Rules</a></li>
+                        <li><a href="#mutable-borrows">Mutable Borrows</a></li>
+                        <li><a href="#slices">Slices</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#structs">6. Structs and Methods</a>
+                    <ul>
+                        <li><a href="#defining-structs">Defining and Instantiating</a></li>
+                        <li><a href="#methods">Methods and Associated Functions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#enums-match">7. Enums and Pattern Matching</a>
+                    <ul>
+                        <li><a href="#defining-enums">Defining Enums</a></li>
+                        <li><a href="#match">The match Expression</a></li>
+                        <li><a href="#if-let">if let and while let</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#option-result">8. Option and Result</a>
+                </li>
+                <li>
+                    <a href="#error-handling-basics">9. Error Handling Basics</a>
+                    <ul>
+                        <li><a href="#unwrap-expect">unwrap and expect</a></li>
+                        <li><a href="#question-mark">The ? Operator</a></li>
+                        <li><a href="#main-result">main Can Return Result</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#collections">10. Collections: Vec, String, HashMap</a>
+                </li>
+                <li><a href="#string-vs-str">11. String vs. &amp;str</a></li>
+                <li>
+                    <a href="#modules">12. Modules and Visibility</a>
+                </li>
+                <li>
+                    <a href="#iterators-closures">13. Iterators and Closures</a>
+                    <ul>
+                        <li><a href="#closures">Closures</a></li>
+                        <li><a href="#iterator-adapters">Iterator Adapters</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#generics-traits-preview">14. First Contact: Generics and Traits</a>
+                </li>
+                <li>
+                    <a href="#lifetimes-preview">15. First Contact: Lifetimes</a>
+                </li>
+                <li><a href="#derives">16. The Derive Macro and Common Traits</a></li>
+                <li><a href="#common-pitfalls">17. Common Beginner Pitfalls</a></li>
+                <li><a href="#readiness-checklist">18. Readiness Checklist</a></li>
+            </ul>
+        </nav>
+
+        <h2 id="how-to-use-this-page">How to Use This Page</h2>
+
+        <p>This page is a <strong>prerequisite refresher</strong>. It is not part of the main flow of the book. The Introduction to this book assumes you can already write Rust code that compiles and runs: functions, structs, enums, <code>match</code>, <code>Vec</code>, <code>String</code>, basic ownership and borrowing. If any of that feels shaky, work through this page first.</p>
+
+        <p>The goal is not depth — the book provides depth. The goal is <strong>fluency</strong>. You should be able to read every code sample on this page and explain what it does, why it compiles, and (where applicable) why a near-miss variant does not.</p>
+
+        <div class="callout">
+            <p><strong>How to practice:</strong> Do not just read the code blocks. Type them into a scratch crate, run them, and then deliberately break them. Remove a <code>&amp;</code>. Change a <code>let</code> to <code>let mut</code>. Drop a <code>.clone()</code>. The compiler's error messages are the single best teacher of Rust semantics, and you learn to read them by provoking them.</p>
+        </div>
+
+        <hr>
+
+        <h2 id="variables-and-types">1. Variables, Mutability, and Types</h2>
+
+        <h3 id="bindings">Bindings and Mutability</h3>
+
+        <p>In Rust, variables are <strong>immutable by default</strong>. This is not a stylistic preference; it is a foundational part of how the language reasons about your code. You opt in to mutation with <code>mut</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let x = 5;          // immutable binding
+// x = 6;           // error: cannot assign twice to immutable variable
+
+let mut y = 10;     // mutable binding
+y += 1;             // fine
+
+let x = x + 1;      // shadowing: creates a NEW binding named x
+let x = "now a str"; // shadowing can also change the type</code></pre>
+
+        <p>Three things to internalize here:</p>
+
+        <ul>
+            <li><code>let x = ...</code> creates a <strong>binding</strong>, not a mutable box. The default is read-only.</li>
+            <li><code>let mut x = ...</code> allows reassignment. Only use <code>mut</code> when you actually mutate; the compiler will warn you about unused mutability.</li>
+            <li><strong>Shadowing</strong> (<code>let x = ...</code> again) creates a <em>new</em> variable that hides the old one. It can change the type. This is different from <code>mut</code>, which keeps the same variable and requires the same type.</li>
+        </ul>
+
+        <p>Constants are declared with <code>const</code> and must have an explicit type. They are always immutable and are inlined at compile time.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>const MAX_POINTS: u32 = 100_000;</code></pre>
+
+        <h3 id="scalar-types">Scalar Types</h3>
+
+        <p>Rust has four categories of scalar types:</p>
+
+        <ul>
+            <li><strong>Integers:</strong> <code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>i128</code>, <code>isize</code> (signed) and the same set with <code>u</code> for unsigned. <code>i32</code> is the default for integer literals; <code>usize</code>/<code>isize</code> are pointer-sized and are what you use for indexing and lengths.</li>
+            <li><strong>Floating point:</strong> <code>f32</code> and <code>f64</code>. <code>f64</code> is the default.</li>
+            <li><strong>Booleans:</strong> <code>bool</code>, with values <code>true</code> and <code>false</code>.</li>
+            <li><strong>Characters:</strong> <code>char</code>, a single Unicode scalar value, four bytes wide. Written with single quotes: <code>'a'</code>, <code>'€'</code>, <code>'🦀'</code>.</li>
+        </ul>
+
+        <p>Integer literals can be written in several bases and can use underscores for readability:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let decimal = 98_222;
+let hex = 0xff;
+let octal = 0o77;
+let binary = 0b1111_0000;
+let byte = b'A'; // u8 only</code></pre>
+
+        <p><strong>Integer overflow</strong> is worth knowing because the behavior differs by build profile. In debug builds, overflow panics. In release builds, it wraps around (two's complement). If you need explicit wrapping, use <code>wrapping_add</code> and friends; if you need to detect overflow, use <code>checked_add</code> or <code>overflowing_add</code>.</p>
+
+        <h3 id="compound-types">Compound Types</h3>
+
+        <p><strong>Tuples</strong> group values of different types. They have a fixed length.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let tup: (i32, f64, u8) = (500, 6.4, 1);
+
+// Destructure
+let (a, b, c) = tup;
+
+// Or index with a dot and a literal index
+let five_hundred = tup.0;
+
+// The unit type is a zero-element tuple
+let unit: () = ();</code></pre>
+
+        <p><strong>Arrays</strong> hold a fixed number of elements of the <em>same</em> type. Their length is part of their type and known at compile time. Arrays live on the stack.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let arr: [i32; 3] = [1, 2, 3];
+let zeros = [0u8; 1024]; // 1024 bytes, all zero
+
+let first = arr[0];
+let len = arr.len();
+
+// Iterate
+for x in arr {
+    println!("{}", x);
+}</code></pre>
+
+        <p>For growable, heap-allocated sequences, you use <code>Vec&lt;T&gt;</code>, covered later. Arrays are for when you know the size at compile time; slices (<code>&amp;[T]</code>) are for when you have a view into either an array or a <code>Vec</code>.</p>
+
+        <hr>
+
+        <h2 id="functions-control-flow">2. Functions and Control Flow</h2>
+
+        <h3 id="functions">Functions</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn add(a: i32, b: i32) -&gt; i32 {
+    a + b   // no semicolon: this is the return expression
+}
+
+fn greet(name: &amp;str) {
+    println!("Hello, {}!", name);
+}
+
+fn main() {
+    let sum = add(2, 3);
+    greet("world");
+    println!("{}", sum);
+}</code></pre>
+
+        <p>Two things are essential:</p>
+
+        <ul>
+            <li>Parameter types and the return type are <strong>always</strong> explicit. There is no type inference across function boundaries.</li>
+            <li>The last expression in a block, if it has no trailing semicolon, is the value of the block. This is the idiomatic way to return.</li>
+        </ul>
+
+        <h3 id="statements-expressions">Statements vs. Expressions</h3>
+
+        <p>Rust is an expression-oriented language. Almost everything that can produce a value <em>is</em> an expression: <code>if</code>, <code>match</code>, blocks <code>{ ... }</code>, <code>loop</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let n = 5;
+
+// if is an expression
+let label = if n &gt; 0 { "positive" } else { "non-positive" };
+
+// a block is an expression
+let doubled = {
+    let temp = n * 2;
+    temp + 1   // value of the block
+};
+
+// loop with break value
+let mut counter = 0;
+let result = loop {
+    counter += 1;
+    if counter == 10 {
+        break counter * 2; // break can return a value from loop
+    }
+};</code></pre>
+
+        <p>This distinction matters constantly. For example, a <code>match</code> arm's body is a block whose value becomes the value of the <code>match</code>, which is why you often see <code>match</code> used to compute a value rather than just for control flow.</p>
+
+        <h3 id="control-flow">Control Flow</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// if / else if / else
+if x &gt; 10 {
+    println!("big");
+} else if x &gt; 0 {
+    println!("small");
+} else {
+    println!("non-positive");
+}
+
+// while
+let mut i = 0;
+while i &lt; 5 {
+    i += 1;
+}
+
+// for over a range
+for i in 0..5 {       // 0, 1, 2, 3, 4
+    println!("{}", i);
+}
+for i in 0..=5 {      // 0..=5 inclusive: 0 through 5
+    println!("{}", i);
+}
+
+// for over a collection by reference
+let v = vec![10, 20, 30];
+for item in &amp;v {
+    println!("{}", item);
+}
+
+// for with index
+for (i, item) in v.iter().enumerate() {
+    println!("{}: {}", i, item);
+}</code></pre>
+
+        <p>Rust has no C-style <code>for (init; cond; step)</code>. You use a range, an iterator, or a <code>while</code> loop. <code>continue</code> and <code>break</code> work as you would expect.</p>
+
+        <hr>
+
+        <h2 id="stack-and-heap">3. The Stack and the Heap</h2>
+
+        <p>You cannot reason about ownership without a mental model of where data lives. Rust does not hide this from you.</p>
+
+        <p><strong>The stack</strong> is fast, contiguous, and organized as a stack of frames. Every function call pushes a frame; returning pops it. Everything on the stack has a size known at compile time. Local variables of fixed size live here. Access is a pointer offset away — extremely cheap.</p>
+
+        <p><strong>The heap</strong> is a large pool of memory managed by an allocator. Allocating returns a pointer. Accessing heap data requires following that pointer, which is slower than stack access and can miss the CPU cache. The heap is where dynamically sized or growable data lives: <code>String</code> buffers, <code>Vec</code> contents, <code>Box</code> payloads, <code>HashMap</code> tables.</p>
+
+        <p>Here is the layout of a <code>String</code> you should be able to draw from memory:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let s = String::from("hello");</code></pre>
+
+        <p>The variable <code>s</code> itself lives on the stack and consists of three words:</p>
+
+        <ul>
+            <li><strong>pointer</strong> — the address of the heap buffer</li>
+            <li><strong>length</strong> — how many bytes are in use (5)</li>
+            <li><strong>capacity</strong> — how many bytes are allocated (at least 5)</li>
+        </ul>
+
+        <p>The bytes <code>h e l l o</code> live in the heap buffer. When <code>s</code> goes out of scope, Rust calls <code>drop</code> on it, which frees the heap buffer.</p>
+
+        <p>Why does this matter? Because <strong>copying the three stack words does not copy the heap data</strong>. If two copies of those three words existed, both would eventually try to free the same heap buffer, which is a <em>double free</em>. Ownership exists precisely to make that impossible.</p>
+
+        <div class="callout">
+            <p><strong>Self-check:</strong> Which of these live on the heap? <code>let a = 42;</code> · <code>let b = [0u8; 1024];</code> · <code>let c = String::from("hi");</code> · <code>let d = Box::new(3);</code> · <code>let e = vec![1, 2, 3];</code></p>
+            <p>Answer: <code>a</code> and <code>b</code> are entirely on the stack (the array is 1024 bytes of stack). <code>c</code>, <code>d</code>, and <code>e</code> have their handle on the stack and their data on the heap.</p>
+        </div>
+
+        <hr>
+
+        <h2 id="ownership">4. Ownership</h2>
+
+        <h3 id="ownership-rules">The Three Rules</h3>
+
+        <p>This is the heart of Rust. Everything else in the language follows from these rules:</p>
+
+        <ol>
+            <li>Each value has a variable that is called its <strong>owner</strong>.</li>
+            <li>There can only be <strong>one owner at a time</strong>.</li>
+            <li>When the owner goes out of scope, the value is <strong>dropped</strong>.</li>
+        </ol>
+
+        <p>"Dropped" means the value's destructor runs, which for heap-owning types frees the heap memory. This happens deterministically, at a known point in the code — not at the whim of a garbage collector.</p>
+
+        <h3 id="moves">Moves</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let s1 = String::from("hello");
+let s2 = s1;        // ownership moves from s1 to s2
+
+// println!("{}", s1); // error: borrow of moved value: `s1`
+
+println!("{}", s2); // fine</code></pre>
+
+        <p>When you assign <code>s1</code> to <code>s2</code>, Rust copies the three stack words (pointer, length, capacity) into <code>s2</code> and then marks <code>s1</code> as no longer valid. This is a <strong>move</strong>, not a copy. The heap data is untouched. Because <code>s1</code> is now invalid, it is impossible to double-free.</p>
+
+        <p>Moves also happen when you pass a value to a function, return it, or push it into a collection.</p>
+
+        <h3 id="copy-and-clone">Copy and Clone</h3>
+
+        <p>Some types are so cheap to duplicate that moving them is pointless. Types that live entirely on the stack and have no destructor implement the <code>Copy</code> trait. For those types, assignment <em>copies</em> rather than moves, and the original remains usable.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let a = 5;
+let b = a;      // copy, because i32 is Copy
+println!("{}", a); // still valid
+
+// Types that implement Copy include:
+// - all integer and float types
+// - bool, char
+// - tuples and arrays whose elements are all Copy
+// - shared references &amp;T
+// Types that do NOT implement Copy include:
+// - String, Vec&lt;T&gt;, Box&lt;T&gt;, HashMap, and most other owning types</code></pre>
+
+        <p>For types that are <code>Clone</code> but not <code>Copy</code>, you can request a deep copy explicitly:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let s1 = String::from("hello");
+let s2 = s1.clone();   // new heap buffer, new pointer, new length
+
+println!("{} {}", s1, s2); // both valid</code></pre>
+
+        <p><code>clone()</code> is a signal that a potentially expensive copy is happening. That is why intermediate developers are advised not to sprinkle it everywhere: when you see <code>.clone()</code>, ask whether a borrow would do. (The book returns to this idea constantly, especially in Part II.)</p>
+
+        <h3 id="ownership-and-functions">Ownership and Functions</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn takes_ownership(s: String) {
+    println!("{}", s);
+} // s is dropped here
+
+fn makes_copy(n: i32) {
+    println!("{}", n);
+}
+
+fn main() {
+    let s = String::from("hi");
+    takes_ownership(s);
+    // println!("{}", s); // error: s was moved
+
+    let n = 5;
+    makes_copy(n);
+    println!("{}", n); // fine: i32 is Copy
+}
+
+fn gives_ownership() -&gt; String {
+    String::from("new") // ownership is returned to the caller
+}</code></pre>
+
+        <p>If a function gives back the value it received, it must return it explicitly. This is why early Rust code often looked like it was juggling values:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn calculate_length(s: String) -&gt; (String, usize) {
+    let len = s.len();
+    (s, len)
+}</code></pre>
+
+        <p>That pattern is exactly the pain that borrowing eliminates. Keep it in mind as you read the next section.</p>
+
+        <hr>
+
+        <h2 id="borrowing">5. Borrowing and References</h2>
+
+        <h3 id="borrowing-rules">The Borrowing Rules</h3>
+
+        <p>A reference lets you use a value without taking ownership of it. Two rules govern every reference in the language:</p>
+
+        <ol>
+            <li>At any given time, you can have <strong>either one mutable reference or any number of immutable references</strong> — but never both at once.</li>
+            <li>References must always be valid. A reference can never outlive the data it points to.</li>
+        </ol>
+
+        <p>The first rule is often summarized as <em>"shared XOR mutable."</em> It is enforced at compile time and it is what prevents data races at runtime.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn calculate_length(s: &amp;String) -&gt; usize {
+    s.len()
+} // s is not dropped here, because it does not own the data
+
+fn main() {
+    let s = String::from("hello");
+    let len = calculate_length(&amp;s);
+    println!("{} has length {}", s, len); // s is still usable
+}</code></pre>
+
+        <p>The <code>&amp;s</code> creates a reference. The function signature <code>&amp;String</code> says "I borrow a String but do not take ownership." When the borrow ends, the caller still owns the value.</p>
+
+        <h3 id="mutable-borrows">Mutable Borrows</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn append_world(s: &amp;mut String) {
+    s.push_str(", world");
+}
+
+fn main() {
+    let mut s = String::from("hello");
+    append_world(&amp;mut s);
+    println!("{}", s); // "hello, world"
+}</code></pre>
+
+        <p>Note two things: the variable must be declared <code>mut</code>, and the borrow is written <code>&amp;mut</code>. Now consider the exclusivity rule:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut s = String::from("hello");
+
+let r1 = &amp;s;
+let r2 = &amp;s;
+println!("{} {}", r1, r2); // fine: multiple immutable borrows
+
+let r3 = &amp;mut s;
+// println!("{}", r1);    // error: r1 is still borrowed here
+println!("{}", r3);       // fine once r1, r2 are no longer used</code></pre>
+
+        <p>Because <code>r1</code> and <code>r2</code> are no longer used after the <code>println!</code>, the compiler considers their borrows finished. That is why <code>r3</code> is allowed. This is called <strong>non-lexical lifetimes</strong>: a borrow ends at its last use, not at the end of the enclosing block.</p>
+
+        <p>The following, however, is always rejected:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut s = String::from("hello");
+let r1 = &amp;s;
+let r2 = &amp;mut s; // error: cannot borrow `s` as mutable because it is also borrowed as immutable
+println!("{} {}", r1, r2);</code></pre>
+
+        <p>If the compiler let this through, <code>r2</code> could modify the string while <code>r1</code> still points at the old buffer — a classic use-after-free or data race. The borrow checker rejects it before the program ever runs.</p>
+
+        <h3 id="slices">Slices</h3>
+
+        <p>A slice is a borrowed view into a contiguous sequence. It does not own the data. It is a fat pointer: a pointer plus a length.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let s = String::from("hello world");
+
+let hello = &amp;s[0..5];   // "hello"
+let world = &amp;s[6..11];  // "world"
+let all = &amp;s[..];       // the whole string
+
+let arr = [1, 2, 3, 4, 5];
+let middle = &amp;arr[1..4]; // &amp;[i32] -&gt; [2, 3, 4]
+
+// A slice parameter accepts both Vec and arrays
+fn sum(values: &amp;[i32]) -&gt; i32 {
+    values.iter().sum()
+}</code></pre>
+
+        <p>Slices are the reason you will often see functions take <code>&amp;str</code> rather than <code>&amp;String</code>, and <code>&amp;[T]</code> rather than <code>&amp;Vec&lt;T&gt;</code>. Slices are more general: they accept both owning and non-owning sources.</p>
+
+        <hr>
+
+        <h2 id="structs">6. Structs and Methods</h2>
+
+        <h3 id="defining-structs">Defining and Instantiating</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct User {
+    username: String,
+    email: String,
+    sign_in_count: u64,
+    active: bool,
+}
+
+fn main() {
+    let user1 = User {
+        username: String::from("alice"),
+        email: String::from("alice@example.com"),
+        sign_in_count: 1,
+        active: true,
+    };
+
+    // Field access
+    println!("{}", user1.username);
+
+    // Struct update syntax: remaining fields come from user1
+    let user2 = User {
+        email: String::from("bob@example.com"),
+        ..user1
+    };
+}</code></pre>
+
+        <p>Note that <code>..user1</code> <em>moves</em> any non-<code>Copy</code> fields out of <code>user1</code>. After this, <code>user1.username</code> is no longer valid, though the fields that were <code>Copy</code> still are. This is a frequent source of confusion; when in doubt, use <code>clone</code> or restructure.</p>
+
+        <p>Rust also has <strong>tuple structs</strong> and <strong>unit structs</strong>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Color(i32, i32, i32);   // tuple struct: fields accessed as .0, .1, .2
+struct Marker;                 // unit struct: zero size, used as a marker
+
+let black = Color(0, 0, 0);
+println!("{}", black.0);</code></pre>
+
+        <h3 id="methods">Methods and Associated Functions</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl User {
+    // Associated function: no self, called as User::new(...)
+    fn new(username: String, email: String) -&gt; Self {
+        Self {
+            username,
+            email,
+            sign_in_count: 0,
+            active: true,
+        }
+    }
+
+    // Method: borrows self immutably
+    fn greeting(&amp;self) -&gt; String {
+        format!("Hello, {}", self.username)
+    }
+
+    // Method: borrows self mutably
+    fn record_sign_in(&amp;mut self) {
+        self.sign_in_count += 1;
+    }
+
+    // Method: consumes self, taking ownership
+    fn into_username(self) -&gt; String {
+        self.username
+    }
+}</code></pre>
+
+        <p>Three receiver forms, three meanings:</p>
+
+        <ul>
+            <li><code>&amp;self</code> — read-only access. Use this by default.</li>
+            <li><code>&amp;mut self</code> — read-write access. Requires the caller to have a mutable binding.</li>
+            <li><code>self</code> — takes ownership. The caller's value is moved and cannot be used afterwards.</li>
+        </ul>
+
+        <p>Associated functions (no <code>self</code>) are the idiomatic way to write constructors. <code>Self</code> refers to the type the <code>impl</code> block is for.</p>
+
+        <hr>
+
+        <h2 id="enums-match">7. Enums and Pattern Matching</h2>
+
+        <h3 id="defining-enums">Defining Enums</h3>
+
+        <p>An enum is a type whose value is exactly one of a fixed set of variants. Variants can carry data, and each variant can carry a different amount or type of data.</p>
+
+        <pre tabindex="0" region="region" aria-label="Code sample"><code>enum IpAddr {
+    V4(u8, u8, u8, u8),
+    V6(String),
+}
+
+enum Message {
+    Quit,                          // no data
+    Move { x: i32, y: i32 },       // named fields, like a struct
+    Write(String),                 // a single owned String
+    ChangeColor(i32, i32, i32),    // a tuple of three i32s
+}
+
+impl Message {
+    fn call(&amp;self) {
+        println!("called");
+    }
+}</code></pre>
+
+        <p>Enums are Rust's primary tool for modeling "one of several possible states." Option and Result, which we will see shortly, are just enums. Every variant is a distinct type-checked state; the compiler knows about all of them.</p>
+
+        <h3 id="match">The match Expression</h3>
+
+        <p><code>match</code> is exhaustive: you must cover every possible value, or the compiler will reject the program. This forces you to think about every case, which is exactly the point.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum Coin { Penny, Nickel, Dime, Quarter }
+
+fn value_in_cents(coin: Coin) -&gt; u8 {
+    match coin {
+        Coin::Penny =&gt; 1,
+        Coin::Nickel =&gt; 5,
+        Coin::Dime =&gt; 10,
+        Coin::Quarter =&gt; 25,
+    }
+}
+
+// Binding values out of variants
+fn describe(addr: IpAddr) -&gt; String {
+    match addr {
+        IpAddr::V4(a, b, c, d) =&gt; format!("{}.{}.{}.{}", a, b, c, d),
+        IpAddr::V6(s) =&gt; s,
+    }
+}
+
+// Wildcard, OR-patterns, ranges, and guards
+fn classify(n: i32) -&gt; &amp;'static str {
+    match n {
+        0 =&gt; "zero",
+        1 | 2 | 3 =&gt; "small",
+        4..=9 =&gt; "medium",
+        x if x &lt; 0 =&gt; "negative",   // if-guard: `x` binds the value
+        _ =&gt; "large",               // `_` matches anything and binds nothing
+    }
+}</code></pre>
+
+        <p>Binding is a big part of the power. In <code>IpAddr::V4(a, b, c, d) =&gt;</code>, the pattern <em>binds</em> the four bytes to <code>a</code>, <code>b</code>, <code>c</code>, and <code>d</code>, so they are available in the arm's body. This works for any variant, including struct-like variants: <code>Message::Move { x, y } =&gt; x + y</code>.</p>
+
+        <h3 id="if-let">if let and while let</h3>
+
+        <p>When you care about exactly one variant and want to ignore the rest, <code>if let</code> is less noisy than a full <code>match</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let some_value = Some(3);
+
+if let Some(x) = some_value {
+    println!("x is {}", x);
+}
+
+// while let keeps looping as long as the pattern matches
+let mut stack = vec![1, 2, 3];
+while let Some(top) = stack.pop() {
+    println!("{}", top);
+}</code></pre>
+
+        <p>Note the pattern-matching flavor: <code>Some(x)</code> binds <code>x</code>, and the code inside the block runs only when the value is a <code>Some</code>. This same pattern language works in <code>match</code>, <code>if let</code>, <code>while let</code>, function parameters, and <code>let</code> bindings themselves (e.g. <code>let (a, b) = tup;</code>).</p>
+
+        <hr>
+
+        <h2 id="option-result">8. Option and Result</h2>
+
+        <p>These two enums are so important that they are prelude items, available everywhere without import.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum Option&lt;T&gt; {
+    None,
+    Some(T),
+}
+
+enum Result&lt;T, E&gt; {
+    Ok(T),
+    Err(E),
+}</code></pre>
+
+        <p><strong><code>Option&lt;T&gt;</code></strong> represents a value that might be absent. It replaces null pointers entirely. If a value might not exist, the type says so.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn find_char(haystack: &amp;str, needle: char) -&gt; Option&lt;usize&gt; {
+    haystack.find(needle)
+}
+
+let position = find_char("hello", 'l');
+
+match position {
+    Some(i) =&gt; println!("found at {}", i),
+    None =&gt; println!("not found"),
+}
+
+// You cannot use an Option&lt;i32&gt; as an i32 without unwrapping it.
+// let n: i32 = Some(5); // error: expected i32, found Option&lt;i32&gt;</code></pre>
+
+        <p><strong><code>Result&lt;T, E&gt;</code></strong> represents an operation that might fail, where <code>E</code> is the error type. <code>Ok</code> carries the success value, <code>Err</code> carries the error.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn parse_number(s: &amp;str) -&gt; Result&lt;i32, std::num::ParseIntError&gt; {
+    s.parse::&lt;i32&gt;()
+}
+
+match parse_number("42") {
+    Ok(n) =&gt; println!("parsed {}", n),
+    Err(e) =&gt; println!("parse error: {}", e),
+}</code></pre>
+
+        <div class="callout">
+            <p><strong>Why this matters:</strong> The book's Part I spends four chapters on error handling. It does not teach you <code>Result</code> — it assumes you are already comfortable with it and teaches you how to design error types, build error chains with <code>thiserror</code> and <code>anyhow</code>, and handle failures in iterators and retries. The material there will make no sense unless you can freely match on <code>Result</code> today.</p>
+        </div>
+
+        <hr>
+
+        <h2 id="error-handling-basics">9. Error Handling Basics</h2>
+
+        <h3 id="unwrap-expect">unwrap and expect</h3>
+
+        <p>Both <code>Option</code> and <code>Result</code> provide <code>unwrap</code> and <code>expect</code>. They extract the inner value, panicking if the value is <code>None</code> or <code>Err</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let n: i32 = "42".parse().unwrap();      // panics if parse fails
+let n: i32 = "42".parse().expect("bad number"); // same, with a custom message
+
+let x: Option&lt;i32&gt; = None;
+// let y = x.unwrap(); // panics: called `Option::unwrap()` on a `None` value</code></pre>
+
+        <p><code>expect</code> is preferred over <code>unwrap</code> in code you intend to keep, because the panic message tells you what was expected. The book's Part I explains when panicking is appropriate (bugs, violated invariants) and when it is not (recoverable conditions).</p>
+
+        <h3 id="question-mark">The ? Operator</h3>
+
+        <p>The <code>?</code> operator propagates errors. When applied to a <code>Result</code>, it does this: if the value is <code>Ok(v)</code>, it evaluates to <code>v</code> and execution continues; if the value is <code>Err(e)</code>, it returns <code>Err(e)</code> from the current function immediately.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs;
+
+fn read_config() -&gt; Result&lt;String, std::io::Error&gt; {
+    let content = fs::read_to_string("config.toml")?; // early-returns on error
+    Ok(content)
+}</code></pre>
+
+        <p>This is equivalent to:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs;
+
+fn read_config() -&gt; Result&lt;String, std::io::Error&gt; {
+    let content = match fs::read_to_string("config.toml") {
+        Ok(c) =&gt; c,
+        Err(e) =&gt; return Err(e),
+    };
+    Ok(content)
+}</code></pre>
+
+        <p><code>?</code> also works on <code>Option</code>, inside a function that returns <code>Option</code>.</p>
+
+        <p>The subtlety that Part I explores in depth is the <strong>conversion</strong> that <code>?</code> performs. When the error type of the function's return type differs from the error being propagated, <code>?</code> inserts a call to <code>From::from</code>. That is how a single function can mix errors from different sources. You do not need to master that now, but you should know the mechanism exists.</p>
+
+        <h3 id="main-result">main Can Return Result</h3>
+
+        <p>For small programs, you can propagate all the way to <code>main</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let content = std::fs::read_to_string("config.toml")?;
+    println!("{}", content);
+    Ok(())
+}</code></pre>
+
+        <p>If <code>main</code> returns <code>Err</code>, the process exits with a nonzero status and prints the error. This is a common pattern for CLI tools and is exactly the pattern Part I expands on with <code>anyhow</code>.</p>
+
+        <hr>
+
+        <h2 id="collections">10. Collections: Vec, String, HashMap</h2>
+
+        <p>The three collections you will use constantly.</p>
+
+        <h4>Vec&lt;T&gt;</h4>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut v: Vec&lt;i32&gt; = Vec::new();
+v.push(1);
+v.push(2);
+
+let v2 = vec![1, 2, 3, 4]; // macro form
+
+// Safe indexing: returns Option
+let second: Option&lt;&amp;i32&gt; = v2.get(1);
+
+// Direct indexing: panics on out-of-bounds
+let second = v2[1];
+
+// Iterate
+for item in &amp;v2 {
+    println!("{}", item);
+}
+
+// Iterate and mutate
+for item in &amp;mut v2.iter_mut() {
+    *item *= 2;
+}
+
+// Length and emptiness
+assert_eq!(v2.len(), 4);
+assert!(!v2.is_empty());</code></pre>
+
+        <p>Use <code>.get(i)</code> when the index might be out of bounds and you want to handle it. Use <code>v[i]</code> when you know it is valid and a panic is acceptable for a bug.</p>
+
+        <h4>String</h4>
+
+        <p><code>String</code> is a growable, heap-allocated, UTF-8 encoded string. You cannot index it with an integer because UTF-8 characters have variable width:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut s = String::from("hello");
+s.push_str(", world");
+s.push('!');
+
+// Iterate by Unicode scalar value
+for c in s.chars() {
+    println!("{}", c);
+}
+
+// Iterate by bytes
+for b in s.bytes() {
+    println!("{}", b);
+}
+
+// Slicing is allowed but panics if you slice through a character boundary
+let first_word = &amp;s[0..5];</code></pre>
+
+        <h4>HashMap&lt;K, V&gt;</h4>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::collections::HashMap;
+
+let mut scores = HashMap::new();
+scores.insert(String::from("Blue"), 10);
+scores.insert(String::from("Yellow"), 50);
+
+// Lookup returns Option
+let blue = scores.get("Blue"); // Option&lt;&amp;i32&gt;
+
+// Iterating
+for (key, value) in &amp;scores {
+    println!("{}: {}", key, value);
+}
+
+// The entry API: insert if absent, otherwise modify
+scores.entry(String::from("Blue")).or_insert(0);
+let count = scores.entry(String::from("Blue")).or_insert(0);
+*count += 1;</code></pre>
+
+        <p>The <code>entry</code> API is worth internalizing now. It avoids a double lookup and expresses "insert or get the existing value" in one pass. You will see it constantly in intermediate Rust code.</p>
+
+        <hr>
+
+        <h2 id="string-vs-str">11. String vs. &amp;str</h2>
+
+        <p>This distinction trips up nearly every beginner, and it is foundational for Part II.</p>
+
+        <ul>
+            <li><code>String</code> is an <strong>owned</strong> growable buffer on the heap. It has a length and a capacity, and it frees its buffer when dropped.</li>
+            <li><code>&amp;str</code> is a <strong>borrowed</strong> slice of UTF-8 text: a pointer and a length. It does not own anything. It might point into a <code>String</code>, into a string literal in the binary, or into some other buffer.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let owned: String = String::from("hello");
+let borrowed: &amp;str = &amp;owned;        // borrow from a String
+let literal: &amp;str = "hello";         // borrow from a literal in the binary
+
+// Functions that only read text should take &amp;str
+fn word_count(text: &amp;str) -&gt; usize {
+    text.split_whitespace().count()
+}
+
+// These both work, because &amp;String coerces to &amp;str
+word_count(&amp;owned);
+word_count(literal);</code></pre>
+
+        <p>The general rule: <strong>take <code>&amp;str</code> as input, return <code>String</code> as output</strong>. Taking <code>&amp;str</code> is more flexible because it accepts both <code>&amp;String</code> and <code>&amp;str</code> thanks to deref coercion. Returning <code>String</code> gives the caller a value they can keep for as long as they like.</p>
+
+        <p>The exception, of course, is when you can prove that the returned slice borrows from an input. That is exactly the problem lifetimes solve, and Part II is devoted to it. For now, the input <code>&amp;str</code> / output <code>String</code> rule will keep you safe.</p>
+
+        <hr>
+
+        <h2 id="modules">12. Modules and Visibility</h2>
+
+        <p>Modules organize code into namespaces. Items are private by default; <code>pub</code> makes them visible to the enclosing scope.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/lib.rs
+mod network {
+    pub mod client {
+        pub fn connect() {
+            println!("connecting");
+        }
+
+        fn helper() {
+            // private: only visible within `client`
+        }
+    }
+
+    fn internal() {
+        // private: only visible within `network`
+    }
+}
+
+// Paths use `::`
+pub fn run() {
+    network::client::connect();
+}</code></pre>
+
+        <p>Key points:</p>
+
+        <ul>
+            <li><code>mod name { ... }</code> declares an inline module. <code>mod name;</code> declares a module whose contents are in another file.</li>
+            <li>Everything is private unless marked <code>pub</code>. This is the opposite default from most languages and it is central to how Rust libraries control their API surface.</li>
+            <li><code>use</code> brings names into scope: <code>use std::collections::HashMap;</code>, <code>use crate::network::client;</code>.</li>
+            <li><code>crate</code> refers to the current crate root, <code>super</code> to the parent module, <code>self</code> to the current module.</li>
+        </ul>
+
+        <p>Part I's chapters on custom error types rely on <code>pub</code> and module organization: an error enum that is public but a variant that is not, a sealed trait, and so on. If visibility and paths feel confusing, take a moment now to write a small crate with a couple of nested modules and try to call a private function from outside.</p>
+
+        <hr>
+
+        <h2 id="iterators-closures">13. Iterators and Closures</h2>
+
+        <h3 id="closures">Closures</h3>
+
+        <p>A closure is an anonymous function that can capture variables from its environment.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let add_one = |x| x + 1;
+let sum = add_one(4); // 5
+
+// Capturing by reference
+let factor = 3;
+let multiply = |x| x * factor;
+
+// Capturing by move
+let owned = String::from("hi");
+let consume = move || println!("{}", owned);
+// owned is now owned by the closure
+
+// Closure with explicit types and block body
+let parse = |s: &amp;str| -&gt; i32 {
+    s.parse().unwrap()
+};</code></pre>
+
+        <p>Closures are the primary way to pass behavior into functions, especially into iterator adapters. Part III uses them extensively in trait design.</p>
+
+        <h3 id="iterator-adapters">Iterator Adapters</h3>
+
+        <p>An iterator produces a sequence of values. All Rust iterators are lazy: nothing happens until you consume them. Adapters transform the sequence; consumers (like <code>collect</code>, <code>sum</code>, <code>for_each</code>, or a <code>for</code> loop) drive it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let v = vec![1, 2, 3, 4, 5];
+
+// map and collect
+let doubled: Vec&lt;i32&gt; = v.iter().map(|x| x * 2).collect();
+
+// filter
+let evens: Vec&lt;&amp;i32&gt; = v.iter().filter(|x| **x % 2 == 0).collect();
+
+// sum
+let total: i32 = v.iter().sum();
+
+// enumerate
+for (i, x) in v.iter().enumerate() {
+    println!("{}: {}", i, x);
+}
+
+// zip
+let names = vec!["a", "b", "c"];
+let pairs: Vec&lt;(&amp;&amp;str, &amp;i32)&gt; = names.iter().zip(v.iter()).collect();
+
+// chaining
+let result: i32 = v
+    .iter()
+    .filter(|x| **x % 2 == 0)
+    .map(|x| x * 10)
+    .sum(); // 20 + 40 = 60</code></pre>
+
+        <p>The three ways to get an iterator from a collection matter enormously:</p>
+
+        <ul>
+            <li><code>iter()</code> yields <code>&amp;T</code>. The collection is unchanged. This is the most common choice.</li>
+            <li><code>iter_mut()</code> yields <code>&amp;mut T</code>, allowing in-place mutation.</li>
+            <li><code>into_iter()</code> yields <code>T</code>, consuming the collection. Often used implicitly when you write <code>for x in collection</code>.</li>
+        </ul>
+
+        <p>Understanding why <code>|x| x * 2</code> sometimes needs <code>|x| **x * 2</code> depends entirely on which iterator you started with. If <code>x</code> is <code>&amp;i32</code>, then <code>*x</code> is <code>i32</code>, and <code>**x</code> occurs when you have <code>&amp;&amp;i32</code> (which happens when you filter before mapping). This is a common source of frustration; trace the types and it becomes obvious.</p>
+
+        <hr>
+
+        <h2 id="generics-traits-preview">14. First Contact: Generics and Traits</h2>
+
+        <p>The book's Part III is devoted to traits and generics. You do not need mastery yet, but you should be able to read them.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// A generic function constrained by a trait
+fn largest&lt;T: PartialOrd + Copy&gt;(list: &amp;[T]) -&gt; T {
+    let mut largest = list[0];
+    for &amp;item in list.iter() {
+        if item &gt; largest {
+            largest = item;
+        }
+    }
+    largest
+}
+
+// A trait defines shared behavior
+trait Summary {
+    fn summarize(&amp;self) -&gt; String;
+
+    // Default implementation
+    fn preview(&amp;self) -&gt; String {
+        format!("Read more: {}", self.summarize())
+    }
+}
+
+struct Article { title: String, author: String }
+
+impl Summary for Article {
+    fn summarize(&amp;self) -&gt; String {
+        format!("{}, by {}", self.title, self.author)
+    }
+}</code></pre>
+
+        <p>What you should be able to read:</p>
+
+        <ul>
+            <li><code>&lt;T: Bound&gt;</code> means "for any type T that implements Bound."</li>
+            <li><code>trait Name { ... }</code> declares a trait. <code>impl Trait for Type { ... }</code> implements it.</li>
+            <li>Default method bodies let implementers override only what they need.</li>
+        </ul>
+
+        <p>What you do not need yet: associated types, blanket implementations, object safety, higher-ranked trait bounds, or the dispatch trade-off. All of those are introduced systematically in Part III.</p>
+
+        <hr>
+
+        <h2 id="lifetimes-preview">15. First Contact: Lifetimes</h2>
+
+        <p>Part II is the deepest part of the book. You do not need to be fluent yet, but you should be able to read and write the simplest lifetime annotations.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// The returned reference borrows from one of the inputs.
+// 'a says: the output lives at most as long as both inputs.
+fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {
+    if x.len() &gt; y.len() { x } else { y }
+}
+
+// A struct that holds a reference needs a lifetime parameter
+struct Excerpt&lt;'a&gt; {
+    text: &amp;'a str,
+}
+
+impl&lt;'a&gt; Excerpt&lt;'a&gt; {
+    fn first_line(&amp;self) -&gt; &amp;str {
+        self.text.lines().next().unwrap_or("")
+    }
+}</code></pre>
+
+        <p>What you should understand right now:</p>
+
+        <ul>
+            <li><code>'a</code> is a name for a scope. It is a generic parameter, just like <code>T</code>.</li>
+            <li>You add one when the compiler cannot infer the relationship between input and output references.</li>
+            <li>A struct that holds a reference must declare the lifetime of that reference.</li>
+        </ul>
+
+        <p>What you should <em>not</em> do yet: add <code>'static</code> to make errors go away, or sprinkle lifetimes everywhere "just in case." The book's central lesson in Part II is that annotations are descriptive, not prescriptive — they do not change how long data lives, they only describe relationships. Trying to reason your way around that before you have the mental model will only make things harder.</p>
+
+        <hr>
+
+        <h2 id="derives">16. The Derive Macro and Common Traits</h2>
+
+        <p>Rust ships a handful of traits that the compiler can implement for you. You will see these attributes on almost every struct and enum in production code.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+let p = Point { x: 1, y: 2 };
+
+println!("{:?}", p);           // Debug: programmer-facing formatting
+let q = p.clone();             // Clone: explicit duplication
+assert_eq!(p, q);              // PartialEq: equality with ==
+let origin = Point::default(); // Default: zero-initialized fields</code></pre>
+
+        <p>What each one gives you:</p>
+
+        <ul>
+            <li><code>Debug</code> — enables <code>{:?}</code> and <code>{:#?}</code> formatting. Almost every type should derive it.</li>
+            <li><code>Clone</code> — enables <code>.clone()</code>. Required if you want to duplicate values of the type.</li>
+            <li><code>Copy</code> — makes assignment a copy rather than a move. Only possible for types whose fields are all <code>Copy</code> and that have no heap ownership.</li>
+            <li><code>PartialEq</code> / <code>Eq</code> — enables <code>==</code> and <code>!=</code>. <code>Eq</code> is a promise of total equality; needed for <code>HashMap</code> keys.</li>
+            <li><code>Hash</code> — allows use as a <code>HashMap</code> key.</li>
+            <li><code>Default</code> — enables <code>Type::default()</code>.</li>
+        </ul>
+
+        <p>Deriving <code>Clone</code> on a type containing a non-<code>Clone</code> field will fail. Deriving <code>Copy</code> on a type containing a <code>String</code> will fail. The compiler errors are clear and worth reading carefully the first few times.</p>
+
+        <hr>
+
+        <h2 id="common-pitfalls">17. Common Beginner Pitfalls</h2>
+
+        <p>If any of these still catch you, spend a few minutes on it before moving on. Each of them is a symptom of a mental model that has not quite clicked.</p>
+
+        <ol>
+            <li><strong>Cloning to silence the borrow checker.</strong> If you find yourself adding <code>.clone()</code> to make an error go away, stop and ask which variable actually needs to own the data. Part II is specifically designed to eliminate this habit.</li>
+            <li><strong>Reaching for <code>unwrap()</code> everywhere.</strong> Prototyping with <code>unwrap</code> is fine. Shipping with it in code that handles user input or network data is not. Use <code>expect</code> if you must panic, and return <code>Result</code> when the caller could recover.</li>
+            <li><strong>Trying to mutate through a shared reference.</strong> The compiler will reject <code>&amp;self</code> methods that try to change the struct. The fix is either <code>&amp;mut self</code> or interior mutability (<code>RefCell</code>, <code>Mutex</code>), and Part I/Part IV show you when each is appropriate.</li>
+            <li><strong>Confusing <code>String</code> and <code>&amp;str</code>.</strong> Take <code>&amp;str</code>, return <code>String</code>, and learn the coercion rules. When you do need a borrowed return, that is where lifetimes enter.</li>
+            <li><strong>Writing a function that returns a reference to a local.</strong> You cannot return <code>&amp;String</code> when the <code>String</code> is created inside the function. Return the <code>String</code> itself.</li>
+            <li><strong>Forgetting <code>mut</code> on the binding versus on the borrow.</strong> Both matter: <code>let mut s</code> makes the binding mutable; <code>&amp;mut s</code> takes a mutable borrow. You need both to call a <code>&amp;mut self</code> method.</li>
+            <li><strong>Using <code>iter()</code> and then expecting owned values.</strong> <code>iter()</code> yields references. If you want owned values, use <code>into_iter()</code> (which consumes the collection) or call <code>.cloned()</code> / <code>.copied()</code> after the adapter.</li>
+            <li><strong>Trying to index a <code>String</code>.</strong> Use <code>.chars()</code>, <code>.bytes()</code>, or slicing with care. UTF-8 does not allow constant-time indexing by character.</li>
+        </ol>
+
+        <hr>
+
+        <h2 id="readiness-checklist">18. Readiness Checklist</h2>
+
+        <p>You are ready to start <em>Rust Programming for Intermediate Developers</em> when you can do all of the following without looking them up. If some of them require a quick refresher, that is fine — but they should feel familiar.</p>
+
+        <h4>Language basics</h4>
+        <ul>
+            <li>Declare variables, use <code>mut</code> when needed, and explain shadowing.</li>
+            <li>Write functions with explicit parameter and return types, and return values both with and without <code>return</code>.</li>
+            <li>Use <code>if</code>, <code>loop</code>, <code>while</code>, and <code>for</code>; explain why <code>if</code> is an expression.</li>
+            <li>Explain the difference between stack and heap allocation, and give an example of each.</li>
+        </ul>
+
+        <h4>Ownership and borrowing</h4>
+        <ul>
+            <li>State the three ownership rules from memory.</li>
+            <li>Explain what happens when a <code>String</code> is assigned to another variable.</li>
+            <li>Identify which of <code>i32</code>, <code>String</code>, <code>bool</code>, <code>Vec&lt;u8&gt;</code>, and <code>&amp;str</code> are <code>Copy</code>.</li>
+            <li>Write a function that takes <code>&amp;String</code> and one that takes <code>&amp;mut String</code>, and explain the difference.</li>
+            <li>Explain why the compiler rejects an immutable and a mutable borrow at the same time.</li>
+        </ul>
+
+        <h4>Data modeling</h4>
+        <ul>
+            <li>Define a struct with several fields; create an instance; add an <code>impl</code> block with a constructor and at least two methods, one taking <code>&amp;self</code> and one <code>&amp;mut self</code>.</li>
+            <li>Define an enum with at least one variant that carries data; write a <code>match</code> that destructures every variant.</li>
+            <li>Use <code>if let</code> and <code>while let</code>.</li>
+            <li>Use <code>Option&lt;T&gt;</code> and <code>Result&lt;T, E&gt;</code> and match on them.</li>
+            <li>Use <code>?</code> to propagate a <code>Result</code> from a function.</li>
+        </ul>
+
+        <h4>Collections and iteration</h4>
+        <ul>
+            <li>Create, push to, index, and iterate a <code>Vec&lt;T&gt;</code>.</li>
+            <li>Use <code>.get()</code> and explain when it is preferable to direct indexing.</li>
+            <li>Write <code>String</code> values, borrow them as <code>&amp;str</code>, and iterate their characters.</li>
+            <li>Use <code>HashMap</code> with <code>insert</code>, <code>get</code>, and the <code>entry</code> API.</li>
+            <li>Chain <code>iter().map(...).filter(...).collect()</code> and explain what each piece does.</li>
+        </ul>
+
+        <h4>Structure</h4>
+        <ul>
+            <li>Declare a module, mark items <code>pub</code>, and import them with <code>use</code>.</li>
+            <li>Read a generic function with a trait bound and explain what it accepts.</li>
+            <li>Read a simple lifetime annotation like <code>&lt;'a&gt;</code> on a function or struct and explain what it declares.</li>
+        </ul>
+
+        <p>If the checklist feels honest — that is, if you really can do these things — then the Introduction's claim that you are "past the initial learning curve" applies to you, and the four pillars of this book are the right next step.</p>
+
+        <p>If not, the official Rust Book (chapters 1–10) and <em>Rust by Example</em> are the fastest way to close the gap. Both are free and cover the ground above in depth.</p>
+
+        <hr>
+
+        <p><em>When you are ready, continue to <a href="introduction-beyond-the-basics.html">Introduction: Beyond the Basics</a>. The book assumes everything on this page, and builds the four pillars — Error Handling, Lifetimes, Traits, and Concurrency — on top of it.</em></p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="index.html">← Index</a>
+        <a href="introduction-beyond-the-basics.html">Introduction: Beyond the Basics →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>

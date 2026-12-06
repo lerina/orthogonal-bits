@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 15: Async/Await and Asynchronous Programming — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Blockquote styling */
+        blockquote {
+            border-left: 4px solid #88c0ff;
+            margin: 1rem 0;
+            padding: 0.5rem 1rem;
+            background: #1a1a1a;
+            border-radius: 0 4px 4px 0;
+        }
+        blockquote p {
+            margin: 0;
+        }
+        body.light-mode blockquote {
+            border-left-color: #0055cc;
+            background: #eee;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="14.shared-state-concurrency.html">← Chapter 14: Shared State Concurrency</a>
+        <a href="index.html">Index</a>
+        <a href="16.advanced-async-patterns.html">Chapter 16: Advanced Async Patterns →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 15: Async/Await and Asynchronous Programming</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#async-await-model">The Async/Await Model</a>
+                    <ul>
+                        <li><a href="#state-machine">The State Machine</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#future-trait">The Future Trait</a>
+                    <ul>
+                        <li><a href="#manual-future">Writing a Manual Future</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#async-runtimes">Async Runtimes: Tokio and Beyond</a>
+                    <ul>
+                        <li><a href="#role-runtime">The Role of the Runtime</a></li>
+                        <li><a href="#setup-tokio">Setting up Tokio</a></li>
+                        <li><a href="#spawning-tasks">Spawning Tasks</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#async-traits">Async Traits and Patterns</a>
+                    <ul>
+                        <li><a href="#send-bound">The &quot;Send&quot; Bound</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#blocking-vs-nonblocking">Blocking vs Non-Blocking Code</a>
+                    <ul>
+                        <li><a href="#mutex-comparison">std::sync::Mutex vs tokio::sync::Mutex</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#error-handling-async">Error Handling in Async Code</a>
+                    <ul>
+                        <li><a href="#join-error">The JoinError</a></li>
+                        <li><a href="#tryfuture-operator">TryFuture and the ? Operator</a></li>
+                    </ul>
+                </li>
+                <li><a href="#async-streams">Async Streams</a></li>
+                <li>
+                    <a href="#pinning-unpin">Pinning and Unpin</a>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous two chapters, we explored concurrency through the lens of operating system threads. We spawned threads 1:1 with OS threads, used channels for communication, and employed mutexes for shared state. This model is powerful and predictable, but it has scalability limits. An OS thread is expensive: it consumes a significant amount of stack memory (often 2MB by default), and switching between thousands of threads incurs heavy context-switching overhead in the kernel.</p>
+
+        <p>If you are building a web server that needs to handle 10,000 simultaneous connections, you cannot spawn 10,000 threads. The memory usage alone would crash your application.</p>
+
+        <p>To solve this, modern systems programming has adopted <strong>Asynchronous Programming</strong>. In this model, thousands of lightweight tasks run on a small pool of heavy OS threads. When a task needs to wait for I/O (like reading a file or waiting for a network packet), it doesn't block the OS thread. Instead, it yields control, allowing the thread to do other work.</p>
+
+        <p>Rust's implementation of this concept is zero-cost, type-safe, and centered around the <code>Future</code> trait and the <code>async</code>/<code>await</code> syntax.</p>
+
+        <p>This chapter demystifies the machinery behind async. We will look not just at how to write <code>async fn</code>, but at what the compiler generates when you do. We will explore the role of runtimes like Tokio, understand why async traits are hard, and learn how to handle errors when the control flow is non-linear.</p>
+
+        <h2 id="async-await-model">The Async/Await Model</h2>
+
+        <p>At its core, asynchronous programming in Rust is a state machine transformation performed by the compiler.</p>
+
+        <p>When you write a synchronous function:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn fetch_data() -&gt; String {
+    let response = http_get("http://example.com"); // Blocks thread
+    response.body
+}</code></pre>
+
+        <p>The thread is blocked at <code>http_get</code>. The CPU essentially sits idle (or the OS switches context) until the bytes arrive.</p>
+
+        <p>When you write an asynchronous function:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn fetch_data() -&gt; String {
+    let response = http_get("http://example.com").await; // Yields control
+    response.body
+}</code></pre>
+
+        <p>The keyword <code>async</code> changes the return type. <code>fetch_data</code> no longer returns <code>String</code>. It returns an opaque type that implements <code>Future&lt;Output = String&gt;</code>.</p>
+
+        <p>This <code>Future</code> is a dormant piece of work. Calling an async function does <em>not</em> run it. It simply constructs the state machine representing the computation. To make progress, you must <code>.await</code> it (if you are inside another async function) or pass it to an executor (like Tokio).</p>
+
+        <h3 id="state-machine">The State Machine</h3>
+
+        <p>Under the hood, the compiler transforms <code>fetch_data</code> into an enum-like state machine.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Conceptual representation generated by compiler
+enum FetchDataFuture {
+    State0,
+    State1 { waiting_for: HttpGetFuture },
+    State2 { response: Response },
+    Done,
+}</code></pre>
+
+        <p>When you call <code>.await</code> on <code>http_get</code>, the generated code checks: &quot;Is the data ready?&quot;</p>
+
+        <ul>
+            <li><strong>Yes:</strong> It continues execution immediately.</li>
+            <li><strong>No:</strong> It saves the current state (local variables) into the enum variant and returns <code>Poll::Pending</code>.</li>
+        </ul>
+
+        <p>This allows the thread to leave <code>fetch_data</code> and go execute a different task. Later, when the network packet arrives, the runtime wakes up this task, calls it again, and execution resumes exactly where it left off.</p>
+
+        <p>This is <strong>Cooperative Multitasking</strong>. The tasks must cooperate by yielding (<code>await</code>ing) frequently. If an async function performs a heavy calculation without <code>.await</code>, it blocks the runtime thread, starving other tasks.</p>
+
+        <h2 id="future-trait">The Future Trait</h2>
+
+        <p>The heart of async Rust is the <code>std::future::Future</code> trait.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub trait Future {
+    type Output;
+
+    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;Self::Output&gt;;
+}
+
+pub enum Poll&lt;T&gt; {
+    Ready(T),
+    Pending,
+}</code></pre>
+
+        <p>This trait looks simple, but the types <code>Pin</code> and <code>Context</code> hide significant complexity.</p>
+
+        <ol>
+            <li><strong>Poll:</strong> The mechanism for checking status. It effectively asks &quot;Are you done yet?&quot;</li>
+            <li><strong>Context:</strong> Contains the <code>Waker</code>. This is how the future tells the runtime &quot;I am ready to be polled again.&quot;</li>
+            <li><strong>Pin:</strong> As discussed in Chapter 8, async futures are often self-referential. They store local variables that contain references to other local variables. <code>Pin</code> guarantees that the future will not be moved in memory while it is executing, ensuring those references remain valid.</li>
+        </ol>
+
+        <h3 id="manual-future">Writing a Manual Future</h3>
+
+        <p>While you usually use <code>async fn</code>, understanding how to implement <code>Future</code> manually is crucial for understanding how leaf-futures (like timers or socket readers) work.</p>
+
+        <p>Let's build a simple <code>Delay</code> future that waits for a specific duration.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
+
+struct Delay {
+    when: Instant,
+}
+
+impl Future for Delay {
+    type Output = ();
+
+    fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;()&gt; {
+        if Instant::now() &gt;= self.when {
+            Poll::Ready(())
+        } else {
+            // CRITICAL: We must register the waker so the runtime knows
+            // to call poll() again later.
+            // In a real implementation, we would register with a timer wheel.
+            // Here, for simplicity, we just wake immediately (busy loop - bad!).
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+    }
+}</code></pre>
+
+        <p>In a real runtime implementation, <code>poll</code> would register the <code>cx.waker()</code> with an OS primitive (like epoll or kqueue) or a timer thread. When the event occurs, the runtime calls <code>waker.wake()</code>, which schedules the task to be polled again.</p>
+
+        <h2 id="async-runtimes">Async Runtimes: Tokio and Beyond</h2>
+
+        <p>Rust does not provide a built-in async runtime in the standard library. <code>std</code> provides the traits (<code>Future</code>) and the types (<code>Task</code>, <code>Waker</code>), but it does not provide the executor that actually runs them.</p>
+
+        <p>You must choose a runtime. The ecosystem has converged largely on <strong>Tokio</strong> for general-purpose network applications, though <code>async-std</code> and <code>smol</code> exist as alternatives.</p>
+
+        <h3 id="role-runtime">The Role of the Runtime</h3>
+
+        <p>A runtime like Tokio provides three essential services:</p>
+
+        <ol>
+            <li><strong>I/O Reactor:</strong> Interfaces with the OS (epoll/kqueue/IOCP) to get notifications about network/file events.</li>
+            <li><strong>Executor:</strong> A scheduler (often multi-threaded work-stealing) that drives futures to completion.</li>
+            <li><strong>Utilities:</strong> Async versions of standard primitives: <code>File</code>, <code>TcpStream</code>, <code>sleep</code>, <code>Mutex</code>, <code>Channels</code>.</li>
+        </ol>
+
+        <h3 id="setup-tokio">Setting up Tokio</h3>
+
+        <p>To start an async application, you need an entry point. Since <code>main</code> cannot be <code>async</code> by default, runtimes provide a macro.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Cargo.toml
+// [dependencies]
+// tokio = { version = "1", features = ["full"] }
+
+#[tokio::main]
+async fn main() {
+    println!("Hello from async world!");
+
+    let result = do_work().await;
+    println!("Result: {}", result);
+}
+
+async fn do_work() -&gt; i32 {
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    42
+}</code></pre>
+
+        <p>The <code>#[tokio::main]</code> macro expands to roughly:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            // Original body
+        })
+}</code></pre>
+
+        <h3 id="spawning-tasks">Spawning Tasks</h3>
+
+        <p>In synchronous Rust, you spawn threads. In Tokio, you spawn <strong>Tasks</strong>.</p>
+
+        <p>A task is a green thread. It is extremely lightweight (allocation of ~300 bytes).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::main]
+async fn main() {
+    let handle = tokio::spawn(async {
+        // This runs concurrently on the Tokio thread pool
+        "background task"
+    });
+
+    // Do other work...
+
+    let out = handle.await.unwrap();
+    println!("Got: {}", out);
+}</code></pre>
+
+        <p><strong>Crucial difference from std::thread:</strong></p>
+
+        <p>Tokio tasks must be <code>'static</code>. They cannot borrow references from the surrounding function stack because the task might outlive the stack frame. If you need to share data, you must use <code>Arc</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::Arc;
+use tokio::sync::Mutex; // Note: Async Mutex
+
+#[tokio::main]
+async fn main() {
+    let data = Arc::new(Mutex::new(0));
+
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let data_clone = data.clone();
+        handles.push(tokio::spawn(async move {
+            let mut lock = data_clone.lock().await;
+            *lock += 1;
+        }));
+    }
+
+    for h in handles {
+        h.await.unwrap();
+    }
+}</code></pre>
+
+        <p>Note the use of <code>tokio::sync::Mutex</code>. We will discuss why we use async mutexes shortly.</p>
+
+        <h2 id="async-traits">Async Traits and Patterns</h2>
+
+        <p>One of the roughest edges in Rust today (as of 2024/2025) is defining traits with async methods.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// This does not compile directly!
+trait Database {
+    async fn get_user(&amp;self, id: u32) -&gt; Option&lt;User&gt;;
+}</code></pre>
+
+        <p>Why? Because <code>async fn</code> desugars to a function returning <code>impl Future</code>. Traits (until very recently) could not return <code>impl Trait</code>.</p>
+
+        <p>To work around this, the ecosystem uses the <code>#[async_trait]</code> macro from the crate of the same name.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use async_trait::async_trait;
+
+#[async_trait]
+trait Database {
+    async fn get_user(&amp;self, id: u32) -&gt; Option&lt;User&gt;;
+}
+
+struct Postgres;
+
+#[async_trait]
+impl Database for Postgres {
+    async fn get_user(&amp;self, id: u32) -&gt; Option&lt;User&gt; {
+        // ... implementation
+        None
+    }
+}</code></pre>
+
+        <p><strong>How it works:</strong></p>
+
+        <p>The macro transforms the return type from <code>impl Future</code> to <code>Box&lt;dyn Future + Send + 'a&gt;</code>.</p>
+
+        <p>This incurs a heap allocation for every function call (<code>Box</code>) and dynamic dispatch overhead. For most I/O-bound applications, this cost is negligible. For extremely high-performance libraries, you might avoid it by manually defining associated types for the futures (a pattern that is becoming easier with &quot;Async Functions in Traits&quot; stabilization).</p>
+
+        <h3 id="send-bound">The &quot;Send&quot; Bound</h3>
+
+        <p>When using generic async functions or traits, you will often hit errors claiming a Future is not <code>Send</code>.</p>
+
+        <p>Work-stealing runtimes like Tokio move tasks between threads. If Thread 1 is busy, Thread 2 steals its tasks. Therefore, <strong>everything held across an <code>.await</code> point must be <code>Send</code></strong>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn dangerous() {
+    let rc = std::rc::Rc::new(5); // Rc is !Send
+
+    // We hold `rc` across the await point
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+
+    println!("{}", rc);
+}</code></pre>
+
+        <p>If you try to <code>tokio::spawn(dangerous())</code>, it will fail to compile. The generated Future struct contains <code>rc</code> as a field. Since <code>Rc</code> is <code>!Send</code>, the Future is <code>!Send</code>. Since <code>tokio::spawn</code> requires <code>T: Future + Send</code>, it rejects it.</p>
+
+        <p><strong>Fix:</strong> Use <code>std::sync::Arc</code> instead of <code>Rc</code>, or ensure non-<code>Send</code> data is dropped before the <code>.await</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn safe() {
+    {
+        let rc = std::rc::Rc::new(5);
+        println!("{}", rc);
+    } // rc is dropped here
+
+    // Nothing !Send is held here
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+}</code></pre>
+
+        <h2 id="blocking-vs-nonblocking">Blocking vs Non-Blocking Code</h2>
+
+        <p>The most serious mistake in async programming is <strong>Blocking the Executor</strong>.</p>
+
+        <p>Async tasks run cooperatively. If a task spends 5 seconds calculating a hash or uses <code>std::thread::sleep(5s)</code>, that OS thread is blocked for 5 seconds. It cannot handle any other tasks. If you only have 4 worker threads, blocking 4 tasks brings your entire server to a halt.</p>
+
+        <p><strong>What counts as blocking?</strong></p>
+
+        <ol>
+            <li><code>std::thread::sleep</code> (Use <code>tokio::time::sleep</code>)</li>
+            <li><code>std::sync::Mutex</code> locking (Use <code>tokio::sync::Mutex</code> only if contention is high, otherwise <code>std</code> Mutex is okay for short critical sections)</li>
+            <li>Heavy CPU computation (hashing, image processing, large loops)</li>
+            <li>Synchronous I/O (<code>std::fs</code>, <code>std::net</code>)</li>
+        </ol>
+
+        <p><strong>Handling Blocking Code:</strong></p>
+
+        <p>If you must run blocking code (e.g., calling a C library, CPU-intensive work, or using <code>std::fs</code>), you must offload it to a thread that is not part of the async worker pool.</p>
+
+        <p>Tokio provides <code>spawn_blocking</code> for this.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn process_image() {
+    // This runs on a dedicated thread pool for blocking operations
+    let res = tokio::task::spawn_blocking(|| {
+        // Expensive synchronous work here
+        heavy_compute()
+    }).await;
+
+    match res {
+        Ok(value) =&gt; println!("Computed: {}", value),
+        Err(e) =&gt; println!("Task panic: {}", e),
+    }
+}</code></pre>
+
+        <p>This ensures the main async threads remain responsive.</p>
+
+        <h3 id="mutex-comparison">std::sync::Mutex vs tokio::sync::Mutex</h3>
+
+        <p>A common misconception is that you must <em>always</em> use <code>tokio::sync::Mutex</code> in async code. This is false.</p>
+
+        <ul>
+            <li>Use <strong><code>std::sync::Mutex</code></strong> if the critical section is short (e.g., updating a counter, swapping a flag) and does not contain any <code>.await</code> calls. It is faster and doesn't require the overhead of the async runtime.</li>
+            <li>Use <strong><code>tokio::sync::Mutex</code></strong> if you need to hold the lock across an <code>.await</code> point.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bad usage of std::mutex
+let guard = std_mutex.lock().unwrap();
+// .await might suspend the task.
+// We are now holding a blocking lock while suspended!
+// Other threads trying to get this lock will block the OS thread.
+some_async_op().await;
+drop(guard);</code></pre>
+
+        <p>The compiler will often catch this because <code>std::sync::MutexGuard</code> is not <code>Send</code>, so you can't hold it across <code>await</code> if the future needs to be <code>Send</code>.</p>
+
+        <h2 id="error-handling-async">Error Handling in Async Code</h2>
+
+        <p>Error handling in async functions follows the same patterns as synchronous code (<code>Result</code>, <code>?</code>), but with added complexity when dealing with streams or join handles.</p>
+
+        <h3 id="join-error">The JoinError</h3>
+
+        <p>When you await a <code>tokio::spawn</code> handle, you get <code>Result&lt;T, JoinError&gt;</code>.</p>
+
+        <p>The <code>JoinError</code> happens if the task was cancelled or if it panicked.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let handle = tokio::spawn(async {
+    if true { panic!("oops"); }
+    1
+});
+
+match handle.await {
+    Ok(val) =&gt; println!("Success: {}", val),
+    Err(e) if e.is_panic() =&gt; println!("Task panicked"),
+    Err(e) =&gt; println!("Task cancelled: {}", e),
+}</code></pre>
+
+        <h3 id="tryfuture-operator">TryFuture and the ? Operator</h3>
+
+        <p>When working with futures directly (e.g., using combinators like <code>try_join</code>), the types must line up perfectly.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use futures::future::TryFutureExt;
+
+async fn step_one() -&gt; Result&lt;i32, String&gt; { Ok(1) }
+async fn step_two(input: i32) -&gt; Result&lt;i32, String&gt; { Ok(input + 1) }
+
+async fn run() -&gt; Result&lt;i32, String&gt; {
+    // Standard await syntax
+    let val = step_one().await?;
+    let res = step_two(val).await?;
+    Ok(res)
+}</code></pre>
+
+        <p>This standard flow is usually preferred over functional combinators (<code>and_then</code>, <code>map_ok</code>) because borrowing rules are simpler to reason about in imperative code blocks.</p>
+
+        <h2 id="async-streams">Async Streams</h2>
+
+        <p><code>Future</code> produces a single value. What if we want to produce a sequence of values asynchronously? This is a <strong>Stream</strong> (the async equivalent of <code>Iterator</code>).</p>
+
+        <p>Traits for streams are provided by the <code>futures</code> crate (and eventually the standard library).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use futures::stream::{self, StreamExt}; // Extension trait for 'next'
+
+async fn process_stream() {
+    let mut stream = stream::iter(vec![1, 2, 3]);
+
+    while let Some(num) = stream.next().await {
+        println!("Got: {}", num);
+    }
+}</code></pre>
+
+        <p>Tokio provides <code>tokio::sync::mpsc::Receiver</code> which acts like a stream.</p>
+
+        <p>The iteration syntax is currently verbose (<code>while let Some</code>). There is work on <code>async for</code> syntax, but it is not yet stable.</p>
+
+        <h2 id="pinning-unpin">Pinning and Unpin</h2>
+
+        <p>We must revisit <code>Pin</code> in the context of async.</p>
+
+        <p>When you call <code>.await</code>, the compiler creates a self-referential structure.</p>
+
+        <p><strong>Example:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn example() {
+    let x = [0; 1024];
+    let y = &amp;x; // y points to x
+    some_io().await; // Suspend
+    println!("{:?}", y);
+}</code></pre>
+
+        <p>If this future moved in memory while suspended, <code>y</code> would point to the old address of <code>x</code>, which is invalid.</p>
+
+        <p>This is why <code>Future::poll</code> takes <code>Pin&lt;&amp;mut Self&gt;</code>. It demands that the future is pinned before it can be polled.</p>
+
+        <p>Most of the time, <code>Box::pin</code> or <code>tokio::spawn</code> handles this for you. However, if you are working with streams or combinators, you might hit an error: &quot;Future cannot be unpinned&quot;.</p>
+
+        <p>This usually happens when you try to use a future after moving it or accessing it via <code>&amp;mut</code>.</p>
+
+        <p><strong>Fix:</strong> Use <code>tokio::pin!</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::pin;
+
+async fn difficult_future() {
+    let future = async { 1 };
+    pin!(future); // Shadows variable, creating a Pin&lt;&amp;mut Future&gt; on the stack
+
+    // Now we can poll it manually or pass it to things requiring Unpin
+    let result = (&amp;mut future).await;
+}</code></pre>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Async/Await in Rust is a powerful abstraction that maps M tasks to N threads.</p>
+
+        <ol>
+            <li><strong>Zero Cost:</strong> Futures compile down to state machines. There is no heap allocation per task unless explicitly <code>Box</code>ed or <code>Spawn</code>ed.</li>
+            <li><strong>Explicit Await:</strong> You can see exactly where context switches occur.</li>
+            <li><strong>Ownership:</strong> Tasks must usually own their data (<code>'static</code>) or use <code>Arc</code>.</li>
+            <li><strong>Send/Sync:</strong> The compiler enforces thread safety even for async tasks moving between worker threads.</li>
+            <li><strong>Runtime:</strong> You need a runtime like Tokio.</li>
+        </ol>
+
+        <p>While the learning curve is steeper than synchronous code (pinning, send bounds, async traits), the result is a system that can handle massive concurrency with the memory safety and type safety Rust is famous for.</p>
+
+        <p>In the next chapter, we will look at Advanced Async Patterns. We will explore <code>select!</code>, joining multiple futures, handling backpressure, and bridging the gap between sync and async code cleanly.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="14.shared-state-concurrency.html">← Chapter 14: Shared State Concurrency</a>
+        <a href="index.html">Index</a>
+        <a href="16.advanced-async-patterns.html">Chapter 16: Advanced Async Patterns →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 16: Advanced Async Patterns — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="15.async-await-and-asynchronous-programming.html">← Chapter 15: Async/Await and Asynchronous Programming</a>
+        <a href="index.html">Index</a>
+        <a href="17.synchronization-primitives-and-patterns.html">Chapter 17: Synchronization Primitives and Patterns →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 16: Advanced Async Patterns</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#select-macro">The select! Macro and Race Semantics</a>
+                    <ul>
+                        <li><a href="#basic-race">Basic Race</a></li>
+                        <li><a href="#cancellation-safety">Handling Cancellation Safety</a></li>
+                        <li><a href="#loop-select-pattern">The Loop-Select Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#joining-futures">Joining Multiple Futures</a>
+                </li>
+                <li>
+                    <a href="#async-channels">Async Channels and Communication</a>
+                    <ul>
+                        <li><a href="#bounded-backpressure">Bounded Channels and Backpressure</a></li>
+                        <li><a href="#watch-channels">watch Channels</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#bridging-sync-async">Bridging Sync and Async Code</a>
+                    <ul>
+                        <li><a href="#sync-from-async">Calling Sync from Async</a></li>
+                        <li><a href="#async-from-sync">Calling Async from Sync</a></li>
+                        <li><a href="#handle-pattern">The Handle Pattern</a></li>
+                    </ul>
+                </li>
+                <li><a href="#async-recursion">Control Flow: Recursion in Async</a></li>
+                <li><a href="#async-destructors">Control Flow: Async Destructors</a></li>
+                <li>
+                    <a href="#testing-async">Testing Async Code</a>
+                    <ul>
+                        <li><a href="#time-travel">Time Travel</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we established the fundamental mechanics of async/await. We learned how the compiler transforms code into state machines, how executors like Tokio drive those state machines, and how to spawn tasks. We saw that async Rust is a cooperative multitasking system where tasks must yield control to allow other tasks to run.</p>
+
+        <p>However, real-world systems are rarely simple chains of <code>await</code> calls. We do not just want to run task A, then task B, then task C. We want to run them concurrently. We want to wait for the first one to finish and cancel the others. We want to process streams of data where the producer might be faster than the consumer. We need to bridge the gap between legacy synchronous code and modern async architectures.</p>
+
+        <p>This chapter explores the advanced patterns that elevate you from &quot;writing async functions&quot; to &quot;architecting async systems.&quot; We will dissect the <code>select!</code> macro, arguably the most powerful control flow structure in concurrent Rust. We will deep dive into channels and backpressure to prevent memory exhaustion. And we will solve the tricky problem of calling async code from synchronous contexts (and vice versa) without deadlocking your application.</p>
+
+        <h2 id="select-macro">The select! Macro and Race Semantics</h2>
+
+        <p>In synchronous programming, control flow is linear. In async programming, control flow can be concurrent. The primary tool for managing concurrent control flow within a single task is the <code>tokio::select!</code> macro (or <code>futures::select!</code>).</p>
+
+        <p>The <code>select!</code> macro allows you to wait on multiple branches of async work simultaneously. It returns as soon as one of the branches completes.</p>
+
+        <h3 id="basic-race">Basic Race</h3>
+
+        <p>Imagine you are fetching data from a primary server and a backup server. You want the result from whichever responds first.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::oneshot;
+
+async fn fast_fetch() -&gt; String {
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    "fast".to_string()
+}
+
+async fn slow_fetch() -&gt; String {
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    "slow".to_string()
+}
+
+#[tokio::main]
+async fn main() {
+    let result = tokio::select! {
+        val = fast_fetch() =&gt; val,
+        val = slow_fetch() =&gt; val,
+    };
+
+    println!("Winner: {}", result);
+}</code></pre>
+
+        <p>When <code>select!</code> runs:</p>
+
+        <ol>
+            <li>It polls all branches.</li>
+            <li>If one is <code>Ready</code>, it executes the block associated with that branch (<code>=&gt; val</code>).</li>
+            <li><strong>Crucially:</strong> It drops all other futures that did not complete.</li>
+        </ol>
+
+        <p>This cancellation behavior is the most important semantic of <code>select!</code>. In the example above, <code>slow_fetch</code> is cancelled. The memory allocated for its future is freed. If it was halfway through a TCP handshake, the socket is closed (dropped).</p>
+
+        <h3 id="cancellation-safety">Handling Cancellation Safety</h3>
+
+        <p>Because <code>select!</code> drops unfinished futures, you must ensure your async functions are <strong>Cancellation Safe</strong>.</p>
+
+        <p>An async function is cancellation safe if dropping it halfway through execution does not leave your system in a corrupted state.</p>
+
+        <p><strong>Example of Unsafe Cancellation:</strong></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn unsafe_process(socket: &amp;mut TcpStream, buf: &amp;mut [u8]) {
+    // 1. Read header (4 bytes)
+    socket.read_exact(&amp;mut buf[0..4]).await.unwrap();
+
+    // &lt;--- If cancelled here, we have read the header but not the body.
+    // The next time we use this socket, we will try to read a header,
+    // but we will actually be reading the start of the body.
+    // The protocol stream is now corrupted.
+
+    // 2. Read body
+    socket.read_exact(&amp;mut buf[4..]).await.unwrap();
+}</code></pre>
+
+        <p>If <code>unsafe_process</code> is used inside a <code>select!</code> loop and gets cancelled, the <code>TcpStream</code> is left in an invalid state. The bytes are lost.</p>
+
+        <p><strong>Fix:</strong> Do not use <code>select!</code> on futures that perform partial updates to shared state (like a mutable reference to a socket) unless you are sure the operation is atomic or you drop the shared resource upon cancellation. In the case of networking, you typically spawn a dedicated task to manage the socket reading, so that the read operation itself is never cancelled, only the processing of the result is.</p>
+
+        <h3 id="loop-select-pattern">The Loop-Select Pattern</h3>
+
+        <p>The most common use of <code>select!</code> is in the main loop of an actor or worker task. This pattern usually involves waiting for messages from a channel while also handling cancellation or timeouts.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::mpsc;
+use tokio::time::{self, Duration};
+
+async fn worker(mut rx: mpsc::Receiver&lt;String&gt;) {
+    // A long-running interval timer
+    let mut heartbeat = time::interval(Duration::from_secs(5));
+
+    loop {
+        tokio::select! {
+            // Branch 1: Receive message
+            // Pattern match allows handling None (closed channel)
+            Some(msg) = rx.recv() =&gt; {
+                println!("Processed: {}", msg);
+                if msg == "shutdown" { break; }
+            }
+
+            // Branch 2: Periodic task
+            _ = heartbeat.tick() =&gt; {
+                println!("Heartbeat: system alive");
+            }
+
+            // Branch 3: Timeout entire loop iteration?
+            // Usually applied to specific branches, not the loop itself.
+        }
+    }
+}</code></pre>
+
+        <p>In this pattern, the <code>rx.recv()</code> future is technically recreated every iteration. Is this safe? Yes, because <code>mpsc::Receiver::recv</code> is cancellation safe. It does not lose data if cancelled; the message stays in the queue.</p>
+
+        <h2 id="joining-futures">Joining Multiple Futures</h2>
+
+        <p><code>select!</code> is for &quot;one of N&quot;. If you need &quot;all of N&quot;, you use <code>join!</code>.</p>
+
+        <p><code>tokio::join!</code> (or <code>futures::join!</code>) runs multiple futures concurrently and waits for all of them to complete. Unlike <code>select!</code>, it does not cancel the others when one finishes.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn step_one() -&gt; u8 { 1 }
+async fn step_two() -&gt; u8 { 2 }
+
+#[tokio::main]
+async fn main() {
+    let (one, two) = tokio::join!(step_one(), step_two());
+    println!("Sum: {}", one + two);
+}</code></pre>
+
+        <p>If you have a <code>Vec&lt;Future&gt;</code>, you cannot use the macro. Instead, use <code>futures::future::join_all</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use futures::future::join_all;
+
+async fn fetch_url(url: &amp;str) -&gt; usize {
+    // Simulate fetch
+    url.len()
+}
+
+#[tokio::main]
+async fn main() {
+    let urls = vec!["google.com", "rust-lang.org", "github.com"];
+
+    // Create iterator of futures
+    let futures = urls.iter().map(|url| fetch_url(url));
+
+    // Run them all concurrently
+    let results: Vec&lt;usize&gt; = join_all(futures).await;
+
+    println!("Lengths: {:?}", results);
+}</code></pre>
+
+        <p><strong>Note on Concurrency vs Parallelism:</strong></p>
+
+        <p><code>join!</code> runs futures concurrently on the <em>current task</em>. If the futures perform CPU-heavy work, they will run sequentially because there is only one thread driving this specific task. To get parallelism (running on different cores), you must use <code>tokio::spawn</code> for each future first, then <code>join_all</code> the handles.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Parallel execution
+let handles = urls.iter().map(|url| {
+    let u = url.to_string();
+    tokio::spawn(async move { fetch_url(&amp;u).await })
+});
+let results = join_all(handles).await; // await the join handles</code></pre>
+
+        <h2 id="async-channels">Async Channels and Communication</h2>
+
+        <p>We discussed channels in Chapter 13 (<code>std::sync::mpsc</code>). In the async world, we use <code>tokio::sync::mpsc</code>. The semantics are similar, but the <code>send</code> method is async.</p>
+
+        <p>Why is <code>send</code> async? Because of <strong>Backpressure</strong>.</p>
+
+        <h3 id="bounded-backpressure">Bounded Channels and Backpressure</h3>
+
+        <p>If a producer generates data faster than a consumer can process it, an unbounded buffer will grow until the system runs out of memory (OOM). To prevent this, robust systems use <strong>bounded channels</strong>.</p>
+
+        <p>When a bounded channel is full, the producer must wait. In synchronous code, this blocks the thread. In async code, this suspends the task.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::mpsc;
+
+#[tokio::main]
+async fn main() {
+    // Buffer size of 1. Very strict backpressure.
+    let (tx, mut rx) = mpsc::channel(1);
+
+    tokio::spawn(async move {
+        for i in 0..10 {
+            // This await will suspend if the channel is full.
+            if let Err(_) = tx.send(i).await {
+                println!("Receiver dropped");
+                return;
+            }
+            println!("Sent {}", i);
+        }
+    });
+
+    while let Some(i) = rx.recv().await {
+        println!("Received {}", i);
+        // Simulate slow processing
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}</code></pre>
+
+        <p>This mechanism allows the system to self-regulate. If the database is slow, the database-writer task slows down. This causes the channel to fill up. This causes the API-handler tasks to suspend at <code>tx.send().await</code>. Eventually, the TCP buffers fill up, and the OS tells the client to stop sending data (TCP flow control). Backpressure propagates all the way to the edge.</p>
+
+        <h3 id="watch-channels">watch Channels</h3>
+
+        <p>Sometimes you don't want a queue; you want the &quot;latest value.&quot; A standard use case is dynamic configuration updates. Typically, workers don't need every historical configuration change; they just need the current one.</p>
+
+        <p>Tokio provides <code>broadcast</code> (for multi-producer multi-consumer queues) and <code>watch</code> (for single-producer multi-consumer value sharing).</p>
+
+        <p><code>watch</code> is optimized for this. The receiver always sees the latest value. If the sender updates the value 5 times while the receiver is busy, the receiver skips the intermediate 4 values and sees the 5th. This effectively implements &quot;lossy&quot; communication for the sake of freshness.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::watch;
+
+#[tokio::main]
+async fn main() {
+    let (tx, mut rx) = watch::channel("initial");
+
+    tokio::spawn(async move {
+        tx.send("update 1").unwrap();
+        tx.send("update 2").unwrap();
+        tx.send("update 3").unwrap(); // rx likely only sees this one
+    });
+
+    // Check current value
+    println!("Current: {}", *rx.borrow());
+
+    // Wait for change
+    while rx.changed().await.is_ok() {
+        println!("Changed to: {}", *rx.borrow());
+    }
+}</code></pre>
+
+        <h2 id="bridging-sync-async">Bridging Sync and Async Code</h2>
+
+        <p>The boundary between synchronous and asynchronous code is the source of many bugs and deadlocks. You cannot simply call <code>block_on</code> anywhere you like.</p>
+
+        <h3 id="sync-from-async">Calling Sync from Async</h3>
+
+        <p>As discussed in Chapter 15, you must never block an async thread. If you have a synchronous function that takes time (CPU heavy or blocking I/O), wrap it in <code>spawn_blocking</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Correct way to call legacy sync code
+let result = tokio::task::spawn_blocking(move || {
+    legacy_function()
+}).await?;</code></pre>
+
+        <h3 id="async-from-sync">Calling Async from Sync</h3>
+
+        <p>This is harder. You are in a normal function <code>fn foo()</code>, and you need the result of <code>async fn bar()</code>.</p>
+
+        <p><strong>Scenario A: You are at the top level (main)</strong></p>
+
+        <p>Use <code>tokio::runtime::Runtime::new().unwrap().block_on(bar())</code>. This creates a runtime, runs the future, and shuts down.</p>
+
+        <p><strong>Scenario B: You are deep inside a sync library callback</strong></p>
+
+        <p>Imagine you are writing a plugin for a synchronous framework (like a game engine or a legacy web framework), and you need to call async code.</p>
+
+        <p>If you use <code>block_on</code> here, you might be safe, OR you might be inside a thread that is already managed by a runtime (e.g., if the framework uses Tokio under the hood but exposes a sync API). Calling <code>block_on</code> inside an async task causes a panic (&quot;Cannot start a runtime from within a runtime&quot;).</p>
+
+        <h3 id="handle-pattern">The Handle Pattern</h3>
+
+        <p>The best approach is to have a global (or passed-down) <code>Handle</code> to the runtime.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Initialization phase
+let rt = tokio::runtime::Runtime::new().unwrap();
+let handle = rt.handle().clone();
+
+// Later, in sync code
+fn sync_wrapper(handle: &amp;tokio::runtime::Handle) {
+    // Spawn the work on the runtime.
+    // Note: This does NOT wait for the result. It fires and forgets.
+    handle.spawn(async {
+        println!("Doing async work");
+    });
+}</code></pre>
+
+        <p>If you need to wait for the result in sync code, you can use a standard channel.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn sync_waiting_wrapper(handle: &amp;tokio::runtime::Handle) -&gt; String {
+    let (tx, rx) = std::sync::mpsc::channel();
+
+    handle.spawn(async move {
+        let res = async_work().await;
+        let _ = tx.send(res);
+    });
+
+    // Block the current thread waiting for the result.
+    // This is safe ONLY if the current thread is NOT an async worker thread.
+    rx.recv().unwrap()
+}</code></pre>
+
+        <p><strong>Warning:</strong> Do not do this if <code>sync_waiting_wrapper</code> is called from within an async context (e.g., inside <code>spawn_blocking</code>). You will starve the blocking thread pool.</p>
+
+        <h2 id="async-recursion">Control Flow: Recursion in Async</h2>
+
+        <p>Async functions cannot be recursive in the same way standard functions can.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Compile Error: recursion in an `async fn` requires boxing
+async fn recursive(n: u8) {
+    if n &gt; 0 {
+        recursive(n - 1).await;
+    }
+}</code></pre>
+
+        <p>Why? Because <code>async fn</code> returns a state machine struct.</p>
+
+        <p>If <code>recursive</code> calls <code>recursive</code>, the state machine for <code>recursive</code> would need to contain an instance of the state machine for <code>recursive</code>. This creates a type of infinite size (<code>struct A { inner: A }</code>).</p>
+
+        <p><strong>Solution: Box::pin</strong></p>
+
+        <p>To break the infinite size cycle, we must introduce indirection (a pointer). We use the <code>async_recursion</code> crate macro, or we do it manually:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use futures::future::BoxFuture;
+
+fn recursive(n: u8) -&gt; BoxFuture&lt;'static, ()&gt; {
+    Box::pin(async move {
+        if n &gt; 0 {
+            recursive(n - 1).await;
+        }
+    })
+}</code></pre>
+
+        <h2 id="async-destructors">Control Flow: Async Destructors</h2>
+
+        <p>Rust does not have async drop. The <code>Drop</code> trait is synchronous. <code>fn drop(&amp;mut self)</code>.</p>
+
+        <p>This poses a problem for types that need to perform I/O cleanup, like flushing a buffer to a file or sending a &quot;Goodbye&quot; packet on a network connection.</p>
+
+        <p>If you try to block inside <code>drop</code> (<code>tokio::block_on</code>), you risk panicking if called from an async context.</p>
+
+        <p><strong>Pattern: Explicit Shutdown</strong></p>
+
+        <p>The idiomatic solution is to require users to call an explicit <code>shutdown</code> method that is async.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Connection { ... }
+
+impl Connection {
+    async fn shutdown(self) -&gt; Result&lt;()&gt; {
+        self.stream.flush().await?;
+        self.stream.close().await?;
+        Ok(())
+    }
+}
+
+// In usage:
+// conn.shutdown().await?;</code></pre>
+
+        <p>However, users might forget. As a failsafe, you can implement <code>Drop</code> to perform a &quot;best effort&quot; cleanup (e.g., spawning a detached task), but you cannot guarantee completion.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl Drop for Connection {
+    fn drop(&amp;mut self) {
+        // We cannot await here.
+        // We cannot return errors.
+        println!("Connection dropped. Ensure shutdown() is called for graceful exit.");
+    }
+}</code></pre>
+
+        <h2 id="testing-async">Testing Async Code</h2>
+
+        <p>Testing async code requires an async-aware test harness. <code>tokio::test</code> provides this.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::test]
+async fn test_my_async_fn() {
+    let result = do_work().await;
+    assert_eq!(result, 42);
+}</code></pre>
+
+        <h3 id="time-travel">Time Travel</h3>
+
+        <p>One of the best features of Tokio's test harness is time mocking. If you have code that sleeps for 60 seconds, you don't want your tests to take 60 seconds.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::test]
+async fn test_timeout() {
+    // Pause time
+    tokio::time::pause();
+
+    let task = tokio::spawn(async {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        "done"
+    });
+
+    // Advance time instantly
+    tokio::time::advance(Duration::from_secs(60)).await;
+
+    assert_eq!(task.await.unwrap(), "done");
+}</code></pre>
+
+        <p>This allows you to verify timeouts and intervals deterministically and instantly.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Advanced async programming moves beyond simple <code>await</code> points.</p>
+
+        <ol>
+            <li><strong><code>select!</code></strong> allows concurrent waiting and handles cancellation. Cancellation safety is the primary concern here.</li>
+            <li><strong><code>join!</code></strong> allows concurrent execution within a single task.</li>
+            <li><strong>Backpressure</strong> is managed via bounded channels, preventing system overload.</li>
+            <li><strong>Sync/Async Bridge</strong> requires careful handling of runtimes (<code>Handle</code>) and avoiding blocking in the wrong places.</li>
+            <li><strong>Recursion</strong> requires boxing (<code>BoxFuture</code>) to avoid infinite type sizes.</li>
+        </ol>
+
+        <p>By mastering these patterns, you can build systems that are not just concurrent, but resilient, responsive, and efficient.</p>
+
+        <p>In the next chapter, we will shift focus back to the primitives that make all of this possible. We will explore Synchronization Primitives and Patterns, diving deep into barriers, condition variables, and the &quot;once&quot; primitives that manage initialization logic.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="15.async-await-and-asynchronous-programming.html">← Chapter 15: Async/Await and Asynchronous Programming</a>
+        <a href="index.html">Index</a>
+        <a href="17.synchronization-primitives-and-patterns.html">Chapter 17: Synchronization Primitives and Patterns →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

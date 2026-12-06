@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 10: Advanced Trait Patterns — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="09.traits-beyond-the-basics.html">← Chapter 9: Traits Beyond the Basics</a>
+        <a href="index.html">Index</a>
+        <a href="11.trait-objects-and-dynamic-dispatch.html">Chapter 11: Trait Objects and Dynamic Dispatch →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 10: Advanced Trait Patterns</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#blanket-implementations">Blanket Implementations</a>
+                    <ul>
+                        <li><a href="#tostring-example">The Standard Library Example: ToString</a></li>
+                        <li><a href="#own-blanket-impl">Implementing Your Own Blanket Impl</a></li>
+                        <li><a href="#coherence-orphans">The Double-Edged Sword: Coherence and Orphans</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#marker-traits-zsts">Marker Traits and Zero-Sized Types</a>
+                    <ul>
+                        <li><a href="#standard-marker-traits">Standard Marker Traits</a></li>
+                        <li><a href="#semantic-marker-traits">Semantic Marker Traits</a></li>
+                        <li><a href="#zsts">Zero-Sized Types (ZSTs)</a></li>
+                        <li><a href="#capability-token">Pattern: The Capability Token</a></li>
+                        <li><a href="#static-optimization">Using ZSTs for Static Optimization</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#extension-traits">Extension Traits</a>
+                    <ul>
+                        <li><a href="#extension-pattern">The Pattern</a></li>
+                        <li><a href="#extension-naming">Naming Conventions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#sealed-traits">Sealed Traits</a>
+                    <ul>
+                        <li><a href="#sealed-mechanism">The Mechanism</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#sql-builder-case-study">Case Study: A Type-Safe SQL Builder</a>
+                </li>
+                <li>
+                    <a href="#common-pitfalls">Common Pitfalls and Best Practices</a>
+                    <ul>
+                        <li><a href="#overusing-blanket">1. Overusing Blanket Implementations</a></li>
+                        <li><a href="#extension-scope">2. Extension Trait Scope</a></li>
+                        <li><a href="#zst-construction">3. ZST Construction</a></li>
+                        <li><a href="#sealed-vs-enums">4. Sealed Traits vs Enums</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we dissected the mechanics of the trait system. We explored the choice between static and dynamic dispatch, the distinction between generics and associated types, and the composition of behaviors through supertraits. These are the mechanics of traits, the rules that govern how they operate.</p>
+
+        <p>Now, we turn our attention to the &quot;architecture&quot; of traits.</p>
+
+        <p>Experienced Rust developers do not just use traits to define interfaces for structs. They use traits to extend the language itself. They use traits to tag types with semantic properties, to add methods to types they do not own, and to generate code automatically for entire categories of types.</p>
+
+        <p>This chapter explores three high-level patterns that transform traits from simple contracts into powerful architectural tools:</p>
+
+        <ol>
+            <li><strong>Blanket Implementations:</strong> How to implement a trait for &quot;everything that satisfies X,&quot; effectively programming the compiler to write code for you.</li>
+            <li><strong>Marker Traits and Zero-Sized Types:</strong> Using the type system to enforce invariants that have zero runtime cost.</li>
+            <li><strong>Extension and Sealed Traits:</strong> How to modify foreign types and control exactly who is allowed to implement your interfaces.</li>
+        </ol>
+
+        <p>These patterns are the bedrock of the Rust ecosystem. If you have ever used <code>serde</code> to serialize a struct, <code>rayon</code> to parallelize an iterator, or <code>tokio</code> to run an async task, you have used these patterns. By mastering them, you move from being a consumer of libraries to a creator of robust abstractions.</p>
+
+        <h2 id="blanket-implementations">Blanket Implementations</h2>
+
+        <p>A &quot;Blanket Implementation&quot; is the practice of implementing a trait for every type <code>T</code> that satisfies certain bounds. It is the ultimate expression of the DRY (Don't Repeat Yourself) principle. Instead of writing <code>impl MyTrait for String</code>, <code>impl MyTrait for u32</code>, and <code>impl MyTrait for Person</code>, you write a single generic block:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;T&gt; MyTrait for T
+where
+    T: SomeOtherTrait
+{
+    // ...
+}</code></pre>
+
+        <p>This tells the compiler: &quot;If a type implements <code>SomeOtherTrait</code>, it automatically implements <code>MyTrait</code>.&quot;</p>
+
+        <h3 id="tostring-example">The Standard Library Example: ToString</h3>
+
+        <p>The most famous example of this is the relationship between <code>std::fmt::Display</code> and <code>std::string::ToString</code>.</p>
+
+        <p>The <code>Display</code> trait handles formatting a value into a formatter. The <code>ToString</code> trait has a method <code>to_string(&amp;self) -&gt; String</code>.</p>
+
+        <p>It would be tedious to manually implement <code>ToString</code> for every type that already implements <code>Display</code>. The logic is always the same: create a new <code>String</code> buffer, write the formatted output into it, and return it.</p>
+
+        <p>So, the standard library provides a blanket implementation:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Simplified representation from std
+impl&lt;T&gt; ToString for T
+where
+    T: Display + ?Sized,
+{
+    fn to_string(&amp;self) -&gt; String {
+        use std::fmt::Write;
+        let mut buf = String::new();
+        let _ = buf.write_fmt(format_args!("{}", self));
+        buf
+    }
+}</code></pre>
+
+        <p>Because of this single block of code, any type you define that implements <code>Display</code> automatically gets a <code>.to_string()</code> method. You never need to implement <code>ToString</code> manually.</p>
+
+        <h3 id="own-blanket-impl">Implementing Your Own Blanket Impl</h3>
+
+        <p>Let us verify this with a practical example. Imagine we have a trait <code>JsonReport</code> for systems that can dump their status as JSON.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait JsonReport {
+    fn report(&amp;self) -&gt; String;
+}</code></pre>
+
+        <p>We could implement this for every struct in our system manually. Or, we could realize that any type that implements <code>serde::Serialize</code> is capable of producing a JSON report.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::Serialize;
+use serde_json;
+
+// Blanket Implementation
+impl&lt;T&gt; JsonReport for T
+where
+    T: Serialize,
+{
+    fn report(&amp;self) -&gt; String {
+        serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
+    }
+}</code></pre>
+
+        <p>Now, any struct that derives <code>Serialize</code> automatically gains the <code>.report()</code> method.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Serialize)]
+struct User {
+    name: String,
+    id: u32,
+}
+
+fn main() {
+    let u = User { name: "Alice".into(), id: 101 };
+    println!("{}", u.report()); // Works automatically!
+}</code></pre>
+
+        <h3 id="coherence-orphans">The Double-Edged Sword: Coherence and Orphans</h3>
+
+        <p>Blanket implementations are powerful, but they are restricted by the <strong>Orphan Rule</strong> (also known as Trait Coherence).</p>
+
+        <p>The Orphan Rule states: <strong>To implement a trait for a type, either the trait or the type must be defined in your crate.</strong></p>
+
+        <p>This prevents conflicts. If Crate A implements <code>Display</code> for <code>Vec&lt;T&gt;</code>, and Crate B implements <code>Display</code> for <code>Vec&lt;T&gt;</code>, and your application depends on both, the compiler would not know which implementation to use.</p>
+
+        <p>Blanket implementations make this trickier.</p>
+
+        <p>If you write:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;T&gt; From&lt;T&gt; for MyType { ... }</code></pre>
+
+        <p>This is allowed, because <code>MyType</code> is local to your crate.</p>
+
+        <p>If you write:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;T&gt; MyTrait for T { ... }</code></pre>
+
+        <p>This is allowed, because <code>MyTrait</code> is local to your crate.</p>
+
+        <p>But if you write:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Error: Conflicting implementations
+impl&lt;T&gt; Display for T { ... }</code></pre>
+
+        <p>This is forbidden. <code>Display</code> is foreign (from <code>std</code>), and <code>T</code> is fully generic (so it covers foreign types like <code>i32</code>). If <code>std</code> ever added this implementation, your code would break. Therefore, you cannot implement a foreign trait for a generic parameter <code>T</code>.</p>
+
+        <p><strong>The Fundamental Limit:</strong> You can usually only provide one blanket implementation for a trait.</p>
+
+        <p>If you write:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;T&gt; MyTrait for T where T: Display { ... }
+impl&lt;T&gt; MyTrait for T where T: Debug { ... }</code></pre>
+
+        <p>The compiler will reject this. Why? Because a type might implement <em>both</em> <code>Display</code> and <code>Debug</code>. If <code>struct Widget: Display + Debug</code> exists, the compiler has two valid implementations for <code>MyTrait</code>, creating ambiguity.</p>
+
+        <p>Until Rust supports <strong>Specialization</strong> (a feature currently unstable that allows overlapping implementations where one is &quot;more specific&quot; than the other), you must design your traits to avoid overlapping blanket implementations.</p>
+
+        <h2 id="marker-traits-zsts">Marker Traits and Zero-Sized Types</h2>
+
+        <p>Not all traits have methods. Some traits exist purely to inform the compiler (or other developers) about the properties of a type. These are called <strong>Marker Traits</strong>.</p>
+
+        <p>Often, these are used in conjunction with <strong>Zero-Sized Types (ZSTs)</strong>, types that occupy no memory at runtime but exist to drive static analysis.</p>
+
+        <h3 id="standard-marker-traits">Standard Marker Traits</h3>
+
+        <p>The compiler defines several intrinsic marker traits that drive safety guarantees:</p>
+
+        <ol>
+            <li><code>Send</code>: Types that are safe to move to another thread.</li>
+            <li><code>Sync</code>: Types that are safe to share between threads (via <code>&amp;T</code>).</li>
+            <li><code>Copy</code>: Types that are duplicated via bitwise copy (implicitly) rather than moved.</li>
+            <li><code>Sized</code>: Types with a known size at compile time.</li>
+        </ol>
+
+        <p>You cannot &quot;implement&quot; methods for these. You implement the trait to &quot;mark&quot; the type.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct MySafeType;
+
+// I assert this is safe to send across threads.
+// (Usually auto-derived, but can be manual for unsafe types)
+unsafe impl Send for MySafeType {}</code></pre>
+
+        <h3 id="semantic-marker-traits">Semantic Marker Traits</h3>
+
+        <p>You can define your own marker traits to tag types in your domain.</p>
+
+        <p>Imagine a state machine for an Order Processing system.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Marker traits
+trait OrderState {}
+
+struct New;
+struct Paid;
+struct Shipped;
+
+impl OrderState for New {}
+impl OrderState for Paid {}
+impl OrderState for Shipped {}
+
+// The State Machine
+struct Order&lt;S: OrderState&gt; {
+    id: u32,
+    state: std::marker::PhantomData&lt;S&gt;,
+}</code></pre>
+
+        <p>Here, <code>OrderState</code> has no methods. It exists solely to constrain the generic parameter <code>S</code>. You cannot create an <code>Order&lt;String&gt;</code> because <code>String</code> does not implement <code>OrderState</code>. This enforces strict typing on your state machine transitions.</p>
+
+        <h3 id="zsts">Zero-Sized Types (ZSTs)</h3>
+
+        <p>A Zero-Sized Type is a struct or enum with no data.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Token;
+struct Empty;
+enum Void {}</code></pre>
+
+        <p>How much memory does <code>Token</code> take? <code>size_of::&lt;Token&gt;()</code> is <code>0</code>.</p>
+
+        <p>When you pass a ZST to a function, no assembly code is generated to move it. It essentially vanishes at runtime.</p>
+
+        <p>However, it is real to the type checker.</p>
+
+        <h3 id="capability-token">Pattern: The Capability Token</h3>
+
+        <p>You can use ZSTs as &quot;Capabilities&quot; or &quot;Permissions.&quot;</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct AdminToken; // Private field ensures you cannot construct it outside the module
+
+mod auth {
+    pub struct AdminToken(()); // Zero-sized, but private constructor
+
+    pub fn authenticate(password: &amp;str) -&gt; Option&lt;AdminToken&gt; {
+        if password == "secret" {
+            Some(AdminToken(()))
+        } else {
+            None
+        }
+    }
+}
+
+fn dangerous_operation(_token: &amp;auth::AdminToken) {
+    println!("Executing critical system update...");
+}
+
+fn main() {
+    // dangerous_operation(&amp;auth::AdminToken(())); // Error: Private constructor
+
+    if let Some(token) = auth::authenticate("secret") {
+        dangerous_operation(&amp;token);
+    }
+}</code></pre>
+
+        <p>In this pattern, the <code>dangerous_operation</code> does not check a boolean flag <code>is_admin</code>. Instead, it requires <em>proof</em> of authorization in the function signature. If you have an instance of <code>AdminToken</code>, you must have authenticated successfully. This proof consumes zero memory and incurs zero runtime check overhead inside <code>dangerous_operation</code>.</p>
+
+        <h3 id="static-optimization">Using ZSTs for Static Optimization</h3>
+
+        <p>Rust collections utilize ZSTs for optimization. Consider <code>HashSet&lt;T&gt;</code>. Under the hood, a <code>HashSet&lt;T&gt;</code> is just a <code>HashMap&lt;T, ()&gt;</code>.</p>
+
+        <p>A <code>HashMap&lt;K, V&gt;</code> stores buckets of <code>(K, V)</code>. If <code>V</code> is <code>()</code>, the size of the pair is just <code>size_of::&lt;K&gt;()</code>. The compiler optimizes away the storage for values entirely. This means <code>HashSet</code> does not need a separate implementation; it reuses the <code>HashMap</code> logic with zero overhead.</p>
+
+        <h2 id="extension-traits">Extension Traits</h2>
+
+        <p>One of the most common frustrations in programming is wanting to add a method to a type you do not control.</p>
+
+        <p>For example, <code>std::fs::File</code> is defined in the standard library. You cannot modify it. If you want a helper method <code>read_all_lines</code>, you might write a standalone function <code>read_all_lines(f: &amp;mut File)</code>. This works, but it breaks the method-call syntax (<code>f.read_all_lines()</code>) that makes Rust code fluid.</p>
+
+        <p>The Extension Trait pattern solves this.</p>
+
+        <h3 id="extension-pattern">The Pattern</h3>
+
+        <ol>
+            <li>Define a trait inside your crate.</li>
+            <li>Define the method signatures you want.</li>
+            <li>Implement the trait for the foreign type.</li>
+            <li>Users import your trait and gain the methods.</li>
+        </ol>
+
+        <p>Let us add a method <code>clamp</code> to <code>Option&lt;T&gt;</code>, which returns the value if it exists, or a default if it doesn't, but bounded within a range (a contrived example, but illustrative).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// 1. Define the trait
+pub trait OptionExt&lt;T&gt; {
+    fn clamp(self, min: T, max: T) -&gt; T;
+}
+
+// 2. Implement for the foreign type Option&lt;T&gt;
+// Note: T must be Ord to be clamped.
+impl&lt;T: Ord&gt; OptionExt&lt;T&gt; for Option&lt;T&gt; {
+    fn clamp(self, min: T, max: T) -&gt; T {
+        match self {
+            Some(v) =&gt; v.clamp(min, max),
+            None =&gt; min, // Default to min if None
+        }
+    }
+}
+
+// 3. Usage
+fn main() {
+    // Error: Method not found (unless trait is in scope)
+    // let x = Some(10).clamp(0, 5);
+
+    use crate::OptionExt; // Bring trait into scope
+
+    let x = Some(10).clamp(0, 5);
+    let y: Option&lt;i32&gt; = None;
+    let z = y.clamp(0, 5);
+
+    println!("x: {}, z: {}", x, z); // Prints x: 5, z: 0
+}</code></pre>
+
+        <h3 id="extension-naming">Naming Conventions</h3>
+
+        <p>The Rust community typically names these traits <code>TypeExt</code> (e.g., <code>OptionExt</code>, <code>ResultExt</code>, <code>FileExt</code>).</p>
+
+        <p>If you look at the documentation for <code>tokio</code>, you will see traits like <code>AsyncReadExt</code>. <code>AsyncRead</code> is the core trait defining the capability. <code>AsyncReadExt</code> is the extension trait that adds dozens of helper methods (<code>read_exact</code>, <code>read_to_end</code>, etc.) via a blanket implementation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Tokio style pattern
+pub trait AsyncRead { ... }
+
+pub trait AsyncReadExt: AsyncRead {
+    fn read_to_end(&amp;mut self, buf: &amp;mut Vec&lt;u8&gt;) { ... }
+}
+
+// Blanket impl adds extension methods to everyone implementing the core trait
+impl&lt;T: AsyncRead + ?Sized&gt; AsyncReadExt for T {}</code></pre>
+
+        <p>This separates the &quot;Contract&quot; (what you must implement) from the &quot;Utilities&quot; (what you get for free).</p>
+
+        <h2 id="sealed-traits">Sealed Traits</h2>
+
+        <p>Sometimes, you want to define a trait that is public (so users can use it in bounds), but you do not want downstream users to implement it.</p>
+
+        <p>Why?</p>
+
+        <ol>
+            <li><strong>Safety:</strong> The trait relies on unsafe invariants that you don't trust users to uphold.</li>
+            <li><strong>Future Proofing:</strong> You want to be able to add new methods to the trait without breaking downstream implementations (adding a method to a trait is a breaking change for implementors).</li>
+            <li><strong>Finite Set:</strong> The trait is intended to model a closed set of types (like the primitive integer types).</li>
+        </ol>
+
+        <p>The Sealed Trait pattern achieves this using visibility rules.</p>
+
+        <h3 id="sealed-mechanism">The Mechanism</h3>
+
+        <p>The trick is to add a supertrait that is effectively private or unnameable by the user.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Public module
+pub mod widget {
+    // Private module
+    mod private {
+        // Public trait, but inside a private module.
+        // Users cannot name `widget::private::Sealed`.
+        pub trait Sealed {}
+    }
+
+    // Public trait depends on the private Sealed trait
+    pub trait Widget: private::Sealed {
+        fn draw(&amp;self);
+    }
+
+    // We implement both for our types
+    pub struct Button;
+    impl private::Sealed for Button {}
+    impl Widget for Button {
+        fn draw(&self) { println!("Button"); }
+    }
+}</code></pre>
+
+        <p>Now, try to implement <code>Widget</code> from another crate:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use my_crate::widget::Widget;
+
+struct CustomButton;
+
+// Error: The trait `widget::private::Sealed` is not accessible in this module
+impl Widget for CustomButton {
+    fn draw(&self) {}
+}</code></pre>
+
+        <p>Because <code>Widget</code> requires <code>Sealed</code>, and <code>Sealed</code> is unnameable, no one outside the crate can implement <code>Widget</code>. They can use <code>Widget</code> as a bound (<code>fn render&lt;T: Widget&gt;(w: T)</code>), but they cannot extend the set of widgets.</p>
+
+        <h2 id="sql-builder-case-study">Case Study: A Type-Safe SQL Builder</h2>
+
+        <p>Let's combine ZSTs, Marker Traits, and Sealed Traits into a cohesive example: A SQL query builder that prevents invalid SQL states at compile time.</p>
+
+        <p>We want to enforce this sequence:</p>
+
+        <p><code>SELECT</code> -&gt; <code>FROM</code> -&gt; <code>WHERE</code> (Optional) -&gt; <code>BUILD</code></p>
+
+        <p>We do not want users to call <code>WHERE</code> before <code>FROM</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// 1. Define the State Markers (ZSTs)
+mod state {
+    // Sealed trait ensures users cannot create their own states
+    mod private {
+        pub trait Sealed {}
+    }
+
+    pub trait QueryState: private::Sealed {}
+
+    pub struct Start;
+    pub struct Select;
+    pub struct From;
+
+    impl private::Sealed for Start {}
+    impl private::Sealed for Select {}
+    impl private::Sealed for From {}
+
+    impl QueryState for Start {}
+    impl QueryState for Select {}
+    impl QueryState for From {}
+}
+
+use state::*;
+
+// 2. The Builder Struct
+struct QueryBuilder&lt;S: QueryState&gt; {
+    query: String,
+    state: std::marker::PhantomData&lt;S&gt;,
+}
+
+// 3. Methods for the Start State
+impl QueryBuilder&lt;Start&gt; {
+    fn new() -&gt; Self {
+        QueryBuilder {
+            query: String::new(),
+            state: std::marker::PhantomData,
+        }
+    }
+
+    fn select(mut self, fields: &amp;str) -&gt; QueryBuilder&lt;Select&gt; {
+        self.query.push_str("SELECT ");
+        self.query.push_str(fields);
+        QueryBuilder {
+            query: self.query,
+            state: std::marker::PhantomData,
+        }
+    }
+}
+
+// 4. Methods for the Select State
+impl QueryBuilder&lt;Select&gt; {
+    fn from(mut self, table: &amp;str) -&gt; QueryBuilder&lt;From&gt; {
+        self.query.push_str(" FROM ");
+        self.query.push_str(table);
+        QueryBuilder {
+            query: self.query,
+            state: std::marker::PhantomData,
+        }
+    }
+}
+
+// 5. Methods for the From State
+impl QueryBuilder&lt;From&gt; {
+    fn where_clause(mut self, condition: &amp;str) -&gt; QueryBuilder&lt;From&gt; {
+        self.query.push_str(" WHERE ");
+        self.query.push_str(condition);
+        self
+    }
+
+    fn build(self) -&gt; String {
+        self.query
+    }
+}
+
+fn main() {
+    // Valid Chain
+    let sql = QueryBuilder::new()
+        .select("*")
+        .from("users")
+        .where_clause("active = true")
+        .build();
+
+    println!("{}", sql);
+
+    // Invalid Chain - Compile Error!
+    // QueryBuilder::new().from("users");
+    // Error: no method named `from` found for struct `QueryBuilder&lt;Start&gt;`
+}</code></pre>
+
+        <p>This is the <strong>Typestate Pattern</strong>.</p>
+
+        <ol>
+            <li><strong>Sealed Traits:</strong> Users cannot create a <code>QueryBuilder&lt;MyRandomState&gt;</code>.</li>
+            <li><strong>ZSTs:</strong> <code>Start</code>, <code>Select</code>, <code>From</code> disappear at runtime.</li>
+            <li><strong>Specific Impls:</strong> <code>select()</code> is only defined on <code>QueryBuilder&lt;Start&gt;</code>. <code>from()</code> is only defined on <code>QueryBuilder&lt;Select&gt;</code>.</li>
+        </ol>
+
+        <p>This turns runtime logic errors (invalid SQL syntax) into compile-time type errors.</p>
+
+        <h2 id="common-pitfalls">Common Pitfalls and Best Practices</h2>
+
+        <h3 id="overusing-blanket">1. Overusing Blanket Implementations</h3>
+
+        <p>Be careful with <code>impl&lt;T&gt; MyTrait for T</code>. Once you add this, you can never add <code>impl MyTrait for ConcreteType</code> later (overlap). If you suspect you might need specific implementations in the future, avoid the catch-all blanket impl.</p>
+
+        <h3 id="extension-scope">2. Extension Trait Scope</h3>
+
+        <p>Remember that extension traits must be in scope. If you define a nice helper library, users might be confused why the methods aren't showing up.</p>
+
+        <p><strong>Best Practice:</strong> If your crate has a <code>prelude</code> module, export your extension traits there. Users can then use <code>my_crate::prelude::*;</code> to get everything.</p>
+
+        <h3 id="zst-construction">3. ZST Construction</h3>
+
+        <p>If using ZSTs as tokens, ensure they cannot be constructed by users if they represent privileged access.</p>
+
+        <ul>
+            <li><code>pub struct Token;</code> -&gt; Anyone can create <code>Token</code>.</li>
+            <li><code>pub struct Token(());</code> -&gt; Anyone can name the type, but cannot construct it (fields are private).</li>
+        </ul>
+
+        <h3 id="sealed-vs-enums">4. Sealed Traits vs Enums</h3>
+
+        <p>Sealed traits behave similarly to enums (a closed set of variants).</p>
+
+        <p>Use <strong>Enums</strong> when you need runtime polymorphism (matching on variants).</p>
+
+        <p>Use <strong>Sealed Traits</strong> when you need compile-time polymorphism (generics constraints) or when each &quot;variant&quot; needs different fields/methods.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>We have moved far beyond <code>impl Trait for Struct</code>.</p>
+
+        <ul>
+            <li><strong>Blanket Implementations</strong> allow us to write code that applies to the entire ecosystem of types, provided they meet our constraints.</li>
+            <li><strong>Marker Traits and ZSTs</strong> allow us to encode semantic information into the type system, creating zero-cost abstractions that enforce correctness at compile time.</li>
+            <li><strong>Extension Traits</strong> allow us to enhance foreign types, making our libraries feel integrated and native.</li>
+            <li><strong>Sealed Traits</strong> give us control over the &quot;Open/Closed Principle,&quot; allowing us to define public interfaces that are closed for extension.</li>
+        </ul>
+
+        <p>These patterns represent the transition from &quot;writing Rust code&quot; to &quot;designing Rust systems.&quot; You are no longer just instructing the machine; you are instructing the compiler how to verify your architecture.</p>
+
+        <p>In the next chapter, we will tackle the final frontier of the Trait System: Trait Objects and Dynamic Dispatch. We will explore how to erase types, the strict rules of Object Safety, and how to build flexible plugin architectures where the types aren't known until the program is running.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="09.traits-beyond-the-basics.html">← Chapter 9: Traits Beyond the Basics</a>
+        <a href="index.html">Index</a>
+        <a href="11.trait-objects-and-dynamic-dispatch.html">Chapter 11: Trait Objects and Dynamic Dispatch →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

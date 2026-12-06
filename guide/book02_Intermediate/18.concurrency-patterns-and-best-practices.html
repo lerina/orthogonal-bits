@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 18: Concurrency Patterns and Best Practices — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="17.synchronization-primitives-and-patterns.html">← Chapter 17: Synchronization Primitives and Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="19.unsafe-rust-and-ffi-in-concurrent-contexts.html">Chapter 19: Unsafe Rust and FFI in Concurrent Contexts →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 18: Concurrency Patterns and Best Practices</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#data-parallelism-rayon">Data Parallelism with Rayon</a>
+                    <ul>
+                        <li><a href="#rayon-model">The Rayon Model</a></li>
+                        <li><a href="#serial-to-parallel">From Serial to Parallel</a></li>
+                        <li><a href="#parallel-sort">Parallel Sort</a></li>
+                        <li><a href="#map-reduce">Map-Reduce</a></li>
+                        <li><a href="#when-not-rayon">When NOT to use Rayon</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#actor-model">The Actor Model</a>
+                    <ul>
+                        <li><a href="#implementing-actors">Implementing Actors in Rust</a></li>
+                        <li><a href="#id-generator-example">Example: A Global Unique ID Generator</a></li>
+                        <li><a href="#actor-analysis">Analysis of the Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#antipatterns">Common Concurrency Antipatterns</a>
+                    <ul>
+                        <li><a href="#mutex-monolith">1. The Mutex Monolith</a></li>
+                        <li><a href="#blocking-runtime">2. Blocking the Async Runtime</a></li>
+                        <li><a href="#dependent-locks">3. Deadlocks with Dependent Locks</a></li>
+                        <li><a href="#unbounded-channels">4. Unbounded Channels</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#testing-concurrent">Testing Concurrent Code</a>
+                    <ul>
+                        <li><a href="#loom">Loom: Permutation Testing</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent the last five chapters examining the raw materials of concurrency in Rust. We have used <code>std::thread</code> to spawn OS threads, <code>tokio::spawn</code> for lightweight tasks, <code>Arc</code> and <code>Mutex</code> for shared state, and Channels for message passing. We have even looked at the synchronization primitives like <code>Condvar</code> and <code>Barrier</code> that coordinate these moving parts.</p>
+
+        <p>However, writing concurrent code by manually stitching together mutexes and channels is like building a house by manually placing every brick. It is possible, but it is tedious, error-prone, and rarely the most efficient method.</p>
+
+        <p>In advanced Rust development, we aim to operate at a higher level of abstraction. We want to think about &quot;parallelizing this iterator&quot; rather than &quot;spawning four threads.&quot; We want to think about &quot;actors processing messages&quot; rather than &quot;locking and unlocking mutexes.&quot;</p>
+
+        <p>This chapter focuses on the architectural patterns and libraries that intermediate-to-advanced developers use to structure concurrent applications. We will explore Data Parallelism using the Rayon library, which brings functional programming elegance to parallel processing. We will investigate the Actor Model, a paradigm that encapsulates state and concurrency behind message-passing interfaces, and see how to implement it effectively. Finally, we will catalog the common anti-patterns that plague concurrent codebases and how to avoid them.</p>
+
+        <h2 id="data-parallelism-rayon">Data Parallelism with Rayon</h2>
+
+        <p>Data parallelism is a form of concurrency where the same operation is performed simultaneously on different elements of a dataset. If you have a vector of 1,000,000 images and you need to resize all of them, the operation on image #1 is independent of the operation on image #2. This is the &quot;embarrassingly parallel&quot; workload.</p>
+
+        <p>Attempting to solve this with <code>std::thread</code> is messy. You have to calculate split points, spawn threads, manage lifetimes, and collect results.</p>
+
+        <p><strong>Rayon</strong> is the de facto standard library for data parallelism in Rust. It introduces a new concept: <strong>Parallel Iterators</strong>.</p>
+
+        <h3 id="rayon-model">The Rayon Model</h3>
+
+        <p>Rayon uses a technique called <strong>Work Stealing</strong>. It creates a thread pool (typically matching the number of CPU cores). When you split a task, Rayon places the sub-tasks into a deque (double-ended queue) for the current thread. If other threads in the pool run out of work, they &quot;steal&quot; tasks from the back of your deque.</p>
+
+        <p>This load-balancing happens automatically. You do not worry about thread management; you worry about data transformation.</p>
+
+        <h3 id="serial-to-parallel">From Serial to Parallel</h3>
+
+        <p>Consider a CPU-intensive operation: calculating the sum of squares for a large vector.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn sum_of_squares(input: &amp;[i32]) -&gt; i32 {
+    input.iter()
+        .map(|&amp;x| x * x)
+        .sum()
+}</code></pre>
+
+        <p>To parallelize this with Rayon, you simply replace <code>iter()</code> with <code>par_iter()</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Cargo.toml: rayon = "1.8"
+use rayon::prelude::*;
+
+fn sum_of_squares_parallel(input: &amp;[i32]) -&gt; i32 {
+    input.par_iter()
+        .map(|&amp;x| x * x)
+        .sum()
+}</code></pre>
+
+        <p>That change, adding four characters, is often all it takes. Rayon handles splitting the slice, distributing chunks across threads, executing the map operation, and reducing, or summing, the results.</p>
+
+        <h3 id="parallel-sort">Parallel Sort</h3>
+
+        <p>Sorting is another classic candidate for parallelism. Rayon provides <code>par_sort</code> (stable) and <code>par_sort_unstable</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let mut data: Vec&lt;i32&gt; = (0..1_000_000).rev().collect();
+
+    // Serial Sort (Standard Library)
+    // data.sort();
+
+    // Parallel Sort (Rayon)
+    // This is significantly faster on multi-core systems for large datasets.
+    data.par_sort();
+}</code></pre>
+
+        <h3 id="map-reduce">Map-Reduce</h3>
+
+        <p>Rayon shines in Map-Reduce workflows.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Order {
+    id: u32,
+    items: Vec&lt;Item&gt;,
+}
+
+struct Item {
+    price: f64,
+    quantity: u32,
+}
+
+fn calculate_total_revenue(orders: &amp;[Order]) -&gt; f64 {
+    orders.par_iter()
+        .map(|order| {
+            // Inner computation (Map)
+            order.items.iter()
+                .map(|item| item.price * item.quantity as f64)
+                .sum::&lt;f64&gt;()
+        })
+        .sum() // Reduce
+}</code></pre>
+
+        <p>The beauty of this code is safety. Because <code>par_iter</code> takes an immutable reference <code>&amp;[Order]</code>, the compiler guarantees that no thread modifies the data while others read it. If you try to mutate inside the map closure without synchronization, it will fail to compile.</p>
+
+        <h3 id="when-not-rayon">When NOT to use Rayon</h3>
+
+        <p>Rayon is optimized for <strong>CPU-bound</strong> tasks.</p>
+
+        <ol>
+            <li><strong>I/O Blocking:</strong> Do not use Rayon for tasks that block on I/O (network requests, file reads). If a Rayon task blocks, it blocks one of the worker threads. If all threads block, the entire pool stalls. For I/O, use Tokio/Async.</li>
+            <li><strong>Small Data:</strong> Spawning tasks and coordinating threads has overhead. If your vector has 100 elements, the serial iterator is faster. Rayon has a sequential fallback for small inputs, but generally, use it for substantial workloads.</li>
+        </ol>
+
+        <h2 id="actor-model">The Actor Model</h2>
+
+        <p>The Actor Model is a conceptual framework for concurrency where &quot;Actors&quot; are the fundamental unit of computation.</p>
+
+        <ul>
+            <li>An Actor contains <strong>State</strong> (private, inaccessible to others).</li>
+            <li>An Actor has a <strong>Mailbox</strong> (a queue of messages).</li>
+            <li>Actors communicate <strong>only</strong> by sending messages.</li>
+            <li>Actors process messages <strong>sequentially</strong>.</li>
+        </ul>
+
+        <p>This model eliminates locks. Since an Actor processes one message at a time, it never needs a <code>Mutex</code> to protect its own state. It effectively serializes concurrent access.</p>
+
+        <h3 id="implementing-actors">Implementing Actors in Rust</h3>
+
+        <p>You can use frameworks like <code>actix</code> or <code>riker</code>, but understanding how to build a basic actor pattern using Tokio channels (<code>mpsc</code>) is essential for an intermediate developer. This &quot;lightweight actor&quot; pattern is ubiquitous in the Rust async ecosystem.</p>
+
+        <p><strong>The Structure:</strong></p>
+
+        <ol>
+            <li><strong>Struct:</strong> Holds the state.</li>
+            <li><strong>Run Loop:</strong> An async function that pulls from a channel and mutates state.</li>
+            <li><strong>Handle:</strong> A struct holding the <code>mpsc::Sender</code> to communicate with the actor.</li>
+        </ol>
+
+        <h3 id="id-generator-example">Example: A Global Unique ID Generator</h3>
+
+        <p>We want a system that generates unique IDs. It needs internal state (the counter).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::{mpsc, oneshot};
+
+// 1. The Message Type
+// Actors need to respond. We pass a oneshot::Sender back to the caller
+// so the actor can reply.
+enum IdMessage {
+    GetNext { responder: oneshot::Sender&lt;u64&gt; },
+}
+
+// 2. The Actor Implementation
+struct IdActor {
+    counter: u64,
+    receiver: mpsc::Receiver&lt;IdMessage&gt;,
+}
+
+impl IdActor {
+    fn new(receiver: mpsc::Receiver&lt;IdMessage&gt;) -&gt; Self {
+        Self {
+            counter: 0,
+            receiver,
+        }
+    }
+
+    async fn run(&amp;mut self) {
+        while let Some(msg) = self.receiver.recv().await {
+            match msg {
+                IdMessage::GetNext { responder } =&gt; {
+                    self.counter += 1;
+                    // Send the result back. Ignore errors if caller dropped.
+                    let _ = responder.send(self.counter);
+                }
+            }
+        }
+    }
+}
+
+// 3. The Public Handle
+// This struct is Clone and Send. It is the safe interface to the actor.
+#[derive(Clone)]
+pub struct IdGenerator {
+    sender: mpsc::Sender&lt;IdMessage&gt;,
+}
+
+impl IdGenerator {
+    pub fn new() -&gt; Self {
+        let (tx, rx) = mpsc::channel(32);
+        let mut actor = IdActor::new(rx);
+
+        // Spawn the actor's run loop in the background
+        tokio::spawn(async move {
+            actor.run().await;
+        });
+
+        Self { sender: tx }
+    }
+
+    pub async fn next_id(&amp;self) -&gt; Result&lt;u64, String&gt; {
+        let (resp_tx, resp_rx) = oneshot::channel();
+
+        // Send request to actor
+        self.sender.send(IdMessage::GetNext { responder: resp_tx })
+            .await
+            .map_err(|_| "Actor terminated".to_string())?;
+
+        // Wait for reply
+        resp_rx.await.map_err(|_| "Actor dropped response".to_string())
+    }
+}
+
+// Usage
+#[tokio::main]
+async fn main() {
+    let gen = IdGenerator::new();
+
+    let g1 = gen.clone();
+    let h1 = tokio::spawn(async move {
+        println!("Got ID: {}", g1.next_id().await.unwrap());
+    });
+
+    let g2 = gen.clone();
+    let h2 = tokio::spawn(async move {
+        println!("Got ID: {}", g2.next_id().await.unwrap());
+    });
+
+    let _ = tokio::join!(h1, h2);
+}</code></pre>
+
+        <h3 id="actor-analysis">Analysis of the Pattern</h3>
+
+        <ul>
+            <li><strong>Isolation:</strong> The <code>counter</code> is completely private to <code>IdActor</code>. No mutex is required because <code>run</code> processes messages one by one.</li>
+            <li><strong>Safety:</strong> The <code>IdGenerator</code> handle provides a type-safe API (<code>next_id</code>). The user doesn't know about channels or messages; they just call an async function.</li>
+            <li><strong>Backpressure:</strong> The <code>mpsc</code> channel is bounded (size 32). If the actor is overwhelmed, callers of <code>next_id</code> will wait, preventing system overload.</li>
+        </ul>
+
+        <p>This pattern scales exceptionally well. You can have thousands of these micro-actors running on Tokio.</p>
+
+        <h2 id="antipatterns">Common Concurrency Antipatterns</h2>
+
+        <p>Even with safe tools, you can write bad concurrent code. Here are the traps to avoid.</p>
+
+        <h3 id="mutex-monolith">1. The Mutex Monolith</h3>
+
+        <p><strong>The Pattern:</strong> Creating a single <code>Arc&lt;Mutex&lt;AppState&gt;&gt;</code> that holds everything: database connections, configuration, user caches, and metrics.</p>
+
+        <p><strong>The Problem:</strong> Contention. Every thread that needs to read a config value blocks the thread trying to write a metric. Your multi-threaded application effectively becomes single-threaded because everyone is waiting on the Big Lock.</p>
+
+        <p><strong>The Solution:</strong> Shard your state.</p>
+
+        <ul>
+            <li><code>Arc&lt;Config&gt;</code> (Read-only, no mutex needed or <code>RwLock</code>)</li>
+            <li><code>Arc&lt;DatabasePool&gt;</code> (Internal pooling logic)</li>
+            <li><code>Arc&lt;Mutex&lt;Metrics&gt;&gt;</code> (Separate lock)</li>
+        </ul>
+
+        <p>Split your data based on access patterns.</p>
+
+        <h3 id="blocking-runtime">2. Blocking the Async Runtime</h3>
+
+        <p><strong>The Pattern:</strong> Calling <code>std::thread::sleep</code> or performing heavy JSON serialization inside an <code>async fn</code>.</p>
+
+        <p><strong>The Problem:</strong> Async runtimes use a small number of threads (often equal to CPU cores). If you block one thread for 1 second, you might be stalling thousands of other tasks scheduled on that thread.</p>
+
+        <p><strong>The Solution:</strong></p>
+
+        <ul>
+            <li>Use <code>tokio::time::sleep</code> instead of <code>std::thread::sleep</code>.</li>
+            <li>Use <code>task::spawn_blocking</code> for CPU-heavy operations or synchronous I/O (<code>std::fs</code>).</li>
+        </ul>
+
+        <h3 id="dependent-locks">3. Deadlocks with Dependent Locks</h3>
+
+        <p><strong>The Pattern:</strong> Thread A holds Lock 1 and waits for Lock 2. Thread B holds Lock 2 and waits for Lock 1.</p>
+
+        <p><strong>The Problem:</strong> The application hangs forever.</p>
+
+        <p><strong>The Solution:</strong></p>
+
+        <ul>
+            <li><strong>Canonical Ordering:</strong> Always acquire locks in the same order (e.g., always Lock 1 then Lock 2).</li>
+            <li><strong>Minimize Scope:</strong> Hold locks for the shortest possible duration. Do not hold a lock while calling a function that might block or acquire another lock.</li>
+        </ul>
+
+        <h3 id="unbounded-channels">4. Unbounded Channels</h3>
+
+        <p><strong>The Pattern:</strong> Using <code>mpsc::unbounded_channel()</code> because &quot;I don't want my sender to block.&quot;</p>
+
+        <p><strong>The Problem:</strong> If the consumer is slower than the producer, the channel grows infinitely. Eventually, the process runs out of RAM and crashes (OOM).</p>
+
+        <p><strong>The Solution:</strong> Always use bounded channels in production. Handle the backpressure (wait or drop messages) explicitly.</p>
+
+        <h2 id="testing-concurrent">Testing Concurrent Code</h2>
+
+        <p>Testing concurrent code is notoriously difficult because bugs are often non-deterministic.</p>
+
+        <h3 id="loom">Loom: Permutation Testing</h3>
+
+        <p><code>loom</code> is a testing tool provided by the Tokio team. It explores many possible permutations of thread scheduling to find data races or violations of the memory model that <code>std::sync</code> might miss in a single test run.</p>
+
+        <p>Using <code>loom</code> requires replacing <code>std::sync</code> primitives with <code>loom::sync</code> primitives in your code (usually via conditional compilation <code>#[cfg(loom)]</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[test]
+fn test_concurrent_logic() {
+    loom::model(|| {
+        let v = loom::sync::Arc::new(loom::sync::Mutex::new(0));
+        let v1 = v.clone();
+
+        loom::thread::spawn(move || {
+            let mut num = v1.lock().unwrap();
+            *num += 1;
+        });
+
+        let mut num = v.lock().unwrap();
+        *num += 1;
+    });
+}</code></pre>
+
+        <p>Loom will run this closure thousands of times, tweaking the order of operations, atomic writes, and thread switches to prove correctness.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Concurrency in Rust is not just about raw threads. It is about architectural patterns.</p>
+
+        <ol>
+            <li><strong>Rayon:</strong> Use it for data parallelism (iterators, sorting, bulk processing). It is safe, fast, and easy.</li>
+            <li><strong>Actor Pattern:</strong> Use it to manage mutable state in async applications. It serializes access without explicit locks.</li>
+            <li><strong>Sharding:</strong> Avoid global locks. Break state into smaller, independent pieces.</li>
+            <li><strong>Backpressure:</strong> Always bound your queues and channels.</li>
+        </ol>
+
+        <p>By adopting these patterns, you move away from the low-level struggle of synchronization and toward designing systems that flow.</p>
+
+        <p>In the final chapter of Part IV, we will step outside the safety guarantees of standard Rust. We will look at <strong>Unsafe Rust and FFI</strong>, exploring how to interact with C libraries, how to implement low-level concurrency primitives manually, and the strict rules you must follow when you tell the compiler, &quot;Trust me.&quot;</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="17.synchronization-primitives-and-patterns.html">← Chapter 17: Synchronization Primitives and Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="19.unsafe-rust-and-ffi-in-concurrent-contexts.html">Chapter 19: Unsafe Rust and FFI in Concurrent Contexts →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix A: Quick Reference - Error Handling — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendices.html">← Appendices</a>
+        <a href="index.html">Index</a>
+        <a href="appendix-b-quick-reference-lifetime-syntax.html">Appendix B: Quick Reference - Lifetime Syntax →</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Appendix A: Quick Reference - Error Handling</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible appendix contents -->
+        <nav aria-label="Appendix contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Appendix Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#error-types-comparison">Error Types Comparison</a>
+                    <ul>
+                        <li><a href="#panic-mechanism">The Panic Mechanism (panic!)</a></li>
+                        <li><a href="#option-enum">The Option Enum (Option&lt;T&gt;)</a></li>
+                        <li><a href="#result-enum">The Result Enum (Result&lt;T, E&gt;)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#custom-error-checklist">Custom Error Implementation Checklist</a>
+                    <ul>
+                        <li><a href="#define-data-structure">1. Define the Data Structure</a></li>
+                        <li><a href="#implement-debug-display">2. Implement Debug and Display</a></li>
+                        <li><a href="#implement-error-trait">3. Implement the Error Trait</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#choosing-right-library">Choosing the Right Library</a>
+                    <ul>
+                        <li><a href="#thiserror">thiserror (For Libraries)</a></li>
+                        <li><a href="#anyhow">anyhow (For Applications)</a></li>
+                    </ul>
+                </li>
+                <li><a href="#error-handling-decision-tree">Error Handling Decision Tree</a></li>
+                <li>
+                    <a href="#common-combinator-patterns">Common Combinator Patterns</a>
+                    <ul>
+                        <li><a href="#option-to-result">Converting Option to Result</a></li>
+                        <li><a href="#transforming-success">Transforming Success Values</a></li>
+                        <li><a href="#chaining-fallible">Chaining Fallible Operations</a></li>
+                        <li><a href="#transpose">Swapping Layers (Transpose)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#performance-best-practices">Performance and Best Practices</a>
+                    <ul>
+                        <li><a href="#cost-allocation">The Cost of Allocation</a></li>
+                        <li><a href="#avoiding-unwrap">Avoiding unwrap() in Production</a></li>
+                        <li><a href="#error-alias">The Error Alias Pattern</a></li>
+                        <li><a href="#proper-from">Proper use of #[from]</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary-table">Summary Table: Error Handling Strategies</a></li>
+            </ul>
+        </nav>
+
+        <p>This appendix serves as a technical summary and decision guide for error handling in Rust. Use it as a condensed reference for the patterns explored in Part I.</p>
+
+        <h2 id="error-types-comparison">Error Types Comparison</h2>
+
+        <p>Rust provides three primary mechanisms for representing failure or absence. Choosing the correct one is fundamental to API design and system stability.</p>
+
+        <h3 id="panic-mechanism">The Panic Mechanism (panic!)</h3>
+
+        <p>Panics represent <strong>unrecoverable errors</strong>. A panic should be used when the program reaches a state that it cannot logically recover from or when a fundamental invariant is violated.</p>
+
+        <p><strong>Use panics for:</strong></p>
+
+        <ol>
+            <li>Logic bugs that indicate a flaw in the code (e.g. index out of bounds).</li>
+            <li>Violated assumptions in internal, private functions.</li>
+            <li>Situations where a resource is missing and the program cannot function at all (e.g. a required assets directory is deleted).</li>
+            <li>Prototype code where failure is unlikely and the immediate goal is demonstrating functionality.</li>
+        </ol>
+
+        <p><strong>Avoid panics in:</strong></p>
+
+        <ol>
+            <li>Public library code.</li>
+            <li>Logic that handles user input or network data.</li>
+            <li>Critical sections where the program must remain running (e.g. a web server worker).</li>
+        </ol>
+
+        <h3 id="option-enum">The Option Enum (Option&lt;T&gt;)</h3>
+
+        <p>Options represent the possible <strong>absence</strong> of a value. It is the type-safe alternative to null pointers.</p>
+
+        <p><strong>Use Option when:</strong></p>
+
+        <ol>
+            <li>A value is truly optional (e.g. a middle name field in a user profile).</li>
+            <li>A search or lookup might not find a result (e.g. finding a key in a map).</li>
+            <li>Representing a simple state that is either active or inactive without needing to explain why it is inactive.</li>
+        </ol>
+
+        <h3 id="result-enum">The Result Enum (Result&lt;T, E&gt;)</h3>
+
+        <p>Results represent <strong>recoverable failures</strong>. This is the workhorse of Rust systems.</p>
+
+        <p><strong>Use Result when:</strong></p>
+
+        <ol>
+            <li>An operation can fail due to external factors (I/O, network, disk).</li>
+            <li>You want to force the caller to acknowledge and handle the failure.</li>
+            <li>You need to provide context about <em>why</em> the operation failed (the type <code>E</code>).</li>
+        </ol>
+
+        <h2 id="custom-error-checklist">Custom Error Implementation Checklist</h2>
+
+        <p>When defining a custom error type in a library, ensure it satisfies the ecosystem requirements by following these steps.</p>
+
+        <h3 id="define-data-structure">1. Define the Data Structure</h3>
+
+        <p>Use an enum to represent distinct failure variants. This allows users to perform exhaustive pattern matching.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub enum DatabaseError {
+    ConnectionFailed(String),
+    QueryError { sql: String, reason: String },
+    NotFound,
+}</code></pre>
+
+        <h3 id="implement-debug-display">2. Implement Debug and Display</h3>
+
+        <p>Every error must be printable for programmers (<code>Debug</code>) and users (<code>Display</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fmt;
+
+impl fmt::Display for DatabaseError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            Self::ConnectionFailed(msg) =&gt; write!(f, "database connection failed: {}", msg),
+            Self::QueryError { sql, reason } =&gt; write!(f, "query '{}' failed: {}", sql, reason),
+            Self::NotFound =&gt; write!(f, "requested record not found"),
+        }
+    }
+}</code></pre>
+
+        <h3 id="implement-error-trait">3. Implement the Error Trait</h3>
+
+        <p>This allows your error to be used with trait objects and error reporting tools.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl std::error::Error for DatabaseError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn std::error::Error + 'static)&gt; {
+        // Return the underlying error if one exists
+        None
+    }
+}</code></pre>
+
+        <h2 id="choosing-right-library">Choosing the Right Library</h2>
+
+        <p>The Rust community uses two primary crates to simplify the boilerplate of error handling.</p>
+
+        <h3 id="thiserror">thiserror (For Libraries)</h3>
+
+        <p>Use <code>thiserror</code> when you are building a crate that others will consume. It provides a procedural macro to generate the <code>Display</code>, <code>Error</code>, and <code>From</code> implementations while keeping your error type as a standard enum.</p>
+
+        <p><strong>Key Features:</strong></p>
+
+        <ol>
+            <li>Transparent to the consumer (no new types introduced in the public API).</li>
+            <li>Attributes for easy formatting: <code>#[error("...")]</code>.</li>
+            <li>Automatic source tracking: <code>#[source]</code>.</li>
+            <li>Automatic conversion: <code>#[from]</code>.</li>
+        </ol>
+
+        <h3 id="anyhow">anyhow (For Applications)</h3>
+
+        <p>Use <code>anyhow</code> when you are building a final binary (a CLI tool, a web service). It provides a flexible, type-erased error type that makes it easy to add context and propagate errors from many different libraries.</p>
+
+        <p><strong>Key Features:</strong></p>
+
+        <ol>
+            <li><code>anyhow::Result&lt;T&gt;</code> replaces verbose signatures.</li>
+            <li><code>context</code> and <code>with_context</code> for adding human-readable stack traces.</li>
+            <li>Automatic capture of backtraces.</li>
+            <li>Easy ad-hoc error creation with the <code>anyhow!</code> macro.</li>
+        </ol>
+
+        <h2 id="error-handling-decision-tree">Error Handling Decision Tree</h2>
+
+        <p>Follow this logic when architecting your failure paths.</p>
+
+        <ol>
+            <li><strong>Is the failure a result of a bug in the code?</strong>
+                <ul>
+                    <li>Yes: Use <code>panic!</code>, <code>unwrap()</code>, or <code>expect()</code>.</li>
+                    <li>No: Proceed to step 2.</li>
+                </ul>
+            </li>
+            <li><strong>Is the caller likely to do something useful with the error information?</strong>
+                <ul>
+                    <li>Yes: Return a structured <code>Result&lt;T, MyErrorEnum&gt;</code>.</li>
+                    <li>No: Proceed to step 3.</li>
+                </ul>
+            </li>
+            <li><strong>Are you writing an application or a library?</strong>
+                <ul>
+                    <li>Library: Define a custom error type (optionally using <code>thiserror</code>).</li>
+                    <li>Application: Use <code>anyhow::Result&lt;T&gt;</code> and attach context.</li>
+                </ul>
+            </li>
+            <li><strong>Does the failure represent a &quot;not found&quot; condition that is expected in normal flow?</strong>
+                <ul>
+                    <li>Yes: Return <code>Option&lt;T&gt;</code>.</li>
+                    <li>No: Return <code>Result&lt;T, E&gt;</code>.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2 id="common-combinator-patterns">Common Combinator Patterns</h2>
+
+        <p>Intermediate developers should favor combinators over explicit <code>match</code> blocks for simple transformations.</p>
+
+        <h3 id="option-to-result">Converting Option to Result</h3>
+
+        <p>Use <code>ok_or</code> or <code>ok_or_else</code> when an absent value should be treated as an error condition.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let user = find_user(id).ok_or(AppError::UserNotFound)?;</code></pre>
+
+        <h3 id="transforming-success">Transforming Success Values</h3>
+
+        <p>Use <code>map</code> to apply a function to the success case while passing the error through.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_user_id(name: &amp;str) -&gt; Result&lt;u32, Error&gt; {
+    fetch_user(name).map(|user| user.id)
+}</code></pre>
+
+        <h3 id="chaining-fallible">Chaining Fallible Operations</h3>
+
+        <p>Use <code>and_then</code> (also known as <code>flat_map</code>) to chain operations where the second operation also returns a <code>Result</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fetch_user(name)
+    .and_then(|user| fetch_permissions(user.id))
+    .and_then(|perms| validate_access(perms))</code></pre>
+
+        <h3 id="transpose">Swapping Layers (Transpose)</h3>
+
+        <p>Use <code>transpose</code> when you have an <code>Option&lt;Result&lt;T, E&gt;&gt;</code> but your function needs to return a <code>Result&lt;Option&lt;T&gt;, E&gt;</code> so it can use the <code>?</code> operator.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process(input: Option&lt;&amp;str&gt;) -&gt; Result&lt;(), Error&gt; {
+    // input.map(...) returns Option&lt;Result&lt;String, Error&gt;&gt;
+    let content = input.map(read_file).transpose()?;
+    // content is now Option&lt;String&gt;
+    Ok(())
+}</code></pre>
+
+        <h2 id="performance-best-practices">Performance and Best Practices</h2>
+
+        <h3 id="cost-allocation">The Cost of Allocation</h3>
+
+        <p><code>anyhow::Error</code> and <code>Box&lt;dyn Error&gt;</code> involve a heap allocation. In high-frequency loops where errors are expected as part of normal flow (e.g. a parser that frequently fails and retries), avoid type-erased errors. Use small enums that fit on the stack.</p>
+
+        <h3 id="avoiding-unwrap">Avoiding unwrap() in Production</h3>
+
+        <p>The use of <code>unwrap()</code> should be reserved for cases where you can prove to yourself that failure is impossible, but you cannot prove it to the compiler. In all other cases, use <code>expect("description of why this should never fail")</code>. This provides better diagnostics when your assumptions are proven wrong.</p>
+
+        <h3 id="error-alias">The Error Alias Pattern</h3>
+
+        <p>If your module returns the same error type across many functions, define a type alias to reduce noise.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub type Result&lt;T&gt; = std::result::Result&lt;T, MyCustomError&gt;;
+
+pub fn step_one() -&gt; Result&lt;()&gt; { ... }
+pub fn step_two() -&gt; Result&lt;i32&gt; { ... }</code></pre>
+
+        <h3 id="proper-from">Proper use of #[from]</h3>
+
+        <p>Only use <code>#[from]</code> in <code>thiserror</code> for error types that are internal to your crate. If you implement <code>From</code> for a foreign library error (like <code>serde_json::Error</code>), you make that library part of your public API. If you change your JSON library later, you will break all users of your library. In public APIs, map foreign errors to your own variants manually using <code>map_err</code>.</p>
+
+        <h2 id="summary-table">Summary Table: Error Handling Strategies</h2>
+
+        <ol>
+            <li><strong>Strategy:</strong> Explicit Enums
+                <ul>
+                    <li>Context: Libraries.</li>
+                    <li>Tool: <code>thiserror</code>.</li>
+                    <li>Advantage: High precision, callers can match on variants.</li>
+                </ul>
+            </li>
+            <li><strong>Strategy:</strong> Type Erasure
+                <ul>
+                    <li>Context: Applications / Top-level handlers.</li>
+                    <li>Tool: <code>anyhow</code> or <code>Box&lt;dyn Error&gt;</code>.</li>
+                    <li>Advantage: Extreme ergonomics, easy propagation of disparate types.</li>
+                </ul>
+            </li>
+            <li><strong>Strategy:</strong> Boolean Logic / Presence
+                <ul>
+                    <li>Context: Internal utilities / Optional fields.</li>
+                    <li>Tool: <code>Option&lt;T&gt;</code>.</li>
+                    <li>Advantage: Zero-cost abstraction, lightweight.</li>
+                </ul>
+            </li>
+            <li><strong>Strategy:</strong> Immediate Termination
+                <ul>
+                    <li>Context: Invariants / Logic bugs / Unrecoverable environment failure.</li>
+                    <li>Tool: <code>panic!</code>.</li>
+                    <li>Advantage: Fails fast, prevents data corruption.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <p>By adhering to these patterns, you ensure that your Rust code is not just &quot;safe&quot; in terms of memory, but &quot;safe&quot; in terms of logical robustness and operational clarity. Error handling is the difference between a system that crashes silently and a system that explains exactly why it cannot continue.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendices.html">← Appendices</a>
+        <a href="index.html">Index</a>
+        <a href="appendix-b-quick-reference-lifetime-syntax.html">Appendix B: Quick Reference - Lifetime Syntax →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Appendix Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

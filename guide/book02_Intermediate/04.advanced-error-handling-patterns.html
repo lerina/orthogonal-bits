@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 4: Advanced Error Handling Patterns — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="03.error-handling-libraries-and-ecosystem.html">← Chapter 3: Error Handling Libraries and Ecosystem</a>
+        <a href="index.html">Index</a>
+        <a href="II.mastering-lifetimes.html">Part II: Mastering Lifetimes →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 4: Advanced Error Handling Patterns</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#fallible-iterators">Fallible Iterators and Collecting Results</a>
+                    <ul>
+                        <li><a href="#all-or-nothing">The All-or-Nothing Pattern</a></li>
+                        <li><a href="#best-effort">The Best-Effort Pattern (Filtering Errors)</a></li>
+                        <li><a href="#partition-pattern">The Partition Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#retry-logic">Retry Logic and Error Recovery</a>
+                    <ul>
+                        <li><a href="#naive-loop">The Naive Loop</a></li>
+                        <li><a href="#exponential-backoff">Exponential Backoff</a></li>
+                        <li><a href="#determining-retryability">Determining Retryability</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#multiple-error-types">Multiple Error Types in One Function</a>
+                    <ul>
+                        <li><a href="#semantic-wrapper">The Semantic Wrapper (Best Practice)</a></li>
+                        <li><a href="#box-dyn-approach">The Box&lt;dyn Error&gt; Approach (Prototyping)</a></li>
+                        <li><a href="#nested-result-antipattern">The Nested Result Anti-Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#advanced-combinators">Advanced Control Flow: Combinators</a>
+                    <ul>
+                        <li><a href="#ok-or">ok_or and ok_or_else</a></li>
+                        <li><a href="#transpose">transpose</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#testing-error-conditions">Testing Error Conditions</a>
+                    <ul>
+                        <li><a href="#should-panic">The should_panic Attribute</a></li>
+                        <li><a href="#testing-result-types">Testing Result Types</a></li>
+                        <li><a href="#asserting-specific-errors">Asserting on Specific Errors</a></li>
+                        <li><a href="#mocking-failures">Mocking Failures</a></li>
+                    </ul>
+                </li>
+                <li><a href="#conclusion-part-i">Conclusion to Part I</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent the previous three chapters building the foundation of error handling in Rust. We have dissected the <code>Result</code> type, built custom error enums that implement <code>std::error::Error</code>, and explored the ecosystem tools <code>thiserror</code> and <code>anyhow</code> that reduce boilerplate. You now have the tools to define and propagate errors correctly.</p>
+
+        <p>However, knowing how to define an error is different from knowing how to handle it in a complex control flow. Real-world applications do not simply propagate errors up the stack linearly. They process lists of items where some might fail and others succeed. They retry transient network glitches. They juggle multiple different error types within a single logic block. They need to verify that failure conditions trigger specific responses.</p>
+
+        <p>This chapter moves beyond the mechanics of the type system and focuses on architectural patterns. We will explore how to manage fallible operations over collections, how to implement robust retry logic with exponential backoff, how to compose functions with disparate error types, and how to rigorously test your error handling paths. These are the patterns that distinguish a fragile script from a resilient system.</p>
+
+        <h2 id="fallible-iterators">Fallible Iterators and Collecting Results</h2>
+
+        <p>One of the most common tasks in systems programming is applying an operation to a list of items. You might need to read a list of files, parse a list of strings, or make a series of network requests. In a language like Python or Java, you might use a loop with a try-catch block. In Rust, we lean heavily on iterators.</p>
+
+        <p>When you map a fallible function over an iterator, you change the shape of your data.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let strings = vec!["42", "99", "invalid", "7"];
+let numbers = strings
+    .iter()
+    .map(|s| s.parse::&lt;i32&gt;())
+    .collect::&lt;Vec&lt;Result&lt;i32, std::num::ParseIntError&gt;&gt;&gt;();</code></pre>
+
+        <p>Here, <code>numbers</code> is a <code>Vec&lt;Result&lt;i32, ParseIntError&gt;&gt;</code>. This is often not what you want. You usually want one of two outcomes:</p>
+
+        <ol>
+            <li><strong>All-or-Nothing:</strong> If everything succeeds, give me a <code>Vec&lt;i32&gt;</code>. If any item fails, give me the first error.</li>
+            <li><strong>Best-Effort:</strong> Give me all the successful <code>i32</code>s and log the errors.</li>
+            <li><strong>Partition:</strong> Give me two lists, one with successes and one with failures.</li>
+        </ol>
+
+        <h3 id="all-or-nothing">The All-or-Nothing Pattern</h3>
+
+        <p>Rust provides a convenient implementation of <code>FromIterator</code> for <code>Result</code>. Most intermediate developers know <code>collect()</code> turns an <code>Iterator&lt;Item=T&gt;</code> into a <code>Vec&lt;T&gt;</code>. Fewer realize that <code>collect()</code> can turn an <code>Iterator&lt;Item=Result&lt;T, E&gt;&gt;</code> into a <code>Result&lt;Vec&lt;T&gt;, E&gt;</code>.</p>
+
+        <p>This acts as a &quot;short-circuiting&quot; collector. It iterates through the results. If it encounters an <code>Ok(v)</code>, it adds <code>v</code> to the internal buffer. If it encounters an <code>Err(e)</code>, it stops immediately, discards the accumulated successes, and returns <code>Err(e)</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::num::ParseIntError;
+
+fn parse_all(strings: Vec&lt;&amp;str&gt;) -&gt; Result&lt;Vec&lt;i32&gt;, ParseIntError&gt; {
+    strings
+        .into_iter()
+        .map(|s| s.parse::&lt;i32&gt;())
+        .collect()
+}
+
+fn main() {
+    let good = vec!["1", "2", "3"];
+    let bad = vec!["1", "two", "3"];
+
+    println!("{:?}", parse_all(good)); // Ok([1, 2, 3])
+    println!("{:?}", parse_all(bad)); // Err(ParseIntError { kind: InvalidDigit })
+}</code></pre>
+
+        <p>This pattern is extremely efficient. It does not allocate the full vector if an error occurs early in the sequence. It is the idiomatic way to enforce strict correctness on a batch of operations.</p>
+
+        <h3 id="best-effort">The Best-Effort Pattern (Filtering Errors)</h3>
+
+        <p>Sometimes, a single failure should not abort the entire batch. If you are processing a thousand log files and one is corrupted, you likely want to skip the corrupted file and continue processing the others.</p>
+
+        <p>The <code>filter_map</code> adapter is often used here, but using it directly on <code>Result</code> requires converting the <code>Result</code> to an <code>Option</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn parse_valid_only(strings: Vec&lt;&amp;str&gt;) -&gt; Vec&lt;i32&gt; {
+    strings
+        .into_iter()
+        .map(|s| s.parse::&lt;i32&gt;())
+        .filter_map(|r| r.ok()) // Converts Ok(v) -&gt; Some(v), Err(_) -&gt; None
+        .collect()
+}</code></pre>
+
+        <p>The downside of this approach is that errors are silently swallowed. In a production system, silent failure is dangerous. You typically want to log the error before discarding it. You can achieve this with a standard <code>map</code> before the filter, or by using <code>inspect</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn parse_and_log(strings: Vec&lt;&amp;str&gt;) -&gt; Vec&lt;i32&gt; {
+    strings
+        .into_iter()
+        .map(|s| s.parse::&lt;i32&gt;())
+        .filter_map(|r| {
+            match r {
+                Ok(v) =&gt; Some(v),
+                Err(e) =&gt; {
+                    eprintln!("Parsing failed: {}", e);
+                    None
+                }
+            }
+        })
+        .collect()
+}</code></pre>
+
+        <p>This pattern allows the pipeline to continue flowing despite individual item failures.</p>
+
+        <h3 id="partition-pattern">The Partition Pattern</h3>
+
+        <p>If you need to keep the errors for reporting (e.g., returning a &quot;batch processing report&quot; to the user), you should not discard them. You want to separate the stream into two collections.</p>
+
+        <p>While <code>Iterator::partition</code> exists, it requires a predicate that returns <code>bool</code>. It does not unwrap the <code>Result</code>. To split <code>Vec&lt;Result&lt;T, E&gt;&gt;</code> into <code>Vec&lt;T&gt;</code> and <code>Vec&lt;E&gt;</code>, we usually iterate manually or use <code>partition_map</code> from the <code>itertools</code> crate. Since we are focusing on the standard library, let us look at the manual accumulation approach, which is often more readable than complex iterator chains.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct BatchResult {
+    successes: Vec&lt;i32&gt;,
+    failures: Vec&lt;String&gt;,
+}
+
+fn process_batch(strings: Vec&lt;&amp;str&gt;) -&gt; BatchResult {
+    let mut successes = Vec::new();
+    let mut failures = Vec::new();
+
+    for s in strings {
+        match s.parse::&lt;i32&gt;() {
+            Ok(n) =&gt; successes.push(n),
+            Err(_) =&gt; failures.push(s.to_string()),
+        }
+    }
+
+    BatchResult { successes, failures }
+}</code></pre>
+
+        <p>This is imperative code, but it is clear, efficient, and correct. Do not feel pressured to force everything into a functional iterator chain if a <code>for</code> loop expresses the logic more simply.</p>
+
+        <h2 id="retry-logic">Retry Logic and Error Recovery</h2>
+
+        <p>Network requests, database queries, and file locks are subject to transient failures. A &quot;transient&quot; failure is one that might succeed if you simply try again. A &quot;permanent&quot; failure (like a 404 Not Found or a syntax error) will never succeed no matter how many times you retry.</p>
+
+        <p>Implementing retry logic requires distinguishing between these two types of errors and managing the timing of retries to avoid overwhelming the system.</p>
+
+        <h3 id="naive-loop">The Naive Loop</h3>
+
+        <p>The simplest form of retry is a loop with a counter.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn unstable_operation() -&gt; Result&lt;(), &amp;'static str&gt; {
+    // 50/50 chance of failure
+    if rand::random() {
+        Ok(())
+    } else {
+        Err("transient failure")
+    }
+}
+
+fn retry_simple(max_attempts: u32) -&gt; Result&lt;(), &amp;'static str&gt; {
+    let mut attempts = 0;
+    loop {
+        attempts += 1;
+        match unstable_operation() {
+            Ok(_) =&gt; return Ok(()),
+            Err(e) =&gt; {
+                if attempts &gt;= max_attempts {
+                    return Err(e);
+                }
+                eprintln!("Attempt {} failed, retrying...", attempts);
+            }
+        }
+    }
+}</code></pre>
+
+        <p>This works, but it has a major flaw: it retries immediately. If the server is overloaded, hitting it again instantly only makes the problem worse. This is known as a &quot;thundering herd&quot; problem in distributed systems.</p>
+
+        <h3 id="exponential-backoff">Exponential Backoff</h3>
+
+        <p>Standard practice for retries is &quot;Exponential Backoff&quot;. You wait for a short time, then a longer time, increasing exponentially.</p>
+
+        <ul>
+            <li>Attempt 1 failed: Wait 100ms</li>
+            <li>Attempt 2 failed: Wait 200ms</li>
+            <li>Attempt 3 failed: Wait 400ms</li>
+        </ul>
+
+        <p>Let us implement a reusable retry function that handles backoff.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::thread;
+use std::time::Duration;
+
+fn retry_with_backoff&lt;F, T, E&gt;(
+    mut operation: F,
+    max_attempts: u32,
+    base_delay: Duration
+) -&gt; Result&lt;T, E&gt;
+where
+    F: FnMut() -&gt; Result&lt;T, E&gt;,
+    E: std::fmt::Display, // Assuming we want to log errors
+{
+    let mut attempts = 0;
+    let mut delay = base_delay;
+
+    loop {
+        attempts += 1;
+        match operation() {
+            Ok(value) =&gt; return Ok(value),
+            Err(e) =&gt; {
+                if attempts &gt;= max_attempts {
+                    return Err(e);
+                }
+
+                eprintln!("Attempt {} failed: {}. Retrying in {:?}...", attempts, e, delay);
+                thread::sleep(delay);
+
+                // Increase delay, capping at some reasonable max (e.g., 10 seconds)
+                delay = std::cmp::min(delay * 2, Duration::from_secs(10));
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>Note on Jitter:</strong> In high-scale distributed systems, pure exponential backoff can still cause synchronization issues, where many clients retry at the exact same moment. To mitigate this, we add &quot;jitter,&quot; which introduces randomness to the wait time. Instead of waiting exactly 200 ms, the system waits for a randomized duration, such as between 150 ms and 250 ms.</p>
+
+        <h3 id="determining-retryability">Determining Retryability</h3>
+
+        <p>Not all errors should be retried. If <code>unstable_operation</code> returns an error indicating &quot;Invalid Credentials&quot;, retrying is pointless and might get the account locked.</p>
+
+        <p>To handle this, we can introduce a trait or a closure that classifies errors.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum RetryAction {
+    Retry,
+    Abort,
+}
+
+fn robust_retry&lt;F, T, E, C&gt;(
+    mut operation: F,
+    mut classifier: C,
+    max_attempts: u32,
+) -&gt; Result&lt;T, E&gt;
+where
+    F: FnMut() -&gt; Result&lt;T, E&gt;,
+    C: FnMut(&amp;E) -&gt; RetryAction,
+{
+    let mut attempts = 0;
+
+    loop {
+        attempts += 1;
+        match operation() {
+            Ok(v) =&gt; return Ok(v),
+            Err(e) =&gt; {
+                if attempts &gt;= max_attempts {
+                    return Err(e);
+                }
+
+                match classifier(&amp;e) {
+                    RetryAction::Retry =&gt; {
+                        // perform wait logic here
+                        thread::sleep(Duration::from_millis(100));
+                    }
+                    RetryAction::Abort =&gt; return Err(e),
+                }
+            }
+        }
+    }
+}</code></pre>
+
+        <p>Using this pattern, the caller can decide which errors are transient.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>robust_retry(
+    || make_request(),
+    |err| match err {
+        ReqError::Timeout | ReqError::Server500 =&gt; RetryAction::Retry,
+        ReqError::NotFound | ReqError::Unauthorized =&gt; RetryAction::Abort,
+    },
+    3
+)</code></pre>
+
+        <h2 id="multiple-error-types">Multiple Error Types in One Function</h2>
+
+        <p>In complex functions, you often interact with multiple subsystems. You might read a config file (<code>std::io::Error</code>), parse an integer (<code>std::num::ParseIntError</code>), and decode some JSON (<code>serde_json::Error</code>).</p>
+
+        <p>The function signature can only return one error type. As discussed in previous chapters, you have three main strategies. Now we will look at how to choose the right one based on the semantic meaning of the function.</p>
+
+        <h3 id="semantic-wrapper">The Semantic Wrapper (Best Practice)</h3>
+
+        <p>The goal is not just to make the code compile; it is to tell a story to the caller. If your function is <code>load_server_config()</code>, the caller does not care that <code>serde</code> failed or that <code>fs</code> failed. They care that the configuration failed to load.</p>
+
+        <p>You should wrap disparate errors into a single, cohesive enum that represents the failures of that specific operation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use thiserror::Error;
+
+#[derive(Debug, Error)]
+enum LoadConfigError {
+    #[error("Could not locate config file")]
+    Locate(#[source] std::io::Error),
+
+    #[error("Config file is corrupted")]
+    Parse(#[source] serde_json::Error),
+
+    #[error("Invalid port number in config")]
+    Validation(#[source] std::num::ParseIntError),
+}
+
+fn load_server_config() -&gt; Result&lt;ServerConfig, LoadConfigError&gt; {
+    let data = std::fs::read_to_string("config.json")
+        .map_err(LoadConfigError::Locate)?; // Explicit mapping
+
+    let config: RawConfig = serde_json::from_str(&amp;data)
+        .map_err(LoadConfigError::Parse)?; // Explicit mapping
+
+    let port = config.port_str.parse()
+        .map_err(LoadConfigError::Validation)?; // Explicit mapping
+
+    Ok(ServerConfig { port })
+}</code></pre>
+
+        <p>Notice that we did not use <code>#[from]</code> in the <code>thiserror</code> definition. If we used <code>#[from]</code>, we would be relying on implicit conversion. By using explicit <code>map_err</code>, we assign semantic meaning to the error. An <code>io::Error</code> becomes a &quot;Location&quot; error. A <code>serde</code> error becomes a &quot;Corruption&quot; error. This adds value. The error type is now strictly typed to the domain of &quot;Loading Configuration&quot;.</p>
+
+        <h3 id="box-dyn-approach">The Box&lt;dyn Error&gt; Approach (Prototyping)</h3>
+
+        <p>If you are writing a script or a test utility, defining the enum above is tedious. You can use trait objects to type-erase the error.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn quick_task() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let _ = std::fs::read_to_string("file.txt")?;
+    let _ = "nan".parse::&lt;u32&gt;()?;
+    Ok(())
+}</code></pre>
+
+        <p>This works because both error types implement <code>std::error::Error</code>. The downside is that the caller cannot match on the error type easily. They can only display it.</p>
+
+        <h3 id="nested-result-antipattern">The Nested Result Anti-Pattern</h3>
+
+        <p>Beginners sometimes try to avoid defining a new error type by nesting Results or using tuples.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Do not do this
+fn bad_design() -&gt; Result&lt;(), Result&lt;std::io::Error, std::num::ParseIntError&gt;&gt; { ... }</code></pre>
+
+        <p>This signature leaks implementation details and is impossible to read. If you find yourself doing this, stop and define an enum or use <code>anyhow</code>.</p>
+
+        <h2 id="advanced-combinators">Advanced Control Flow: Combinators</h2>
+
+        <p>Error handling often involves &quot;impedance matching&quot; between types like <code>Option</code> and <code>Result</code>. Rust provides a suite of combinators to convert between these states fluidly.</p>
+
+        <h3 id="ok-or">ok_or and ok_or_else</h3>
+
+        <p>These convert <code>Option&lt;T&gt;</code> to <code>Result&lt;T, E&gt;</code>. Use this when a <code>None</code> represents an error condition.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let config = read_config(); // Returns Option&lt;Config&gt;
+let valid_config = config.ok_or("Config missing")?;</code></pre>
+
+        <h3 id="transpose">transpose</h3>
+
+        <p><code>transpose</code> is a powerful tool for swapping the layers of <code>Option</code> and <code>Result</code>.</p>
+
+        <p><strong>Scenario:</strong> You have an <code>Option&lt;Result&lt;T, E&gt;&gt;</code>, but you want a <code>Result&lt;Option&lt;T&gt;, E&gt;</code>.</p>
+
+        <p><strong>Why?</strong> Because <code>?</code> works on <code>Result</code>, not <code>Option</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process_optional_file(path: Option&lt;&amp;str&gt;) -&gt; Result&lt;Option&lt;String&gt;, std::io::Error&gt; {
+    // path is Option&lt;&amp;str&gt;
+    // path.map(fs::read_to_string) returns Option&lt;Result&lt;String, io::Error&gt;&gt;
+
+    let content = path.map(std::fs::read_to_string).transpose()?;
+
+    // content is now Option&lt;String&gt;.
+    // If path was None, content is None.
+    // If path was Some and read succeeded, content is Some(String).
+    // If path was Some and read failed, the function returned Err(io::Error) early.
+
+    Ok(content)
+}</code></pre>
+
+        <p>Without <code>transpose</code>, you would have to write a verbose <code>match</code> statement.</p>
+
+        <h2 id="testing-error-conditions">Testing Error Conditions</h2>
+
+        <p>Writing tests for the &quot;happy path&quot; is easy. You verify the output matches expectation. But for robust software, you must also test the &quot;sad path.&quot; You need to verify that your code fails when it is supposed to, and that it fails in the correct way.</p>
+
+        <h3 id="should-panic">The should_panic Attribute</h3>
+
+        <p>For unrecoverable errors (panics), Rust provides the <code>#[should_panic]</code> attribute.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[test]
+#[should_panic(expected = "division by zero")]
+fn test_divide_by_zero() {
+    divide(10, 0);
+}</code></pre>
+
+        <p>This is useful for verifying assertions, but most of your library code should return <code>Result</code>, not panic.</p>
+
+        <h3 id="testing-result-types">Testing Result Types</h3>
+
+        <p>When testing functions that return <code>Result</code>, your test function itself should usually return <code>Result&lt;(), E&gt;</code>. This allows you to use <code>?</code> inside the test.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[test]
+fn test_happy_path() -&gt; Result&lt;(), MyError&gt; {
+    let val = function_that_might_fail()?;
+    assert_eq!(val, 10);
+    Ok(())
+}</code></pre>
+
+        <p>If <code>function_that_might_fail</code> returns <code>Err</code>, the test fails and prints the error.</p>
+
+        <h3 id="asserting-specific-errors">Asserting on Specific Errors</h3>
+
+        <p>To test that a function returns a specific kind of error, you cannot simply use <code>assert_eq!</code> unless your error type implements <code>PartialEq</code> (which <code>std::error::Error</code> types usually do not).</p>
+
+        <p>Instead, use <code>matches!</code> or <code>unwrap_err()</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::io;
+
+fn file_opener(path: &amp;str) -&gt; Result&lt;String, io::Error&gt; {
+    std::fs::read_to_string(path)
+}
+
+#[test]
+fn test_file_missing() {
+    let result = file_opener("non_existent_file.txt");
+
+    // Assert that it is an error
+    assert!(result.is_err());
+
+    let error = result.unwrap_err();
+
+    // Assert on the specific ErrorKind
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+}</code></pre>
+
+        <p>For custom enums, <code>matches!</code> is succinct.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug)]
+enum BankError {
+    InsufficientFunds,
+    AccountLocked,
+}
+
+fn withdraw() -&gt; Result&lt;(), BankError&gt; {
+    Err(BankError::AccountLocked)
+}
+
+#[test]
+fn test_account_locked() {
+    let result = withdraw();
+    assert!(matches!(result, Err(BankError::AccountLocked)));
+}</code></pre>
+
+        <h3 id="mocking-failures">Mocking Failures</h3>
+
+        <p>To test error handling logic (like retries), you often need to inject failures artificially. You cannot rely on the actual network being down.</p>
+
+        <p>This typically involves designing your code to accept traits rather than concrete types, allowing you to pass in a &quot;Mock&quot; implementation that returns <code>Err</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait DataProvider {
+    fn fetch(&amp;self) -&gt; Result&lt;String, &amp;'static str&gt;;
+}
+
+struct MockProvider {
+    fails_times: std::cell::RefCell&lt;u32&gt;,
+}
+
+impl DataProvider for MockProvider {
+    fn fetch(&amp;self) -&gt; Result&lt;String, &amp;'static str&gt; {
+        let mut fails = self.fails_times.borrow_mut();
+        if *fails &gt; 0 {
+            *fails -= 1;
+            Err("Simulated Network Error")
+        } else {
+            Ok("Success".to_string())
+        }
+    }
+}
+
+#[test]
+fn test_retry_logic() {
+    let provider = MockProvider {
+        fails_times: std::cell::RefCell::new(2)
+    };
+
+    // Imagine robust_retry takes a generic provider
+    // It should fail twice, then succeed on the 3rd try.
+    let result = robust_retry(|| provider.fetch(), |_| RetryAction::Retry, 5);
+
+    assert_eq!(result.unwrap(), "Success");
+}</code></pre>
+
+        <h2 id="conclusion-part-i">Conclusion to Part I</h2>
+
+        <p>We have now concluded Part I: Advanced Error Handling.</p>
+
+        <p>We started by revisiting the fundamentals of <code>Option</code> and <code>Result</code>, understanding that errors in Rust are data, not exceptions. We learned to design custom Error types that tell a clear story about failure in our specific domain. We adopted ecosystem standards like <code>thiserror</code> and <code>anyhow</code> to make our code clean and idiomatic. Finally, we explored the architectural patterns of error handling: collecting results from iterators, managing retries, and testing for failure.</p>
+
+        <p>You should now feel confident looking at a <code>Result&lt;T, E&gt;</code> not as a nuisance, but as a powerful tool for control flow. You stop <code>unwrap()</code>ing out of frustration and start propagating with purpose.</p>
+
+        <p>However, error handling is only one pillar of Rust's safety guarantees. The next pillar is arguably the most distinct and challenging feature of the language. In Part II, we turn our attention to the concept that confuses more students than any other: <strong>Lifetimes</strong>. We will dismantle the syntax <code>'a</code>, understand strictly what the borrow checker is doing, and learn to annotate references in complex structures.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="03.error-handling-libraries-and-ecosystem.html">← Chapter 3: Error Handling Libraries and Ecosystem</a>
+        <a href="index.html">Index</a>
+        <a href="II.mastering-lifetimes.html">Part II: Mastering Lifetimes →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

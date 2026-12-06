@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 14: Shared State Concurrency — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="13.concurrency-fundamentals-in-rust.html">← Chapter 13: Concurrency Fundamentals in Rust</a>
+        <a href="index.html">Index</a>
+        <a href="15.async-await-and-asynchronous-programming.html">Chapter 15: Async/Await and Asynchronous Programming →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 14: Shared State Concurrency</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#arc-shared-ownership">Arc: Shared Ownership Across Threads</a>
+                    <ul>
+                        <li><a href="#mechanics-arc">The Mechanics of Arc</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#mutex">Mutex: Mutual Exclusion</a>
+                    <ul>
+                        <li><a href="#locking-pattern">The Locking Pattern</a></li>
+                        <li><a href="#lock-unwrap">Understanding lock() and unwrap()</a></li>
+                        <li><a href="#mutexguard">The MutexGuard</a></li>
+                        <li><a href="#holding-locks-too-long">Common Pitfall: Holding Locks Too Long</a></li>
+                        <li><a href="#single-line-deadlock">Common Pitfall: The Single-Line Deadlock</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#rwlock">RwLock: The Reader-Writer Lock</a>
+                    <ul>
+                        <li><a href="#rwlock-usage">Usage</a></li>
+                        <li><a href="#rwlock-tradeoffs">Trade-offs</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#atomics">Atomic Types and Lock-Free Programming</a>
+                    <ul>
+                        <li><a href="#basic-atomics">Basic Atomics</a></li>
+                        <li><a href="#memory-ordering">Memory Ordering: The Hard Part</a></li>
+                        <li><a href="#compare-exchange">Compare and Exchange (CAS)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#deadlocks">Deadlocks: The Concurrency Killer</a>
+                    <ul>
+                        <li><a href="#classic-scenario">The Classic Scenario</a></li>
+                        <li><a href="#prevention-strategies">Prevention Strategies</a></li>
+                    </ul>
+                </li>
+                <li><a href="#arc-mutex-combined">Combining Primitives: Arc&lt;Mutex&lt;T&gt;&gt;</a></li>
+                <li><a href="#thread-safe-cache-example">Example: A Thread-Safe Cache</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we explored the &quot;Share Memory by Communicating&quot; philosophy using channels. This approach is elegant and safe. It decouples threads, prevents data races by transferring ownership, and linearizes events. For many architectures, especially pipelines and worker pools, it is the ideal choice.</p>
+
+        <p>However, there are times when message passing is insufficient or inefficient. Sometimes, you genuinely need multiple threads to access and modify the same piece of data. You might need a global configuration object, a shared cache, a connection pool to a database, or a complex graph structure where nodes are accessed from arbitrary threads.</p>
+
+        <p>In these scenarios, we must embrace <strong>Shared State Concurrency</strong>.</p>
+
+        <p>Rust's approach to shared state is unique. In languages like C++ or Java, a mutex (lock) is a separate object from the data it protects. You create a <code>List&lt;T&gt;</code> and a <code>Mutex</code>. It is the programmer's responsibility to remember to lock the mutex before accessing the list. If you forget, the compiler stays silent, and you get a race condition at runtime.</p>
+
+        <p>Rust inverts this model. In Rust, you do not use a mutex to protect data; <strong>the mutex contains the data</strong>. The type signature is <code>Mutex&lt;T&gt;</code>. You physically cannot access the inner <code>T</code> without first acquiring the lock. The compiler enforces the locking discipline.</p>
+
+        <p>In this chapter, we will explore the primitives that enable this pattern. We will look at <code>Arc</code> for shared ownership, <code>Mutex</code> and <code>RwLock</code> for mutual exclusion, and the low-level <code>Atomic</code> types for lock-free programming.</p>
+
+        <h2 id="arc-shared-ownership">Arc: Shared Ownership Across Threads</h2>
+
+        <p>Before we can discuss locking, we must solve a more fundamental problem: ownership.</p>
+
+        <p>In a single-threaded context, if we want multiple parts of our code to own the same data, we use <code>Rc&lt;T&gt;</code> (Reference Counted). <code>Rc</code> keeps track of the number of owners and drops the data only when the count reaches zero.</p>
+
+        <p>However, <code>Rc&lt;T&gt;</code> is not thread-safe. As discussed in Chapter 13, <code>Rc</code> updates its reference count using standard arithmetic operations. If two threads clone an <code>Rc</code> simultaneously, a race condition could corrupt the count, leading to memory leaks or use-after-free errors. Consequently, <code>Rc&lt;T&gt;</code> does not implement <code>Send</code> or <code>Sync</code>.</p>
+
+        <p>To share ownership across threads, we need <strong>Atomic Reference Counting</strong>: <code>std::sync::Arc</code>.</p>
+
+        <h3 id="mechanics-arc">The Mechanics of Arc</h3>
+
+        <p><code>Arc&lt;T&gt;</code> works exactly like <code>Rc&lt;T&gt;</code>, but it uses atomic CPU instructions to update the reference count. These instructions are guaranteed to be safe even when executed simultaneously by multiple CPU cores.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::Arc;
+use std::thread;
+
+fn main() {
+    // Create a large read-only data structure
+    let heavy_data = Arc::new(vec![1.0, 2.0, 3.0, 4.0]);
+
+    let mut handles = vec![];
+
+    for i in 0..3 {
+        // Clone the Arc. This increments the atomic counter.
+        // It does NOT copy the vector data.
+        let data_ref = Arc::clone(&amp;heavy_data);
+
+        handles.push(thread::spawn(move || {
+            // We can read the data concurrently
+            println!("Thread {} sees data length: {}", i, data_ref.len());
+        }));
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+}</code></pre>
+
+        <p><strong>Key Characteristics of Arc:</strong></p>
+
+        <ol>
+            <li><strong>Immutable Content:</strong> <code>Arc&lt;T&gt;</code> (like <code>Rc&lt;T&gt;</code>) only allows shared references (<code>&amp;T</code>) to the inner data. You cannot get a mutable reference (<code>&amp;mut T</code>) because that would violate the &quot;multiple readers, zero writers&quot; rule of borrowing.</li>
+            <li><strong>Performance Cost:</strong> Cloning an <code>Arc</code> is slightly more expensive than cloning an <code>Rc</code> due to the overhead of atomic operations. However, it is significantly cheaper than cloning the underlying data (e.g., a large <code>Vector</code>).</li>
+            <li><strong>Send and Sync:</strong> <code>Arc&lt;T&gt;</code> is <code>Send</code> if <code>T</code> is <code>Send</code> and <code>Sync</code>. It is <code>Sync</code> if <code>T</code> is <code>Sync</code>. This ensures that you cannot accidentally share non-thread-safe types (like <code>RefCell</code>) across threads just by wrapping them in an <code>Arc</code>.</li>
+        </ol>
+
+        <p>To mutate data inside an <code>Arc</code>, we need <strong>Interior Mutability</strong>. In a multi-threaded context, <code>RefCell</code> is forbidden. Instead, we use <code>Mutex</code> or <code>RwLock</code>.</p>
+
+        <h2 id="mutex">Mutex: Mutual Exclusion</h2>
+
+        <p>The term &quot;Mutex&quot; stands for <strong>Mutual Exclusion</strong>. It ensures that only one thread can access the data at a time.</p>
+
+        <p>Rust's <code>std::sync::Mutex&lt;T&gt;</code> serves two purposes:</p>
+
+        <ol>
+            <li><strong>Synchronization:</strong> It blocks threads waiting for access until the current owner releases the lock.</li>
+            <li><strong>Interior Mutability:</strong> It provides a mutable reference (<code>&amp;mut T</code>) to the inner data, even if you only have an immutable reference (<code>&amp;Mutex&lt;T&gt;</code>) to the lock itself.</li>
+        </ol>
+
+        <h3 id="locking-pattern">The Locking Pattern</h3>
+
+        <p>Using a <code>Mutex</code> involves a specific lifecycle: <strong>Lock -&gt; Access -&gt; Drop</strong>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    // We wrap the integer in a Mutex to allow safe mutation.
+    // We wrap the Mutex in an Arc to allow shared ownership.
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let counter_ref = Arc::clone(&amp;counter);
+        handles.push(thread::spawn(move || {
+            // 1. Acquire the lock
+            let mut num = counter_ref.lock().unwrap();
+
+            // 2. Modify the data
+            *num += 1;
+        }));
+        // 3. The lock is automatically released here when `num` goes out of scope
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("Result: {}", *counter.lock().unwrap());
+}</code></pre>
+
+        <h3 id="lock-unwrap">Understanding lock() and unwrap()</h3>
+
+        <p>Intermediate developers often ask: &quot;Why does <code>.lock()</code> return a <code>Result</code>? What could go wrong?&quot;</p>
+
+        <p>The answer is <strong>Poisoning</strong>.</p>
+
+        <p>If a thread holds a <code>Mutex</code> lock and then panics, the lock becomes &quot;poisoned.&quot; Rust assumes that if a thread crashed while modifying data, that data is likely in an inconsistent or corrupted state. To prevent other threads from reading this potentially corrupted data, the <code>Mutex</code> marks itself as poisoned.</p>
+
+        <p>Any subsequent calls to <code>.lock()</code> will return <code>Err(PoisonError)</code>.</p>
+
+        <p>In most applications, a poisoned lock is fatal. If your data is corrupted, you usually want to crash the whole program (or at least the affected threads) rather than try to recover. This is why <code>.unwrap()</code> or <code>.expect()</code> is the standard, idiomatic way to handle lock acquisition.</p>
+
+        <h3 id="mutexguard">The MutexGuard</h3>
+
+        <p>The <code>lock()</code> method returns a smart pointer called <code>MutexGuard</code>.</p>
+
+        <p>This guard is the key to Rust's safety.</p>
+
+        <ol>
+            <li>It implements <code>Deref</code> and <code>DerefMut</code>, allowing you to treat it like a reference to the inner data.</li>
+            <li>It implements <code>Drop</code>. When the guard goes out of scope, the drop implementation calls into the OS to release the mutex.</li>
+        </ol>
+
+        <p>This RAII (Resource Acquisition Is Initialization) pattern ensures you cannot forget to unlock a mutex. It also means you must be mindful of scope.</p>
+
+        <h3 id="holding-locks-too-long">Common Pitfall: Holding Locks Too Long</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn bad_example(data: Arc&lt;Mutex&lt;Vec&lt;i32&gt;&gt;&gt;) {
+    let mut guard = data.lock().unwrap();
+    guard.push(1);
+
+    // Simulating expensive work
+    expensive_computation();
+
+    // The lock is held during the expensive computation!
+    // Other threads are blocked.
+} // Lock released here</code></pre>
+
+        <p><strong>Fix:</strong> Drop the guard explicitly or use a block scope.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn good_example(data: Arc&lt;Mutex&lt;Vec&lt;i32&gt;&gt;&gt;) {
+    {
+        let mut guard = data.lock().unwrap();
+        guard.push(1);
+    } // Lock released here
+
+    expensive_computation(); // Runs without holding the lock
+}</code></pre>
+
+        <h3 id="single-line-deadlock">Common Pitfall: The Single-Line Deadlock</h3>
+
+        <p>A subtle bug can occur with temporary variables in <code>if</code> or <code>match</code> statements.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let data = Mutex::new(0);
+
+// Does this work?
+if *data.lock().unwrap() &gt; 5 {
+    // Do something
+}</code></pre>
+
+        <p>This is safe because the temporary <code>MutexGuard</code> created by <code>lock()</code> is dropped at the end of the <code>if</code> condition expression.</p>
+
+        <p>However, consider this:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let data = Mutex::new(vec![1, 2, 3]);
+
+// We want to verify length, then push
+if data.lock().unwrap().len() &gt; 0 {
+    data.lock().unwrap().push(4); // Attempt to lock again?
+}</code></pre>
+
+        <p>This works fine because the first lock is released before the block body executes. But recursive locking is not supported by <code>std::sync::Mutex</code>. If you try to lock a mutex that you already hold in the same thread, the thread will deadlock (hang forever).</p>
+
+        <h2 id="rwlock">RwLock: The Reader-Writer Lock</h2>
+
+        <p>A <code>Mutex</code> treats all access equally. Whether you are reading or writing, you block everyone else.</p>
+
+        <p>In many systems, reads are frequent (99%) and writes are rare (1%). For example, a global configuration object is read by every request but updated only when an admin changes settings. Using a <code>Mutex</code> here is inefficient because it forces readers to wait for other readers.</p>
+
+        <p><code>std::sync::RwLock&lt;T&gt;</code> solves this. It allows:</p>
+
+        <ul>
+            <li>Multiple simultaneous readers (shared access).</li>
+            <li>One exclusive writer (exclusive access).</li>
+            <li>Writers block readers and vice versa.</li>
+        </ul>
+
+        <h3 id="rwlock-usage">Usage</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, RwLock};
+use std::thread;
+
+fn main() {
+    let config = Arc::new(RwLock::new(String::from("default")));
+    let mut handles = vec![];
+
+    // Spawn many readers
+    for _ in 0..10 {
+        let r_config = Arc::clone(&amp;config);
+        handles.push(thread::spawn(move || {
+            // read() acquires a shared read lock
+            let guard = r_config.read().unwrap();
+            println!("Reading config: {}", *guard);
+        }));
+    }
+
+    // Spawn one writer
+    let w_config = Arc::clone(&amp;config);
+    handles.push(thread::spawn(move || {
+        // write() acquires an exclusive write lock
+        let mut guard = w_config.write().unwrap();
+        *guard = String::from("updated");
+        println!("Config updated");
+    }));
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+}</code></pre>
+
+        <h3 id="rwlock-tradeoffs">Trade-offs</h3>
+
+        <p><code>RwLock</code> is not strictly &quot;better&quot; than <code>Mutex</code>. It has higher overhead. Maintaining the count of active readers requires more atomic operations than a simple binary mutex.</p>
+
+        <ul>
+            <li>Use <strong>Mutex</strong> if writes are frequent or if the critical section is extremely short (simple integer increments).</li>
+            <li>Use <strong>RwLock</strong> if reads significantly outnumber writes and the critical section involves longer reads (parsing strings, iterating collections).</li>
+        </ul>
+
+        <p><strong>Note on Starvation:</strong></p>
+
+        <p>The standard library <code>RwLock</code> implementation is OS-dependent. On some platforms, it may prioritize readers, leading to &quot;writer starvation&quot; (where a writer never gets the lock because there is always at least one reader active). On others, it may prioritize writers. If you need strict guarantees, consider crates like <code>parking_lot</code>.</p>
+
+        <h2 id="atomics">Atomic Types and Lock-Free Programming</h2>
+
+        <p>For primitive types like integers and booleans, using a <code>Mutex</code> is overkill. A mutex involves asking the operating system to put the thread to sleep, which is a relatively slow operation (involving context switches).</p>
+
+        <p>Modern CPUs provide hardware instructions for atomic operations: &quot;Read-Modify-Write&quot; in a single cycle without locking. Rust exposes these via <code>std::sync::atomic</code>.</p>
+
+        <h3 id="basic-atomics">Basic Atomics</h3>
+
+        <p>The available types are <code>AtomicBool</code>, <code>AtomicIsize</code>, <code>AtomicUsize</code>, <code>AtomicI64</code>, etc.</p>
+
+        <p>Unlike <code>Mutex&lt;T&gt;</code>, <code>AtomicT</code> does not provide a guard. You modify it directly. Because it handles its own synchronization, it is <code>Sync</code>. You can share an <code>&amp;AtomicUsize</code> across threads and mutate it.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let c = Arc::clone(&amp;counter);
+        handles.push(thread::spawn(move || {
+            // fetch_add is the atomic equivalent of +=
+            // It returns the PREVIOUS value
+            c.fetch_add(1, Ordering::Relaxed);
+        }));
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    // We use load() to read the value
+    println!("Count: {}", counter.load(Ordering::Relaxed));
+}</code></pre>
+
+        <h3 id="memory-ordering">Memory Ordering: The Hard Part</h3>
+
+        <p>You noticed the <code>Ordering</code> enum. This is where things get complicated.</p>
+
+        <p>When the compiler optimizes code, and when the CPU executes instructions, they both reorder operations to improve performance. In a single-threaded program, this is invisible. In a multi-threaded program, if Thread A writes to variable X then variable Y, Thread B might see Y change <em>before</em> X.</p>
+
+        <p>The <code>Ordering</code> argument tells the compiler and CPU how strictly they must enforce the order of operations relative to other threads.</p>
+
+        <ol>
+            <li><code>Ordering::Relaxed</code>: No ordering guarantees. Just atomicity. Use this for simple counters or statistics where the exact order relative to other memory writes doesn't matter.</li>
+            <li><code>Ordering::SeqCst</code> (Sequentially Consistent): The strongest guarantee. It enforces a global total order of all <code>SeqCst</code> operations. This is the safest default if you are unsure. It behaves intuitively but is slightly slower.</li>
+            <li><code>Ordering::Acquire</code> / <code>Ordering::Release</code>: Used in pairs for synchronization primitives (like building your own Mutex). <code>Release</code> ensures previous writes are visible to an <code>Acquire</code> that reads the value.</li>
+        </ol>
+
+        <p><strong>Advice for Intermediates:</strong></p>
+
+        <p>Start with <code>SeqCst</code>. It is easier to reason about. If you are just counting hits, <code>Relaxed</code> is fine. Do not touch <code>Acquire</code>/<code>Release</code> unless you are writing a synchronization primitive.</p>
+
+        <h3 id="compare-exchange">Compare and Exchange (CAS)</h3>
+
+        <p>The fundamental building block of lock-free data structures is <code>compare_exchange</code>.</p>
+
+        <p>It says: &quot;Update this value to <code>new</code>, but ONLY if the current value is <code>current</code>.&quot; It effectively allows optimistic concurrency control.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Implementing a spin-lock (simplified)
+use std::sync::atomic::{AtomicBool, Ordering};
+
+struct SpinLock {
+    locked: AtomicBool,
+}
+
+impl SpinLock {
+    fn lock(&amp;self) {
+        // "Spin" until we successfully set locked from false to true
+        while self.locked.compare_exchange(
+            false,
+            true,
+            Ordering::Acquire,
+            Ordering::Relaxed
+        ).is_err() {
+            // Hint to the CPU that we are spinning
+            std::hint::spin_loop();
+        }
+    }
+
+    fn unlock(&amp;self) {
+        self.locked.store(false, Ordering::Release);
+    }
+}</code></pre>
+
+        <p>Writing correct lock-free data structures (like queues or maps) is notoriously difficult. Prefer using well-tested crates like <code>crossbeam</code> for these structures instead of implementing them yourself using atomics.</p>
+
+        <h2 id="deadlocks">Deadlocks: The Concurrency Killer</h2>
+
+        <p>Rust guarantees memory safety (no data races), but it does <strong>not</strong> guarantee deadlock freedom.</p>
+
+        <p>A deadlock occurs when two threads wait for each other to release a resource, and neither can proceed.</p>
+
+        <h3 id="classic-scenario">The Classic Scenario</h3>
+
+        <p>Thread 1 locks A, then tries to lock B.</p>
+
+        <p>Thread 2 locks B, then tries to lock A.</p>
+
+        <p>If they run simultaneously:</p>
+
+        <ol>
+            <li>Thread 1 gets A.</li>
+            <li>Thread 2 gets B.</li>
+            <li>Thread 1 waits for B (held by Thread 2).</li>
+            <li>Thread 2 waits for A (held by Thread 1).</li>
+            <li>Both freeze forever.</li>
+        </ol>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Simulating a deadlock
+let lock_a = Arc::new(Mutex::new(1));
+let lock_b = Arc::new(Mutex::new(2));
+
+let a1 = Arc::clone(&amp;lock_a);
+let b1 = Arc::clone(&amp;lock_b);
+
+thread::spawn(move || {
+    let _guard_a = a1.lock().unwrap();
+    thread::sleep(std::time::Duration::from_millis(100)); // Wait for other thread
+    let _guard_b = b1.lock().unwrap(); // Deadlock here?
+});
+
+let a2 = Arc::clone(&amp;lock_a);
+let b2 = Arc::clone(&amp;lock_b);
+
+thread::spawn(move || {
+    let _guard_b = b2.lock().unwrap();
+    thread::sleep(std::time::Duration::from_millis(100));
+    let _guard_a = a2.lock().unwrap(); // Deadlock here?
+});</code></pre>
+
+        <h3 id="prevention-strategies">Prevention Strategies</h3>
+
+        <ol>
+            <li><strong>Global Lock Ordering:</strong> Establish a rule that locks must always be acquired in a specific order (e.g., Lock ID 1 must be acquired before Lock ID 2).</li>
+            <li><strong>Minimize Critical Sections:</strong> Hold locks for the shortest time possible. Do not perform I/O or sleep while holding a lock.</li>
+            <li><strong>Try-Lock:</strong> Use <code>try_lock()</code>. If it fails, back off, release your current locks, wait, and try again (though this can lead to &quot;livelock&quot;).</li>
+        </ol>
+
+        <h2 id="arc-mutex-combined">Combining Primitives: Arc&lt;Mutex&lt;T&gt;&gt;</h2>
+
+        <p>We have established the standard pattern for shared state in Rust: <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>.</p>
+
+        <ul>
+            <li><code>Arc</code> provides the shared ownership (keeps the data alive).</li>
+            <li><code>Mutex</code> provides the exclusive access (keeps the data safe).</li>
+        </ul>
+
+        <p>This combination is ubiquitous. However, it incurs double indirection. Accessing the data means: dereference <code>Arc</code> -&gt; dereference <code>Mutex</code> -&gt; access <code>T</code>.</p>
+
+        <p>If performance is critical and contention is high, you might consider alternatives like sharding (splitting the mutex into multiple smaller mutexes) to reduce the likelihood of threads blocking each other.</p>
+
+        <h2 id="thread-safe-cache-example">Example: A Thread-Safe Cache</h2>
+
+        <p>Let's build a simple thread-safe memoization cache using these tools.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+struct Cache {
+    storage: Mutex&lt;HashMap&lt;String, String&gt;&gt;,
+}
+
+impl Cache {
+    fn new() -&gt; Self {
+        Self {
+            storage: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn get_or_compute(&amp;self, key: String) -&gt; String {
+        // 1. Check cache with a quick lock
+        {
+            let map = self.storage.lock().unwrap();
+            if let Some(val) = map.get(&amp;key) {
+                return val.clone();
+            }
+        } // Lock is released here! Crucial.
+
+        // 2. Compute value (simulate expensive work)
+        // We do NOT want to hold the lock here, blocking other readers.
+        let value = format!("Computed: {}", key);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+
+        // 3. Write to cache
+        {
+            let mut map = self.storage.lock().unwrap();
+            // We insert the value. Note: another thread might have inserted
+            // it while we were computing. This simply overwrites or ignores.
+            map.entry(key).or_insert(value).clone()
+        }
+    }
+}
+
+fn main() {
+    let cache = Arc::new(Cache::new());
+    let mut handles = vec![];
+
+    for i in 0..10 {
+        let c = Arc::clone(&amp;cache);
+        handles.push(thread::spawn(move || {
+            let val = c.get_or_compute(format!("key_{}", i % 3));
+            println!("Thread {} got {}", i, val);
+        }));
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+}</code></pre>
+
+        <p>This example demonstrates critical section management. By dropping the lock before computing, we allow other threads to read the cache while we are working. If we held the lock during computation, the cache would effectively become single-threaded.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Shared state concurrency in Rust is defined by the type system.</p>
+
+        <ol>
+            <li><code>Arc&lt;T&gt;</code> enables shared ownership across threads via atomic reference counting.</li>
+            <li><code>Mutex&lt;T&gt;</code> and <code>RwLock&lt;T&gt;</code> enable safe mutation of shared data by wrapping it and enforcing locking via RAII guards.</li>
+            <li><code>Atomic</code> types provide low-level, high-performance synchronization for primitives.</li>
+            <li><strong>Deadlocks</strong> are possible; rely on consistent lock ordering and minimal critical sections to avoid them.</li>
+        </ol>
+
+        <p>The transition from C++ style &quot;manual mutexes&quot; to Rust's &quot;container mutexes&quot; takes time, but it eliminates an entire class of bugs. You can no longer access the data without the lock.</p>
+
+        <p>In the next chapter, we will leave the world of OS threads and blocking locks. We will enter the world of <strong>Async/Await</strong>, where thousands of tasks can run on a handful of threads, and where blocking a thread is considered a critical design mistake that undermines scalability and performance.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="13.concurrency-fundamentals-in-rust.html">← Chapter 13: Concurrency Fundamentals in Rust</a>
+        <a href="index.html">Index</a>
+        <a href="15.async-await-and-asynchronous-programming.html">Chapter 15: Async/Await and Asynchronous Programming →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

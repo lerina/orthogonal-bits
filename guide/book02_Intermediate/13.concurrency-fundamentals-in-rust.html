@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 13: Concurrency Fundamentals in Rust — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="IV.concurrent-programming.html">← Part IV: Concurrent Programming</a>
+        <a href="index.html">Index</a>
+        <a href="14.shared-state-concurrency.html">Chapter 14: Shared State Concurrency →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 13: Concurrency Fundamentals in Rust</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#rusts-concurrency-model">Rust's Concurrency Model</a>
+                    <ul>
+                        <li><a href="#send-sync">The Mechanism of Safety: Send and Sync</a></li>
+                        <li><a href="#send-trait">The Send Trait</a></li>
+                        <li><a href="#sync-trait">The Sync Trait</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#threads-spawning">Threads and Thread Spawning</a>
+                    <ul>
+                        <li><a href="#move-closure">The move Closure</a></li>
+                        <li><a href="#returning-values">Returning Values from Threads</a></li>
+                        <li><a href="#scoped-threads">Scoped Threads</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#message-passing-channels">Message Passing with Channels</a>
+                    <ul>
+                        <li><a href="#basic-usage-channels">Basic Usage</a></li>
+                        <li><a href="#ownership-transfer">Ownership Transfer</a></li>
+                        <li><a href="#multiple-producers">Multiple Producers</a></li>
+                        <li><a href="#bounded-unbounded">Bounded vs. Unbounded Channels</a></li>
+                    </ul>
+                </li>
+                <li><a href="#send-sync-practice">Send and Sync in Practice: Passing Trait Objects</a></li>
+                <li>
+                    <a href="#common-pitfalls">Common Pitfalls</a>
+                    <ul>
+                        <li><a href="#accidental-serializer">1. The Accidental Serializer</a></li>
+                        <li><a href="#deadlocks-channels">2. Deadlocks with Channels</a></li>
+                        <li><a href="#unsupervised-threads">3. Unsupervised Threads</a></li>
+                    </ul>
+                </li>
+                <li><a href="#limits-mpsc">The Limits of mpsc</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>We have arrived at Part IV of our journey. We have mastered error handling, dissected the lifetime system, and explored the depths of traits. Now, we face the domain that has historically plagued systems programmers with the most difficult, elusive, and catastrophic bugs: <strong>Concurrency</strong>.</p>
+
+        <p>In languages like C++ or Java, concurrency is often treated as a minefield. You are given powerful tools, threads, locks, and atomics, but the language itself provides limited safety guarantees. It is entirely your responsibility to ensure that two threads do not modify the same memory location at the same time. If you make a mistake, the compiler does not intervene. Instead, you encounter a data race. The program may crash, or even worse, it may silently corrupt data, leading to seemingly impossible bugs that appear only under heavy load in production environments.</p>
+
+        <p>Rust takes a different stance. Its promise is &quot;Fearless Concurrency.&quot;</p>
+
+        <p>This slogan is not marketing hyperbole; it is a description of the compiler's capabilities. Rust leverages the ownership and borrowing rules we studied in Part II to ensure thread safety. If a Rust program compiles, it is free of data races. The same rules that prevent dangling pointers also prevent race conditions.</p>
+
+        <p>In this chapter, we will establish the foundational knowledge required to write concurrent Rust. We will look at how Rust models threads, the critical <code>Send</code> and <code>Sync</code> traits that drive the compiler's safety checks, and the message-passing paradigm that allows threads to communicate without fighting over shared memory.</p>
+
+        <h2 id="rusts-concurrency-model">Rust's Concurrency Model</h2>
+
+        <p>Before writing code, we must understand the abstraction Rust provides.</p>
+
+        <p>Rust uses a <strong>1:1 Threading Model</strong>. When you spawn a thread in Rust using <code>std::thread</code>, you are spawning a real operating system thread. There is no hidden runtime, no &quot;green threads,&quot; and no heavy background scheduler (unless you explicitly bring in an async runtime like Tokio, which we will cover in Chapter 15).</p>
+
+        <p>This design decision favors predictability and interoperability. Because Rust threads are just OS threads, they can call into C libraries that use threads, they are scheduled by the OS kernel, and they have their own stack. The overhead of spawning a thread is the cost incurred by the operating system when creating that thread, typically a few microseconds of setup time along with additional memory allocated for the thread's stack.</p>
+
+        <h3 id="send-sync">The Mechanism of Safety: Send and Sync</h3>
+
+        <p>The compiler needs a way to determine which data is safe to move between threads and which data is safe to access concurrently. It does this using two marker traits defined in <code>std::marker</code>: <code>Send</code> and <code>Sync</code>.</p>
+
+        <p>These are &quot;auto traits,&quot; meaning the compiler implements them automatically for your types based on their fields. You rarely implement them manually unless you are writing <code>unsafe</code> code.</p>
+
+        <h3 id="send-trait">The Send Trait</h3>
+
+        <p>A type is <code>Send</code> if it is safe to <em>move ownership</em> of that value to another thread.</p>
+
+        <p>Almost all Rust types are <code>Send</code>.</p>
+
+        <ul>
+            <li>Primitives (<code>i32</code>, <code>bool</code>, <code>f64</code>) are <code>Send</code>.</li>
+            <li>Structures containing <code>Send</code> fields are <code>Send</code>.</li>
+            <li><code>String</code>, <code>Vec&lt;T&gt;</code>, and <code>Box&lt;T&gt;</code> are <code>Send</code> (provided <code>T</code> is <code>Send</code>).</li>
+        </ul>
+
+        <p>What is <em>not</em> <code>Send</code>?</p>
+
+        <ul>
+            <li>Raw pointers (<code>*mut T</code>, <code>*const T</code>) are not <code>Send</code>, because Rust cannot guarantee the safety of the memory they point to across threads.</li>
+            <li><code>Rc&lt;T&gt;</code> (Reference Counted pointer) is the classic example of a non-<code>Send</code> type.</li>
+        </ul>
+
+        <p>Why is <code>Rc&lt;T&gt;</code> not <code>Send</code>? The <code>Rc</code> type uses non-atomic arithmetic to update its reference count. If you were to clone an <code>Rc</code> and move the clone to another thread, both threads might attempt to decrement the reference count at the exact same time. Without atomic synchronization, this leads to a data race, potentially freeing the memory while the other thread is still using it.</p>
+
+        <p>If you try to move an <code>Rc&lt;T&gt;</code> into a thread, the compiler will stop you with a clear error message stating that the <code>Send</code> bound is not satisfied.</p>
+
+        <h3 id="sync-trait">The Sync Trait</h3>
+
+        <p>A type <code>T</code> is <code>Sync</code> if it is safe to <em>share a reference</em> <code>&amp;T</code> across multiple threads.</p>
+
+        <p>Phrased differently: <code>T</code> is <code>Sync</code> if and only if <code>&amp;T</code> is <code>Send</code>.</p>
+
+        <p>Most types that are <code>Send</code> are also <code>Sync</code>. Immutable references to primitives or strings can be freely shared.</p>
+
+        <p>The distinction becomes important with interior mutability.</p>
+
+        <ul>
+            <li><code>RefCell&lt;T&gt;</code> is <code>Send</code> (you can move the whole cell to another thread) but it is <strong>not</strong> <code>Sync</code>. You cannot share <code>&amp;RefCell&lt;T&gt;</code> across threads because its runtime borrow checking is not thread-safe.</li>
+            <li><code>Mutex&lt;T&gt;</code> is both <code>Send</code> and <code>Sync</code>. It allows sharing references because it enforces exclusive access via locking.</li>
+        </ul>
+
+        <p>Understanding these two traits gives you the vocabulary to understand compiler errors. If the compiler complains that &quot;T cannot be shared between threads safely,&quot; it means you are missing <code>Sync</code>. If it says &quot;T cannot be sent between threads safely,&quot; you are missing <code>Send</code>.</p>
+
+        <h2 id="threads-spawning">Threads and Thread Spawning</h2>
+
+        <p>Let's look at the basic primitive: <code>std::thread::spawn</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let handle = thread::spawn(|| {
+        for i in 1..5 {
+            println!("Spawned thread: {}", i);
+            thread::sleep(Duration::from_millis(1));
+        }
+    });
+
+    for i in 1..3 {
+        println!("Main thread: {}", i);
+        thread::sleep(Duration::from_millis(1));
+    }
+
+    handle.join().unwrap();
+}</code></pre>
+
+        <p>This simple example illustrates three key components:</p>
+
+        <ol>
+            <li><strong>Closures:</strong> <code>thread::spawn</code> takes a closure <code>|| { ... }</code> which contains the code to run in the new thread.</li>
+            <li><strong>JoinHandle:</strong> <code>spawn</code> returns a <code>JoinHandle</code>. This is a handle to the running thread.</li>
+            <li><strong>Joining:</strong> Calling <code>handle.join()</code> blocks the current thread (<code>main</code>) until the spawned thread terminates. If we did not call <code>join()</code>, the main thread might finish and exit the program before the spawned thread finished counting.</li>
+        </ol>
+
+        <h3 id="move-closure">The move Closure</h3>
+
+        <p>Intermediate developers often encounter a specific error when trying to use variables from the main thread inside a spawned thread.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let data = vec![1, 2, 3];
+
+    let handle = thread::spawn(|| {
+        // Error: closure may outlive the current function, but it borrows `data`,
+        // which is owned by the current function.
+        println!("Data: {:?}", data);
+    });
+
+    handle.join().unwrap();
+}</code></pre>
+
+        <p>The error occurs because <code>std::thread::spawn</code> requires the closure to have the lifetime <code>'static</code>.</p>
+
+        <p>Why <code>'static</code>? Because the OS thread scheduler is independent of your code's lexical scope. The main thread might finish, drop <code>data</code>, and return, all while the spawned thread is just starting up. If the spawned thread held a reference to <code>data</code>, it would be a use-after-free vulnerability.</p>
+
+        <p>To fix this, we must force the closure to take ownership of the data. We use the <code>move</code> keyword.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let data = vec![1, 2, 3];
+
+    // We move `data` into the closure. The main thread can no longer use it.
+    let handle = thread::spawn(move || {
+        println!("Data: {:?}", data);
+    });
+
+    handle.join().unwrap();
+}</code></pre>
+
+        <p>This creates a clear contract: the new thread now owns the vector. The main thread cannot touch it. This eliminates any possibility of a race condition on that vector.</p>
+
+        <h3 id="returning-values">Returning Values from Threads</h3>
+
+        <p>Threads are not just for side effects (like printing); they can perform calculations and return results. The generic signature of <code>spawn</code> reveals this capability:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub fn spawn&lt;F, T&gt;(f: F) -&gt; JoinHandle&lt;T&gt;
+where
+    F: FnOnce() -&gt; T + Send + 'static,
+    T: Send + 'static,</code></pre>
+
+        <p>The closure returns <code>T</code>. The <code>JoinHandle</code> wraps that <code>T</code>. When you call <code>join()</code>, it returns <code>std::thread::Result&lt;T&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let handle = thread::spawn(|| {
+        let mut sum = 0;
+        for i in 0..1000 {
+            sum += i;
+        }
+        sum // Return value
+    });
+
+    match handle.join() {
+        Ok(result) =&gt; println!("Thread finished with result: {}", result),
+        Err(e) =&gt; println!("Thread panicked!"),
+    }
+}</code></pre>
+
+        <p>The <code>Result</code> returned by <code>join</code> is not for application errors; it is for panics. If the spawned thread panics, <code>join</code> returns <code>Err(Box&lt;dyn Any&gt;)</code>. This allows the main thread to detect crashes in worker threads and handle them (perhaps by restarting the worker), a pattern widely used in robust server architectures like Erlang's supervisors.</p>
+
+        <h3 id="scoped-threads">Scoped Threads</h3>
+
+        <p>The <code>'static</code> requirement on <code>thread::spawn</code> is necessary for general-purpose threads, but it is annoying for &quot;fork-join&quot; parallelism where you spawn threads to process data and wait for them immediately. In these cases, we know the threads will not outlive the data, but the compiler does not.</p>
+
+        <p>Prior to Rust 1.63, you needed external crates like <code>crossbeam</code> to solve this. Now, the standard library provides <code>std::thread::scope</code>.</p>
+
+        <p>Scoped threads allow you to spawn threads that borrow non-<code>'static</code> data from the stack, provided those threads are guaranteed to terminate before the scope exits.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let data = vec![1, 2, 3, 4, 5, 6];
+    let mut results = vec![0; 6];
+
+    // Create a scope. The function will not return until all threads
+    // spawned within this scope have joined.
+    thread::scope(|s| {
+        // Split data into two parts
+        let (left, right) = data.split_at(3);
+        let (res_left, res_right) = results.split_at_mut(3);
+
+        // Spawn a thread for the first half
+        s.spawn(|| {
+            // We can borrow `left` and `res_left` directly!
+            // No 'move' required (though typically used for closure capture clarity).
+            for (input, output) in left.iter().zip(res_left.iter_mut()) {
+                *output = input * 2;
+            }
+        });
+
+        // Spawn a thread for the second half
+        s.spawn(|| {
+            for (input, output) in right.iter().zip(res_right.iter_mut()) {
+                *output = input * 2;
+            }
+        });
+    });
+
+    // All threads joined automatically here.
+    println!("Results: {:?}", results);
+}</code></pre>
+
+        <p>This is a massive ergonomic win. <code>thread::scope</code> proves to the compiler that the threads cannot outlive <code>data</code> or <code>results</code>, so borrowing is safe. This is the preferred way to do parallel processing on local data structures without the overhead of <code>Arc</code> or the complexity of manual lifetime management.</p>
+
+        <h2 id="message-passing-channels">Message Passing with Channels</h2>
+
+        <p>While shared memory concurrency (mutexes) is available in Rust (and discussed in the next chapter), the language strongly encourages <strong>Message Passing</strong>.</p>
+
+        <p>The philosophy, famously championed by the Go language but deeply embedded in Rust's ownership model, is:</p>
+
+        <blockquote>
+            <p>&quot;Do not communicate by sharing memory; instead, share memory by communicating.&quot;</p>
+        </blockquote>
+
+        <p>In Rust, this is implemented via <strong>Channels</strong>. A channel is a one-way pipe. You put data in one end (the <code>Sender</code>) and take it out the other (the <code>Receiver</code>).</p>
+
+        <p>Rust's standard library provides <code>std::sync::mpsc</code>. The acronym stands for <strong>Multi-Producer, Single-Consumer</strong>. You can have many threads sending messages to the same channel, but only one thread can receive them.</p>
+
+        <h3 id="basic-usage-channels">Basic Usage</h3>
+
+        <p>Let's build a system where a worker thread generates data and sends it to the main thread.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    // Create the channel. tx = Transmitter, rx = Receiver.
+    let (tx, rx) = mpsc::channel();
+
+    thread::spawn(move || {
+        let val = String::from("hello from thread");
+        // Send returns a Result. It fails if the Receiver has hung up (dropped).
+        tx.send(val).unwrap();
+    });
+
+    // recv() blocks the current thread until a message arrives.
+    let received = rx.recv().unwrap();
+    println!("Got: {}", received);
+}</code></pre>
+
+        <h3 id="ownership-transfer">Ownership Transfer</h3>
+
+        <p>The most critical concept to grasp here is <strong>Ownership Transfer</strong>.</p>
+
+        <p>When you call <code>tx.send(val)</code>, you are <em>moving</em> <code>val</code>. The thread that sends the message gives up ownership. It can no longer access <code>val</code>.</p>
+
+        <p>This completely solves the data race problem. If Thread A sends a mutable object to Thread B, Thread A loses the variable. It physically cannot write to it anymore. Thread B gains ownership and can mutate it freely. There is no point in time where both threads have access to the data simultaneously.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let (tx, rx) = mpsc::channel();
+
+    thread::spawn(move || {
+        let mut point = Box::new(Point { x: 0, y: 0 });
+        point.x = 10;
+
+        // Ownership moves to the channel here
+        tx.send(point).unwrap();
+
+        // Compiler Error: borrow of moved value: `point`
+        // println!("Attempting access: {:?}", point);
+    });
+
+    let received_point = rx.recv().unwrap();
+    println!("Received: {:?}", received_point);
+}
+
+#[derive(Debug)]
+struct Point { x: i32, y: i32 }</code></pre>
+
+        <p>This enforced handover is what makes Rust's concurrency &quot;fearless.&quot; You do not need to lock the <code>Point</code> because you cannot touch it after sending.</p>
+
+        <h3 id="multiple-producers">Multiple Producers</h3>
+
+        <p>The <code>mpsc</code> channel allows multiple senders. To create a new sender for the same channel, we clone the original <code>tx</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let (tx, rx) = mpsc::channel();
+
+    for i in 0..3 {
+        // Clone the transmitter for each thread
+        let tx_clone = tx.clone();
+        thread::spawn(move || {
+            tx_clone.send(format!("Message from thread {}", i)).unwrap();
+        });
+    }
+
+    // Important: We must drop the original `tx` in the main thread.
+    // Otherwise, the receiver will wait forever because it thinks
+    // there is still one active transmitter (the original one).
+    drop(tx);
+
+    // rx can be used as an iterator
+    for received in rx {
+        println!("Got: {}", received);
+    }
+}</code></pre>
+
+        <p><strong>Key Takeaway:</strong> The receiver iterator (<code>for msg in rx</code>) will block until the channel is closed. The channel closes only when <em>all</em> senders (transmitters) are dropped. This includes the original <code>tx</code> created in the main thread. A common bug is forgetting to drop the original <code>tx</code>, causing the main thread to hang indefinitely in the <code>for</code> loop, waiting for a message that will never come from itself.</p>
+
+        <h3 id="bounded-unbounded">Bounded vs. Unbounded Channels</h3>
+
+        <p>The <code>mpsc::channel()</code> function creates an <strong>asynchronous</strong>, <strong>unbounded</strong> channel.</p>
+
+        <ul>
+            <li><strong>Asynchronous:</strong> The <code>send</code> method never blocks. It returns immediately, regardless of whether the receiver has processed the message.</li>
+            <li><strong>Unbounded:</strong> The channel has infinite capacity (limited only by RAM).</li>
+        </ul>
+
+        <p>Unbounded channels are dangerous in production systems. If the producer is faster than the consumer, the channel will fill up with millions of messages, causing memory usage to spike until the process is killed by the OS (OOM).</p>
+
+        <p>For robust systems, prefer <strong>Synchronous, Bounded</strong> channels.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    // Create a channel with a buffer size of 2
+    let (tx, rx) = mpsc::sync_channel(2);
+
+    thread::spawn(move || {
+        let messages = vec!["msg1", "msg2", "msg3", "msg4"];
+        for msg in messages {
+            println!("Sending {}", msg);
+            // This will block on the 3rd message until the receiver
+            // pulls one out, making space.
+            tx.send(msg).unwrap();
+            println!("Sent {}", msg);
+        }
+    });
+
+    thread::sleep(std::time::Duration::from_secs(2)); // Simulate slow start
+    for msg in rx {
+        println!("Received {}", msg);
+        thread::sleep(std::time::Duration::from_secs(1)); // Simulate slow processing
+    }
+}</code></pre>
+
+        <p>This applies <strong>Backpressure</strong>. If the buffer is full, the sending thread is put to sleep (blocked) until there is room. This naturally slows down the producer to match the speed of the consumer, preventing memory exhaustion.</p>
+
+        <h2 id="send-sync-practice">Send and Sync in Practice: Passing Trait Objects</h2>
+
+        <p>A common requirement is passing trait objects between threads. For example, a worker thread might accept a <code>Box&lt;dyn Job&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait Job {
+    fn run(&amp;self);
+}
+
+struct EmailJob;
+impl Job for EmailJob { fn run(&amp;self) { println!("Sending email"); } }
+
+fn main() {
+    let (tx, rx) = mpsc::channel::&lt;Box&lt;dyn Job&gt;&gt;(); // Error!
+    // ...
+}</code></pre>
+
+        <p>This code will likely fail to compile (or fail when you try to spawn the thread). Why?</p>
+
+        <p>Because <code>dyn Job</code> implies nothing about thread safety. A user could implement <code>Job</code> for a type containing <code>Rc&lt;T&gt;</code>. If that implementation were sent to another thread, it would be unsafe.</p>
+
+        <p>Therefore, Rust assumes trait objects are <code>!Send</code> unless specified otherwise.</p>
+
+        <p>To fix this, we must enforce the <code>Send</code> bound on the trait object type.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// We demand that any Job put in this box must be Send
+let (tx, rx) = mpsc::channel::&lt;Box&lt;dyn Job + Send&gt;&gt;();</code></pre>
+
+        <p>This is a <strong>Compound Trait Bound</strong>. It tells the compiler to form a type that implements both <code>Job</code> and <code>Send</code>. Now, the compiler will forbid you from creating a <code>Box</code> containing a non-thread-safe implementation and putting it in this channel.</p>
+
+        <h2 id="common-pitfalls">Common Pitfalls</h2>
+
+        <h3 id="accidental-serializer">1. The Accidental Serializer</h3>
+
+        <p>Newcomers often spawn threads but mistakenly structure their code such that threads run sequentially.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bad
+for i in 0..10 {
+    let handle = thread::spawn(move || expensive_work(i));
+    handle.join().unwrap(); // Blocks immediately!
+}</code></pre>
+
+        <p>By calling <code>join()</code> inside the loop, the main thread waits for thread 0 to finish before spawning thread 1. You have created an expensive loop that is slower than a single-threaded version due to thread creation overhead.</p>
+
+        <p><strong>Fix:</strong> Collect handles in a <code>Vec</code>, then join them all after the loop.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Good
+let mut handles = vec![];
+for i in 0..10 {
+    handles.push(thread::spawn(move || expensive_work(i)));
+}
+for handle in handles {
+    handle.join().unwrap();
+}</code></pre>
+
+        <h3 id="deadlocks-channels">2. Deadlocks with Channels</h3>
+
+        <p>While channels avoid data races, they do not prevent deadlocks.</p>
+
+        <p>If Thread A is waiting for a message from Thread B, and Thread B is waiting for a message from Thread A, and neither can proceed to send, the program hangs.</p>
+
+        <p>This often happens with cyclical architectures. The solution is usually to rethink the topology (e.g., directed acyclic graph of actors) or use timeouts.</p>
+
+        <h3 id="unsupervised-threads">3. Unsupervised Threads</h3>
+
+        <p>If a thread panics, <code>join()</code> returns an <code>Err</code>. If you ignore the <code>JoinHandle</code> (detach the thread) and it panics, the panic message prints to stderr, but the main program continues. In a long-running server, this might mean your background worker silently terminated days ago.</p>
+
+        <p>Always consider how you will supervise threads. Will you restart them? Will you crash the whole process?</p>
+
+        <h2 id="limits-mpsc">The Limits of mpsc</h2>
+
+        <p>The standard library's <code>mpsc</code> is solid, but it has known limitations. It is not the fastest implementation available, and it lacks features like multi-consumer support (<code>mpmc</code>).</p>
+
+        <p>In the ecosystem, the crate <code>crossbeam-channel</code> is widely considered the superior alternative. It offers <code>mpmc</code> channels, higher performance, and a <code>select!</code> macro that allows waiting on multiple channels at once (similar to Go's <code>select</code>). The standard library is slowly adopting features from Crossbeam, but for high-performance applications, <code>crossbeam</code> or <code>flume</code> are standard recommendations.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Concurrency in Rust is built on the foundation of ownership.</p>
+
+        <ol>
+            <li><strong>OS Threads:</strong> Rust uses 1:1 scheduling.</li>
+            <li><strong>Marker Traits:</strong> <code>Send</code> (move between threads) and <code>Sync</code> (share between threads) automate safety checks.</li>
+            <li><strong>Scoped Threads:</strong> <code>thread::scope</code> allows borrowing stack data in threads safely.</li>
+            <li><strong>Message Passing:</strong> Channels allow threads to communicate by moving ownership of data, preventing data races by design.</li>
+        </ol>
+
+        <p>By adhering to these patterns, you shift the burden of verification from your brain (at 3 AM during a production outage) to the compiler (during the build).</p>
+
+        <p>In this chapter, we focused on moving data around. But sometimes, you genuinely need multiple threads to access the same piece of memory simultaneously. You need a shared counter, a global cache, or a shared database connection. In Chapter 14, we will explore Shared State Concurrency, diving into <code>Mutex</code>, <code>RwLock</code>, and the pointer that makes sharing possible: <code>Arc</code>.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="IV.concurrent-programming.html">← Part IV: Concurrent Programming</a>
+        <a href="index.html">Index</a>
+        <a href="14.shared-state-concurrency.html">Chapter 14: Shared State Concurrency →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

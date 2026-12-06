@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix D: Quick Reference - Concurrency Primitives — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendix-c-quick-reference-trait-patterns.html">← Appendix C: Quick Reference - Trait Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="appendices.html">Return to Appendices →</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Appendix D: Quick Reference - Concurrency Primitives</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible appendix contents -->
+        <nav aria-label="Appendix contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Appendix Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#send-sync-guarantees">The Send and Sync Guarantees</a></li>
+                <li>
+                    <a href="#thread-management">Thread Management Primitives</a>
+                </li>
+                <li><a href="#message-passing">Message Passing: The Channel Primitives</a></li>
+                <li>
+                    <a href="#shared-state">Shared State: Locking and Ownership</a>
+                </li>
+                <li><a href="#synchronization-primitives">Synchronization Primitives</a></li>
+                <li>
+                    <a href="#atomic-primitives">Atomic Primitives and Memory Ordering</a>
+                    <ul>
+                        <li><a href="#relaxed-ordering">Relaxed ordering</a></li>
+                        <li><a href="#seqcst-ordering">SeqCst (Sequentially Consistent)</a></li>
+                        <li><a href="#acquire-release">Acquire and Release</a></li>
+                    </ul>
+                </li>
+                <li><a href="#async-primitives">Async Concurrency Primitives</a></li>
+                <li><a href="#comparison-summary">Comparison Summary</a></li>
+                <li><a href="#common-pitfalls">Common Pitfalls and Best Practices</a></li>
+            </ul>
+        </nav>
+
+        <p>This appendix provides a technical summary of the concurrency tools available in the Rust standard library and the extended ecosystem. It is designed to help intermediate developers navigate the trade-offs between different synchronization mechanisms.</p>
+
+        <h2 id="send-sync-guarantees">The Send and Sync Guarantees</h2>
+
+        <p>The foundation of thread safety in Rust rests on two marker traits. Understanding these is essential for interpreting compiler errors in concurrent code.</p>
+
+        <p><strong>Send</strong> indicates that ownership of a type can be transferred safely between threads. Most types are <code>Send</code>. Notable exceptions include <code>Rc</code> and raw pointers. If a type contains a non-<code>Send</code> field, the type itself becomes non-<code>Send</code>.</p>
+
+        <p><strong>Sync</strong> indicates that a type can be shared safely between threads via immutable references. A type <code>T</code> is <code>Sync</code> if and only if a reference to it, <code>&amp;T</code>, is <code>Send</code>. Most <code>Send</code> types are also <code>Sync</code>. The primary exceptions are types with interior mutability that do not use thread-safe synchronization, such as <code>RefCell</code> and <code>Cell</code>.</p>
+
+        <p>Marker traits are automatic. The compiler implements them for your structs and enums if all their constituent fields implement the trait. You only need to implement them manually (and unsafely) when building new low-level primitives using raw pointers.</p>
+
+        <h2 id="thread-management">Thread Management Primitives</h2>
+
+        <p>Rust offers two primary ways to manage operating system threads.</p>
+
+        <p><strong>Standard Spawning</strong> (<code>std::thread::spawn</code>) creates a new OS thread. This primitive requires the closure and its captured data to have a <code>'static</code> lifetime. This is because the compiler cannot determine if the spawned thread will outlive the scope where it was created. This leads to the frequent use of <code>Arc</code> to share data and the <code>move</code> keyword to transfer ownership.</p>
+
+        <p><strong>Scoped Threads</strong> (<code>std::thread::scope</code>) allow threads to borrow data from the local stack. The <code>scope</code> function ensures that all threads spawned within its block are joined before the function returns. This proves to the compiler that the data on the stack will remain valid for the entire duration of the threads. Scoped threads eliminate the need for <code>Arc</code> in many fork-join parallel patterns.</p>
+
+        <h2 id="message-passing">Message Passing: The Channel Primitives</h2>
+
+        <p>Rust encourages message passing as a safer alternative to shared state. The standard library provides the <strong>MPSC</strong> (Multi-Producer, Single-Consumer) channel.</p>
+
+        <p><strong>Asynchronous Channels</strong> (<code>mpsc::channel</code>) are unbounded. The sender does not block when sending a message. This is convenient but dangerous for production systems. If the producer is faster than the consumer, messages accumulate in memory until the process terminates due to memory exhaustion.</p>
+
+        <p><strong>Synchronous Channels</strong> (<code>mpsc::sync_channel</code>) are bounded. They take a fixed capacity. When the buffer is full, the sender blocks until the consumer removes a message. This implements backpressure, naturally slowing down producers to match the speed of consumers.</p>
+
+        <p>For more complex scenarios, the ecosystem provides crates like <code>crossbeam-channel</code> or <code>flume</code>. These offer <strong>MPMC</strong> (Multi-Producer, Multi-Consumer) support and higher performance than the standard library implementation.</p>
+
+        <h2 id="shared-state">Shared State: Locking and Ownership</h2>
+
+        <p>When multiple threads must access the same memory location, Rust uses wrappers to enforce safety.</p>
+
+        <p><strong>Arc</strong> (Atomic Reference Counted) provides shared ownership. It ensures that the data stays alive as long as at least one thread holds a handle to it. <code>Arc</code> only provides immutable access to the inner data.</p>
+
+        <p><strong>Mutex</strong> (Mutual Exclusion) provides exclusive access. To modify data inside an <code>Arc</code>, you wrap it in a <code>Mutex</code>. Calling <code>lock</code> returns a <code>MutexGuard</code>, which provides a mutable reference. The lock is released automatically when the guard is dropped.</p>
+
+        <p><strong>RwLock</strong> (Reader-Writer Lock) is an optimization for scenarios where reads are frequent and writes are rare. It allows any number of concurrent readers but only one exclusive writer. <code>RwLock</code> has higher overhead than <code>Mutex</code>, so it should only be used when the critical section is long enough to justify the extra work.</p>
+
+        <h2 id="synchronization-primitives">Synchronization Primitives</h2>
+
+        <p>Beyond simple locking, threads often need to coordinate their timing.</p>
+
+        <p><strong>Condvar</strong> (Condition Variable) allows a thread to sleep while waiting for an event to occur. It is always used in conjunction with a <code>Mutex</code>. The thread locks the mutex, checks a condition, and if the condition is not met, calls <code>wait</code>. This atomically unlocks the mutex and puts the thread to sleep. When another thread calls <code>notify_one</code> or <code>notify_all</code>, the waiting thread wakes up and re-acquires the lock.</p>
+
+        <p><strong>Barrier</strong> enables a fixed number of threads to synchronize at a specific point. No thread can proceed past the barrier until all threads have called <code>wait</code>. This is ideal for phased computations.</p>
+
+        <p><strong>OnceLock</strong> provides a thread-safe way to initialize a value exactly once. It is the modern replacement for <code>lazy_static</code> and is used for global configuration or singletons.</p>
+
+        <h2 id="atomic-primitives">Atomic Primitives and Memory Ordering</h2>
+
+        <p>For simple integers and booleans, <strong>Atomics</strong> provide high-performance synchronization without the overhead of the operating system's thread scheduler.</p>
+
+        <p>Atomic types like <code>AtomicBool</code>, <code>AtomicUsize</code>, and <code>AtomicI64</code> provide methods for atomic load, store, and fetch-and-modify operations. These require an <code>Ordering</code> argument to specify how the CPU and compiler should handle instruction reordering.</p>
+
+        <h3 id="relaxed-ordering">Relaxed ordering</h3>
+
+        <p><code>Relaxed</code> provides no synchronization guarantees between threads. It only ensures that the operation itself is atomic. Use this for simple counters where the exact order of updates relative to other memory writes does not matter.</p>
+
+        <h3 id="seqcst-ordering">SeqCst (Sequentially Consistent)</h3>
+
+        <p><code>SeqCst</code> is the strongest ordering. It enforces a single global order for all operations. This is the safest default and should be used unless you have a specific, profiled reason to use a weaker ordering.</p>
+
+        <h3 id="acquire-release">Acquire and Release</h3>
+
+        <p><code>Acquire</code> and <code>Release</code> are used as pairs. A <code>Release</code> store ensures that all previous writes in that thread are visible to another thread that performs an <code>Acquire</code> load of the same atomic variable. This is the foundation of building custom synchronization primitives.</p>
+
+        <h2 id="async-primitives">Async Concurrency Primitives</h2>
+
+        <p>Asynchronous code requires different primitives because blocking the thread is forbidden in an async executor.</p>
+
+        <p><strong>Async Mutex</strong> (<code>tokio::sync::Mutex</code>) behaves like a standard mutex but provides an async <code>lock</code> method. It suspends the current task instead of blocking the OS thread. This should only be used when you need to hold a lock across an <code>await</code> point. For short-lived locks that do not involve I/O, the standard library <code>Mutex</code> is often more efficient.</p>
+
+        <p><strong>Async Channels</strong> (<code>tokio::sync::mpsc</code>) provide async <code>send</code> and <code>receive</code> methods. This allows tasks to wait for messages without occupying a thread.</p>
+
+        <p><strong>Select</strong> is a macro (<code>tokio::select!</code>) that allows a task to wait on multiple async operations simultaneously. It returns as soon as the first operation completes and cancels the others. This is the primary tool for implementing timeouts and cancellation logic.</p>
+
+        <h2 id="comparison-summary">Comparison Summary</h2>
+
+        <p>When choosing a primitive, consider the following technical criteria.</p>
+
+        <p><strong>Memory access.</strong> If you need shared ownership, use <code>Arc</code>. If you need shared mutability, use <code>Mutex</code> or <code>RwLock</code>. If you need lock-free primitives for integers, use <code>Atomics</code>.</p>
+
+        <p><strong>Communication style.</strong> If the logic follows a flow of data, use <strong>Channels</strong>. If the logic follows a state machine where multiple participants check global status, use <code>Mutex</code> or <code>Condvar</code>.</p>
+
+        <p><strong>Performance requirements.</strong> Mutexes involve the operating system and can be slow under high contention. Atomics are much faster but limited to simple types. RwLocks are better for read-heavy workloads but slower than Mutexes for write-heavy workloads.</p>
+
+        <p><strong>Async vs Sync.</strong> Never use a blocking primitive (like <code>std::sync::mpsc</code> or <code>std::thread::sleep</code>) inside an async task. Always use the runtime-specific async versions to ensure the executor remains responsive.</p>
+
+        <h2 id="common-pitfalls">Common Pitfalls and Best Practices</h2>
+
+        <p><strong>Poisoning</strong> occurs when a thread panics while holding a lock. The next thread that tries to lock the <code>Mutex</code> will receive an error. In most cases, you should call <code>unwrap</code> on the lock result, as a poisoned lock usually indicates an unrecoverable logic error.</p>
+
+        <p><strong>Deadlocks</strong> occur when two threads wait for each other to release locks. To avoid this, always acquire locks in a consistent, predefined order across your entire application. Keep critical sections as short as possible and never perform I/O or block while holding a lock.</p>
+
+        <p><strong>Starvation</strong> happens with <code>RwLock</code>s when readers continuously acquire the lock, preventing a writer from ever starting. Use a primitive that provides writer-priority if your workload is susceptible to this.</p>
+
+        <p>By selecting the correct primitive from this reference, you ensure that your concurrent system is not only free of data races but also optimized for the specific hardware and performance characteristics of your domain. Concurrency mastery in Rust is the ability to use these tools to build architectures that are as efficient as they are safe.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendix-c-quick-reference-trait-patterns.html">← Appendix C: Quick Reference - Trait Patterns</a>
+        <a href="index.html">Index</a>
+        <a href="appendices.html">Return to Appendices →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Appendix Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

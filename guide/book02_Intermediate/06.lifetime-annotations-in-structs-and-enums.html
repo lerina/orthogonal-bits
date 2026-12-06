@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 6: Lifetime Annotations in Structs and Enums — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="05.lifetime-fundamentals-deep-dive.html">← Chapter 5: Lifetime Fundamentals Deep Dive</a>
+        <a href="index.html">Index</a>
+        <a href="07.advanced-lifetime-patterns.html">Chapter 7: Advanced Lifetime Patterns →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 6: Lifetime Annotations in Structs and Enums</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#structs-hold-references">Structs That Hold References</a>
+                    <ul>
+                        <li><a href="#syntax-referenced-structs">The Syntax of Referenced Structs</a></li>
+                        <li><a href="#instantiating-structs">Instantiating Structs with Lifetimes</a></li>
+                        <li><a href="#multiple-lifetime-params-structs">Multiple Lifetime Parameters in Structs</a></li>
+                        <li><a href="#mutable-references-structs">Mutable References in Structs</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#methods-on-structs">Methods on Structs with Lifetimes</a>
+                    <ul>
+                        <li><a href="#elision-in-methods">Elision in Methods</a></li>
+                        <li><a href="#pitfalls-impl-blocks">The pitfalls of impl blocks</a></li>
+                        <li><a href="#mutable-iterator-problem">The Mutable Iterator Problem</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#enums-referenced-data">Enums with Referenced Data</a>
+                    <ul>
+                        <li><a href="#methods-generic-enums">Implementing Methods on Generic Enums</a></li>
+                    </ul>
+                </li>
+                <li><a href="#cow-case-study">Case Study: A Copy-on-Write (Cow) Implementation</a></li>
+                <li>
+                    <a href="#nested-structures">Nested Structures and Lifetime Propagation</a>
+                    <ul>
+                        <li><a href="#coloring-problem">The &quot;Coloring Problem&quot; Solution</a></li>
+                    </ul>
+                </li>
+                <li><a href="#cursor-iterator-pattern">Advanced Pattern: The Cursor/Iterator</a></li>
+                <li>
+                    <a href="#config-loader-case-study">Case Study: A Configuration Loader</a>
+                    <ul>
+                        <li><a href="#config-loader-analysis">Step-by-Step Analysis</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#common-pitfalls-errors">Common Pitfalls and Error Messages</a>
+                    <ul>
+                        <li><a href="#error-1">Error 1: Struct contains a borrowed value</a></li>
+                        <li><a href="#error-2">Error 2: Implicit elided lifetime not allowed here</a></li>
+                        <li><a href="#error-3">Error 3: Parameter is &amp;'a mut self</a></li>
+                    </ul>
+                </li>
+                <li><a href="#best-practices">Best Practices</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we explored lifetimes in the context of functions. We learned that lifetime parameters act as a bridge, connecting the scopes of input references to the scopes of output references. Functions are transient; they run, they calculate, they return, and their stack frames disappear. Because of this transience, managing lifetimes in functions is largely about defining a contract for the duration of the call.</p>
+
+        <p>However, Rust programming is not just about calling functions. It is about defining data structures that model your domain. When you introduce references into structs and enums, you move from transient borrowing to <em>persistent</em> borrowing. You are defining types that cannot exist on their own; they are inherently tied to the existence of some other data.</p>
+
+        <p>This adds a layer of complexity. When a struct holds a reference, the struct itself acquires a lifetime. It cannot outlive the data it points to. This constraint infects everything that touches the struct. Any function that takes the struct as an argument needs to know about that lifetime. Any struct that includes this struct as a field needs to propagate that lifetime.</p>
+
+        <p>This chapter is about navigating that complexity. We will learn how to define structs that act as zero-copy views into other data, how to implement methods on them without fighting the borrow checker, and how to use enums to create hybrid types that can be either owned or borrowed.</p>
+
+        <h2 id="structs-hold-references">Structs That Hold References</h2>
+
+        <p>The most common reason to put a reference in a struct is performance. You want to avoid deep copying data. This is often called the &quot;View&quot; pattern or &quot;Zero-Copy&quot; architecture.</p>
+
+        <p>Consider a system that processes large JSON documents. A naive approach would parse the JSON string and allocate a new <code>String</code> for every key and value. This involves thousands of heap allocations. A zero-copy approach would parse the JSON string but keep the keys and values as <code>&amp;str</code> references pointing back to the original input buffer. To do this, your data structures must hold references.</p>
+
+        <h3 id="syntax-referenced-structs">The Syntax of Referenced Structs</h3>
+
+        <p>If you try to define a struct with a reference field without a lifetime annotation, the compiler will stop you immediately.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// This will not compile
+struct UserView {
+    username: &amp;str, // Error: expected named lifetime parameter
+    email: &amp;str,
+}</code></pre>
+
+        <p>The compiler requires you to name the lifetime. Just like functions, we use angle brackets to declare the generic parameter.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct UserView&lt;'a&gt; {
+    username: &amp;'a str,
+    email: &amp;'a str,
+}</code></pre>
+
+        <p>This definition reads: &quot;The struct <code>UserView</code> has a lifetime parameter <code>'a</code>. It holds two string slices, <code>username</code> and <code>email</code>, both of which must live for at least <code>'a</code>.&quot;</p>
+
+        <p>Consequently, an instance of <code>UserView</code> cannot live longer than <code>'a</code>.</p>
+
+        <h3 id="instantiating-structs">Instantiating Structs with Lifetimes</h3>
+
+        <p>When you create an instance of this struct, the compiler resolves <code>'a</code> to the concrete lifetime of the data being borrowed.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let raw_data = String::from("admin|admin@example.com");
+    let parts: Vec&lt;&amp;str&gt; = raw_data.split('|').collect();
+
+    let user = UserView {
+        username: parts[0],
+        email: parts[1],
+    };
+
+    println!("User: {}", user.username);
+}</code></pre>
+
+        <p>In this example:</p>
+
+        <ol>
+            <li><code>raw_data</code> is the owner.</li>
+            <li><code>parts</code> contains references to <code>raw_data</code>.</li>
+            <li><code>user</code> takes those references.</li>
+            <li>Therefore, <code>user</code> is tied to the lifetime of <code>raw_data</code>.</li>
+        </ol>
+
+        <p>If we try to drop <code>raw_data</code> while <code>user</code> is still active, we get a compile error.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let user;
+    {
+        let raw_data = String::from("admin|admin@example.com");
+        let parts: Vec&lt;&amp;str&gt; = raw_data.split('|').collect();
+
+        // We attempt to extract the view out of the inner scope
+        user = UserView {
+            username: parts[0],
+            email: parts[1],
+        };
+    } // raw_data is dropped here
+
+    // Error: borrowed value does not live long enough
+    println!("User: {}", user.username);
+}</code></pre>
+
+        <p>The compiler prevents the use-after-free error. <code>user</code> has the type <code>UserView&lt;'concrete&gt;</code>, where <code>'concrete</code> is the scope of the inner block. We are trying to use it in the outer block. The constraint is violated.</p>
+
+        <h3 id="multiple-lifetime-params-structs">Multiple Lifetime Parameters in Structs</h3>
+
+        <p>Just as with functions, you can have multiple lifetime parameters in a struct if the fields refer to different sources with different lifecycles.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Context&lt;'app, 'req&gt; {
+    app_config: &amp;'app Config,
+    request_id: &amp;'req str,
+}</code></pre>
+
+        <p>Here, <code>Context</code> holds a reference to a long-lived <code>Config</code> (perhaps global or strictly tied to <code>main</code>) and a short-lived <code>request_id</code> (tied to a specific HTTP request).</p>
+
+        <p>By splitting the lifetimes, you allow them to vary independently. If you used one lifetime <code>'a</code> for both, the <code>Context</code> would be constrained by the shorter of the two. In practice, multiple lifetimes in structs are rare unless you are writing complex libraries. Usually, defining a single lifetime <code>'a</code> that represents &quot;the lifetime of the underlying data&quot; is sufficient.</p>
+
+        <h3 id="mutable-references-structs">Mutable References in Structs</h3>
+
+        <p>Structs can also hold mutable references.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Mutator&lt;'a&gt; {
+    data: &amp;'a mut Vec&lt;i32&gt;,
+}</code></pre>
+
+        <p>This struct now has exclusive access to the <code>Vec</code>. As long as <code>Mutator</code> exists, the original vector cannot be read or written to by anyone else.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let mut numbers = vec![1, 2, 3];
+
+    let mutator = Mutator { data: &amp;mut numbers };
+
+    // println!("{:?}", numbers); // Error: cannot borrow `numbers` as immutable
+                                   // because it is also borrowed as mutable
+
+    mutator.data.push(4);
+} // mutator is dropped here, numbers is accessible again</code></pre>
+
+        <p>This pattern is useful for wrapping a mutable reference to provide a temporary, specialized API for modifying data. However, it locks the data for the duration of the struct's life.</p>
+
+        <h2 id="methods-on-structs">Methods on Structs with Lifetimes</h2>
+
+        <p>Defining the struct is only half the battle. You rarely interact with fields directly; you write methods. This brings us back to <code>impl</code> blocks.</p>
+
+        <p>When implementing methods for a generic struct, you must declare the lifetime parameters in the <code>impl</code> line.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a&gt; UserView&lt;'a&gt; {
+    fn get_username(&amp;self) -&gt; &amp;'a str {
+        self.username
+    }
+}</code></pre>
+
+        <p>Let us decode <code>impl&lt;'a&gt; UserView&lt;'a&gt;</code>.</p>
+
+        <p>The first <code>&lt;'a&gt;</code> declares the generic parameter for the implementation block.</p>
+
+        <p>The second <code>UserView&lt;'a&gt;</code> applies that parameter to the concrete type we are implementing.</p>
+
+        <h3 id="elision-in-methods">Elision in Methods</h3>
+
+        <p>In the example above, I explicitly wrote the return lifetime <code>-&gt; &amp;'a str</code>. However, thanks to the lifetime elision rules discussed in Chapter 5, we usually do not need to be this explicit.</p>
+
+        <p>Recall Rule 3 of elision: If <code>&amp;self</code> is present, the return lifetime is tied to <code>&amp;self</code>.</p>
+
+        <p>Wait. Look closely at the explicit signature:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_username(&amp;self) -&gt; &amp;'a str</code></pre>
+
+        <p>Is the return value tied to <code>&amp;self</code>? No. It is tied to <code>'a</code>.</p>
+
+        <p><code>&amp;self</code> has an anonymous lifetime (let's call it <code>'me</code>). So the full expansion is:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_username&lt;'me&gt;(&amp;'me self) -&gt; &amp;'a str</code></pre>
+
+        <p>The returned reference lives as long as the underlying data (<code>'a</code>), which is likely much longer than the transient view struct (<code>'me</code>).</p>
+
+        <p>If we used pure elision:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_username(&amp;self) -&gt; &amp;str</code></pre>
+
+        <p>The compiler expands this to:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_username&lt;'me&gt;(&amp;'me self) -&gt; &amp;'me str</code></pre>
+
+        <p>This means &quot;the returned string lives only as long as this <code>UserView</code> struct instance.&quot;</p>
+
+        <p>In many cases, this distinction does not matter. If <code>UserView</code> goes out of scope, you probably stop using the string slice anyway. But technically, the explicit version <code>-&gt; &amp;'a str</code> is more flexible. It allows the string slice to outlive the <code>UserView</code> struct, because the string slice points to the original owner, not the <code>UserView</code> itself.</p>
+
+        <h3 id="pitfalls-impl-blocks">The pitfalls of impl blocks</h3>
+
+        <p>A common mistake is forgetting to declare the lifetime on the <code>impl</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Error: 'a is not defined
+impl UserView&lt;'a&gt; {
+    // ...
+}</code></pre>
+
+        <p>You must declare it: <code>impl&lt;'a&gt; ...</code>.</p>
+
+        <p>Another confusion arises when you want to write a method that doesn't use the lifetime <code>'a</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a&gt; UserView&lt;'a&gt; {
+    fn greet(&amp;self) {
+        println!("Hello {}", self.username);
+    }
+}</code></pre>
+
+        <p>This is fine. The method simply uses the data.</p>
+
+        <h3 id="mutable-iterator-problem">The Mutable Iterator Problem</h3>
+
+        <p>Let us look at a more complex example involving mutable references and methods. This is where many developers get stuck.</p>
+
+        <p>Suppose we have a struct wrapping a mutable slice.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct SliceWrapper&lt;'a&gt; {
+    slice: &amp;'a mut [i32],
+}
+
+impl&lt;'a&gt; SliceWrapper&lt;'a&gt; {
+    // We want a method that returns a mutable reference to an element
+    fn get_mut(&amp;mut self, index: usize) -&gt; Option&lt;&amp;mut i32&gt; {
+        self.slice.get_mut(index)
+    }
+}</code></pre>
+
+        <p>If we use elision, the signature is:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn get_mut&lt;'b&gt;(&amp;'b mut self, index: usize) -&gt; Option&lt;&amp;'b mut i32&gt;</code></pre>
+
+        <p>This says the returned reference is tied to the lifetime of <code>self</code> (the wrapper), not <code>'a</code> (the underlying data). This is usually what we want.</p>
+
+        <p>However, consider this usage:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let mut data = vec![1, 2, 3];
+    let mut wrapper = SliceWrapper { slice: &amp;mut data };
+
+    let x = wrapper.get_mut(0);
+    let y = wrapper.get_mut(1); // Error!
+}</code></pre>
+
+        <p>Why is this an error?</p>
+
+        <p><code>get_mut</code> takes <code>&amp;mut self</code>. This borrows <code>wrapper</code> mutably.</p>
+
+        <p>The returned <code>x</code> is tied to the lifetime of that borrow (due to elision).</p>
+
+        <p>As long as <code>x</code> is alive, <code>wrapper</code> remains mutably borrowed.</p>
+
+        <p>When we try to call <code>wrapper.get_mut(1)</code>, we try to borrow <code>wrapper</code> mutably again.</p>
+
+        <p>Rust forbids two mutable borrows at the same time.</p>
+
+        <p>Wait, you might say, &quot;But <code>x</code> points to index 0, and <code>y</code> points to index 1. They are disjoint!&quot;</p>
+
+        <p>The compiler does not know that <code>get_mut</code> returns disjoint parts of the slice. It only sees the signature: &quot;Input borrows <code>self</code>, Output borrows <code>self</code>. Output is alive, therefore <code>self</code> is borrowed.&quot;</p>
+
+        <p>To solve this, you would need to implement <code>split_at_mut</code> or similar logic that returns multiple references in a single call, or use raw pointers (<code>unsafe</code>). This is a known limitation of the borrow checker when working with methods on structs holding mutable references. The struct acts as a single unit of borrowing.</p>
+
+        <h2 id="enums-referenced-data">Enums with Referenced Data</h2>
+
+        <p>Structs are product types (AND). Enums are sum types (OR). Enums can also store references, and the rules are identical. You must declare the lifetime parameter on the enum.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum StringSource&lt;'a&gt; {
+    Literal(&amp;'static str),
+    Borrowed(&amp;'a str),
+    Owned(String),
+}</code></pre>
+
+        <p>This pattern is incredibly powerful. It allows a function to accept data from anywhere, whether it is a hardcoded string literal, a substring from a larger document, or a newly allocated string, and treat all of them uniformly.</p>
+
+        <h3 id="methods-generic-enums">Implementing Methods on Generic Enums</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a&gt; StringSource&lt;'a&gt; {
+    fn as_str(&amp;self) -&gt; &amp;str {
+        match self {
+            StringSource::Literal(s) =&gt; s,
+            StringSource::Borrowed(s) =&gt; s,
+            StringSource::Owned(s) =&gt; s.as_str(),
+        }
+    }
+}</code></pre>
+
+        <p>The return type here is <code>&amp;str</code>. Due to elision, it is bound to the lifetime of <code>&amp;self</code>.</p>
+
+        <p>If we wanted to return <code>&amp;'a str</code>, we would have a problem.</p>
+
+        <ul>
+            <li><code>Borrowed</code> returns <code>&amp;'a str</code>. (Good)</li>
+            <li><code>Literal</code> returns <code>&amp;'static str</code>, which is a subtype of <code>&amp;'a str</code>. (Good)</li>
+            <li><code>Owned</code> returns a reference to the <code>String</code> owned by the enum. This reference cannot live longer than the enum itself. It cannot live for <code>'a</code> (unless <code>'a</code> happens to be shorter than the enum, but the signature implies <code>'a</code> is external).</li>
+        </ul>
+
+        <p>So, <code>fn as_str(&amp;self) -&gt; &amp;str</code> is the correct signature. It returns a view valid as long as the enum exists.</p>
+
+        <h2 id="cow-case-study">Case Study: A Copy-on-Write (Cow) Implementation</h2>
+
+        <p>The standard library provides <code>std::borrow::Cow</code> (Copy on Write), which encapsulates this logic. Let's rebuild a simplified version to understand the lifetimes.</p>
+
+        <p>We want a type that holds a borrowed slice <code>&amp;'a [T]</code>. But if we need to modify it, we &quot;upgrade&quot; it to an owned <code>Vec&lt;T&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum MyCow&lt;'a, T: Clone&gt; {
+    Borrowed(&amp;'a [T]),
+    Owned(Vec&lt;T&gt;),
+}
+
+impl&lt;'a, T: Clone&gt; MyCow&lt;'a, T&gt; {
+    fn new(input: &amp;'a [T]) -&gt; Self {
+        MyCow::Borrowed(input)
+    }
+
+    // Returns a mutable reference to the data.
+    // If it is borrowed, it clones it into Owned first.
+    fn to_mut(&amp;mut self) -&gt; &amp;mut Vec&lt;T&gt; {
+        match self {
+            MyCow::Owned(ref mut vec) =&gt; vec,
+            MyCow::Borrowed(slice) =&gt; {
+                let vec = slice.to_vec();
+                *self = MyCow::Owned(vec);
+                // Recursive call to get the reference from the now-Owned variant
+                match self {
+                    MyCow::Owned(ref mut vec) =&gt; vec,
+                    _ =&gt; unreachable!(),
+                }
+            }
+        }
+    }
+}</code></pre>
+
+        <p>This is a quintessential example of using enums with lifetimes to optimize allocations. You can pass <code>MyCow</code> around efficiently. You only pay the allocation cost if you call <code>to_mut</code>.</p>
+
+        <h2 id="nested-structures">Nested Structures and Lifetime Propagation</h2>
+
+        <p>Lifetimes are contagious. If you have a struct that holds a reference, and you put that struct inside another struct, the parent struct must also have a lifetime parameter.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Part&lt;'a&gt; {
+    content: &amp;'a str,
+}
+
+struct Document&lt;'a&gt; {
+    title: Part&lt;'a&gt;,
+    body: Part&lt;'a&gt;,
+}</code></pre>
+
+        <p>You cannot &quot;hide&quot; the lifetime. You cannot define <code>struct Document { title: Part }</code> because <code>Part</code> requires a lifetime parameter.</p>
+
+        <p>This propagation can become tedious in complex object hierarchies. It creates a &quot;coloring problem&quot; where borrowing at the leaf node forces generic parameters all the way up to the root controller.</p>
+
+        <h3 id="coloring-problem">The &quot;Coloring Problem&quot; Solution</h3>
+
+        <p>If you find yourself with <code>struct App&lt;'a, 'b, 'c&gt;</code>, you have likely over-constrained your architecture.</p>
+
+        <p>The solution is usually to break the hierarchy. Instead of a deep tree of borrowed structs, separate the &quot;Owner&quot; from the &quot;View&quot;.</p>
+
+        <ol>
+            <li><strong>The Owner:</strong> A struct with no lifetimes. <code>struct Database { data: Vec&lt;String&gt; }</code>.</li>
+            <li><strong>The View:</strong> A transient struct used for a specific operation. <code>struct QueryResult&lt;'a&gt; { results: Vec&lt;&amp;'a String&gt; }</code>.</li>
+        </ol>
+
+        <p>Do not try to make the persistent <code>Database</code> struct hold references to itself or other long-lived peers. Rust struggles with self-referential structures (covered in Chapter 8). Keep your long-lived data structures &quot;owned&quot; (using <code>String</code>, <code>Box</code>, <code>Vec</code>, <code>Arc</code>). Use lifetimes primarily for short-lived objects that process that data.</p>
+
+        <h2 id="cursor-iterator-pattern">Advanced Pattern: The Cursor/Iterator</h2>
+
+        <p>A common use case for structs with lifetimes is the &quot;Cursor&quot; or &quot;Iterator&quot; pattern. This is a struct that holds a reference to a collection and tracks the current position.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Cursor&lt;'a&gt; {
+    data: &amp;'a [u8],
+    position: usize,
+}
+
+impl&lt;'a&gt; Cursor&lt;'a&gt; {
+    fn next_byte(&amp;mut self) -&gt; Option&lt;u8&gt; {
+        if self.position &lt; self.data.len() {
+            let b = self.data[self.position];
+            self.position += 1;
+            Some(b)
+        } else {
+            None
+        }
+    }
+
+    fn peek(&amp;self) -&gt; Option&lt;u8&gt; {
+        if self.position &lt; self.data.len() {
+            Some(self.data[self.position])
+        } else {
+            None
+        }
+    }
+
+    // Returns a slice of the remaining data.
+    // The slice lives as long as the original data ('a).
+    fn remaining(&amp;self) -&gt; &amp;'a [u8] {
+        &amp;self.data[self.position..]
+    }
+}</code></pre>
+
+        <p>Notice the return type of <code>remaining</code>. It returns <code>&amp;'a [u8]</code>.</p>
+
+        <p>This is powerful. Even if the <code>Cursor</code> is dropped, the slice returned by <code>remaining()</code> is valid because it points to the original data, not the cursor.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn main() {
+    let bytes = vec![1, 2, 3, 4, 5];
+    let slice;
+    {
+        let mut cursor = Cursor { data: &amp;bytes, position: 2 };
+        slice = cursor.remaining();
+        // cursor is dropped here
+    }
+
+    // slice is still valid because it is tied to 'bytes', not 'cursor'
+    println!("{:?}", slice); // [3, 4, 5]
+}</code></pre>
+
+        <p>This decoupling of the returned value from the worker struct is a key advantage of explicit lifetime annotations.</p>
+
+        <h2 id="config-loader-case-study">Case Study: A Configuration Loader</h2>
+
+        <p>Let us build a realistic component: a configuration loader that reads a file string and exposes typed accessors. We want to avoid allocating new strings for keys and values.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::collections::HashMap;
+
+// The struct holding the references
+struct ConfigView&lt;'a&gt; {
+    // We map key (&amp;str) to value (&amp;str)
+    entries: HashMap&lt;&amp;'a str, &amp;'a str&gt;,
+}
+
+impl&lt;'a&gt; ConfigView&lt;'a&gt; {
+    fn parse(content: &amp;'a str) -&gt; Self {
+        let mut entries = HashMap::new();
+
+        for line in content.lines() {
+            if let Some((key, value)) = line.split_once('=') {
+                entries.insert(key.trim(), value.trim());
+            }
+        }
+
+        ConfigView { entries }
+    }
+
+    fn get(&amp;self, key: &amp;str) -&gt; Option&lt;&amp;'a str&gt; {
+        // We return &amp;'a str, not &amp;str tied to self.
+        // This allows the value to be used after the ConfigView is dropped.
+        self.entries.get(key).copied()
+    }
+}
+
+fn main() {
+    let config_data = String::from("ip=127.0.0.1\nport=8080");
+
+    let ip_address;
+    {
+        let view = ConfigView::parse(&amp;config_data);
+        // We can get the IP and keep it
+        ip_address = view.get("ip").unwrap_or("localhost");
+        // view is dropped
+    }
+
+    // ip_address is valid because it borrows from config_data
+    println!("Connecting to {}", ip_address);
+}</code></pre>
+
+        <h3 id="config-loader-analysis">Step-by-Step Analysis</h3>
+
+        <ol>
+            <li><strong>Input:</strong> <code>ConfigView::parse</code> takes <code>&amp;'a str</code>. This establishes that the returned struct is tied to this string.</li>
+            <li><strong>Storage:</strong> <code>HashMap&lt;&amp;'a str, &amp;'a str&gt;</code> stores slices of that string. No copying of keys or values occurs.</li>
+            <li><strong>Access:</strong> <code>get</code> returns <code>Option&lt;&amp;'a str&gt;</code>. Note the use of <code>.copied()</code>. <code>HashMap::get</code> returns <code>&amp;&amp;'a str</code> (a reference to the key inside the map). We want <code>&amp;'a str</code> (the key itself). Since <code>&amp;str</code> is <code>Copy</code>, we can copy the reference out.</li>
+            <li><strong>Utility:</strong> We successfully extracted a value (<code>ip_address</code>) that outlived the parser (<code>view</code>).</li>
+        </ol>
+
+        <p>This is idiomatic, high-performance Rust.</p>
+
+        <h2 id="common-pitfalls-errors">Common Pitfalls and Error Messages</h2>
+
+        <p>When working with structs and lifetimes, you will encounter specific compiler errors. Learning to recognize them is half the battle.</p>
+
+        <h3 id="error-1">Error 1: &quot;Struct contains a borrowed value, but the signature does not say which one&quot;</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Broken {
+    x: &amp;i32
+}</code></pre>
+
+        <p>Fix: Add <code>&lt;'a&gt;</code> to struct and <code>&amp;'a i32</code> to field.</p>
+
+        <h3 id="error-2">Error 2: &quot;Implicit elided lifetime not allowed here&quot;</h3>
+
+        <p>This happens when you use the struct in a function signature but forget the angle brackets.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn process(view: ConfigView) { ... }</code></pre>
+
+        <p>Fix: <code>fn process(view: ConfigView&lt;'_&gt;)</code> or <code>fn process&lt;'a&gt;(view: ConfigView&lt;'a&gt;)</code>.</p>
+
+        <p>The <code>'_</code> syntax is the &quot;anonymous lifetime.&quot; It tells the compiler to infer the lifetime, just like it does for <code>&amp;str</code>. It is usually the best choice unless you need to explicitly link the lifetime to something else.</p>
+
+        <h3 id="error-3">Error 3: &quot;Parameter is &amp;'a mut self&quot; (The Setter Trap)</h3>
+
+        <p>We touched on this earlier, but it bears repeating.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a&gt; MyStruct&lt;'a&gt; {
+    fn update(&amp;'a mut self) { ... }
+}</code></pre>
+
+        <p>This signature is almost always wrong. It says: &quot;I want to borrow <code>self</code> mutably for the ENTIRE duration of lifetime <code>'a</code>.&quot;</p>
+
+        <p>Since <code>'a</code> is usually the lifetime of the data inside the struct, this locks the struct forever. You can never call this method twice, and you can never use the struct after calling it.</p>
+
+        <p>Fix: Use standard elision <code>fn update(&amp;mut self)</code>. This creates a temporary mutable borrow that ends when the function returns.</p>
+
+        <h2 id="best-practices">Best Practices</h2>
+
+        <h3>1. Default to Owned Types</h3>
+
+        <p>For your core data models (<code>User</code>, <code>Product</code>, <code>Order</code>), use owned types (<code>String</code>, <code>Vec&lt;u8&gt;</code>). Do not sprinkle lifetimes on your primary database entities just to save a few microseconds of copying. The complexity cost is rarely worth it for long-lived objects.</p>
+
+        <h3>2. Use Views for Processing</h3>
+
+        <p>Use structs with references for intermediate processing steps. Parsers, serializers, search indexers, and template renderers are great candidates for borrowed structs.</p>
+
+        <h3>3. Avoid Self-Referential Structs</h3>
+
+        <p>Do not try to define a struct that holds an owned <code>String</code> field and a <code>&amp;str</code> reference field pointing to that same <code>String</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct SelfRef&lt;'a&gt; {
+    owner: String,
+    reference: &amp;'a str, // Points to owner?
+}</code></pre>
+
+        <p>This is impossible in safe Rust because moving the struct (which moves <code>owner</code>) would invalidate <code>reference</code>. We will discuss workarounds in Chapter 8 (<code>Pin</code> and <code>unsafe</code>), but as a rule: Structs should either own data OR borrow data, rarely both, and never borrow from themselves.</p>
+
+        <h3>4. Use derive(Clone, Copy) carefully</h3>
+
+        <p>If a struct contains references, it can implement <code>Copy</code> if all its fields implement <code>Copy</code>.</p>
+
+        <p><code>struct PointRef&lt;'a&gt; { x: &amp;'a i32, y: &amp;'a i32 }</code> can be <code>Copy</code>.</p>
+
+        <p>This effectively makes the struct a complex pointer. This is valid and useful.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>Introducing lifetimes to structs transforms them from independent containers into dependent views.</p>
+
+        <ul>
+            <li><strong>Syntax:</strong> <code>struct Name&lt;'a&gt; { field: &amp;'a Type }</code>.</li>
+            <li><strong>Meaning:</strong> The struct cannot outlive the data it references.</li>
+            <li><strong>Propagation:</strong> Any struct containing a referenced struct must also have a lifetime parameter.</li>
+            <li><strong>Methods:</strong> Implementations must declare the lifetime: <code>impl&lt;'a&gt; Name&lt;'a&gt;</code>.</li>
+            <li><strong>Enums:</strong> Can hold references too, enabling patterns like <code>Cow</code>.</li>
+        </ul>
+
+        <p>By mastering this, you unlock the ability to write zero-copy parsers and efficient view layers. You stop fighting the borrow checker because you understand the contract you are writing: &quot;I promise this struct is just a temporary window into that data over there.&quot;</p>
+
+        <p>In the next chapter, we will encounter the final hurdle of lifetime syntax: advanced bounds. We will look at how to constrain generics with lifetimes (<code>T: 'a</code>), the subtle meaning of <code>for&lt;'a&gt;</code>, and the mysteries of the <code>'static</code> bound.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="05.lifetime-fundamentals-deep-dive.html">← Chapter 5: Lifetime Fundamentals Deep Dive</a>
+        <a href="index.html">Index</a>
+        <a href="07.advanced-lifetime-patterns.html">Chapter 7: Advanced Lifetime Patterns →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

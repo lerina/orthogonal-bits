@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix B: Quick Reference - Lifetime Syntax — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendix-a-quick-reference-error-handling.html">← Appendix A: Quick Reference - Error Handling</a>
+        <a href="index.html">Index</a>
+        <a href="appendix-c-quick-reference-trait-patterns.html">Appendix C: Quick Reference - Trait Patterns →</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Appendix B: Quick Reference - Lifetime Syntax</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible appendix contents -->
+        <nav aria-label="Appendix contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Appendix Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#basic-reference-syntax">Basic Reference Syntax</a>
+                    <ul>
+                        <li><a href="#immutable-references">Immutable References</a></li>
+                        <li><a href="#mutable-references">Mutable References</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#function-annotation-patterns">Function Annotation Patterns</a>
+                    <ul>
+                        <li><a href="#single-lifetime-bridge">Single Lifetime Bridge</a></li>
+                        <li><a href="#multiple-lifetime-parameters">Multiple Lifetime Parameters</a></li>
+                        <li><a href="#intersection-pattern">The Intersection Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#lifetime-elision-rules">Lifetime Elision Rules</a>
+                    <ul>
+                        <li><a href="#rule-1-input-assignment">Rule 1: Input Assignment</a></li>
+                        <li><a href="#rule-2-single-input">Rule 2: Single Input Propagation</a></li>
+                        <li><a href="#rule-3-method-self">Rule 3: Method Self Propagation</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#struct-enum-annotations">Struct and Enum Annotations</a>
+                    <ul>
+                        <li><a href="#structs-with-references">Structs with References</a></li>
+                        <li><a href="#enums-with-references">Enums with References</a></li>
+                        <li><a href="#implementing-methods">Implementing Methods</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#static-lifetime">The 'static Lifetime</a>
+                    <ul>
+                        <li><a href="#static-references">Static References</a></li>
+                        <li><a href="#static-bounds">Static Bounds (T: 'static)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#advanced-lifetime-syntax">Advanced Lifetime Syntax</a>
+                    <ul>
+                        <li><a href="#anonymous-lifetime">The Anonymous Lifetime ('_)</a></li>
+                        <li><a href="#lifetime-bounds">Lifetime Bounds ('a: 'b)</a></li>
+                        <li><a href="#hrtb">Higher-Ranked Trait Bounds (for&lt;'a&gt;)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#common-error-messages">Common Error Messages and Solutions</a>
+                    <ul>
+                        <li><a href="#error-borrowed-value">Error: &quot;borrowed value does not live long enough&quot;</a></li>
+                        <li><a href="#error-missing-specifier">Error: &quot;missing lifetime specifier&quot;</a></li>
+                        <li><a href="#error-explicit-lifetime-required">Error: &quot;explicit lifetime required in the type of parameter&quot;</a></li>
+                        <li><a href="#error-may-not-live-long-enough">Error: &quot;lifetime may not live long enough&quot;</a></li>
+                    </ul>
+                </li>
+                <li><a href="#best-practices-summary">Best Practices Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>This appendix serves as a practical guide to the syntax and patterns of lifetime annotations in Rust. While Part II of this book explored the deep theory of memory safety, this reference is intended for quick lookup when you encounter specific compiler errors or need to design complex data structures.</p>
+
+        <h2 id="basic-reference-syntax">Basic Reference Syntax</h2>
+
+        <p>Lifetimes are names for scopes. In syntax, they are preceded by an apostrophe.</p>
+
+        <h3 id="immutable-references">Immutable References</h3>
+
+        <p>The standard immutable reference is <code>&amp;T</code>. When a lifetime name is required, it is placed between the ampersand and the type.</p>
+
+        <p><code>&amp;'a T</code> reads as: a reference to a value of type <code>T</code> that is valid for at least the scope named <code>'a</code>.</p>
+
+        <h3 id="mutable-references">Mutable References</h3>
+
+        <p>For mutable references, the lifetime annotation precedes the <code>mut</code> keyword.</p>
+
+        <p><code>&amp;'a mut T</code> reads as: a mutable reference to a value of type <code>T</code> that is valid for at least the scope named <code>'a</code>.</p>
+
+        <h2 id="function-annotation-patterns">Function Annotation Patterns</h2>
+
+        <p>In functions, lifetimes define the relationship between the inputs and the outputs.</p>
+
+        <h3 id="single-lifetime-bridge">Single Lifetime Bridge</h3>
+
+        <p>When a function returns a reference that is derived from one of its inputs, the lifetimes must be linked.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// The output reference will be valid as long as the input reference is valid.
+fn identity&lt;'a&gt;(input: &amp;'a str) -&gt; &amp;'a str {
+    input
+}</code></pre>
+
+        <h3 id="multiple-lifetime-parameters">Multiple Lifetime Parameters</h3>
+
+        <p>If a function takes multiple references but the output is only related to one of them, use distinct names to avoid over-constraining the caller.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// The output is only tied to 'a.
+// The reference 'b can be much shorter than 'a.
+fn select_first&lt;'a, 'b&gt;(first: &amp;'a str, second: &amp;'b str) -&gt; &amp;'a str {
+    first
+}</code></pre>
+
+        <h3 id="intersection-pattern">The Intersection Pattern</h3>
+
+        <p>If a function can return a reference to either of two inputs, both inputs must share the same lifetime name. The resulting lifetime will be the intersection (the shorter) of the two concrete scopes.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// 'a will be the scope that is common to both x and y.
+fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {
+    if x.len() &gt; y.len() { x } else { y }
+}</code></pre>
+
+        <h2 id="lifetime-elision-rules">Lifetime Elision Rules</h2>
+
+        <p>The Rust compiler applies three deterministic rules to infer lifetimes when they are omitted. If these rules result in ambiguity, manual annotation is required.</p>
+
+        <h3 id="rule-1-input-assignment">Rule 1: Input Assignment</h3>
+
+        <p>Each parameter that is a reference gets its own distinct lifetime parameter.</p>
+
+        <p><code>fn foo(x: &amp;i32, y: &amp;i32)</code> becomes <code>fn foo&lt;'a, 'b&gt;(x: &amp;'a i32, y: &amp;'b i32)</code>.</p>
+
+        <h3 id="rule-2-single-input">Rule 2: Single Input Propagation</h3>
+
+        <p>If there is exactly one input lifetime parameter, that lifetime is assigned to all output lifetime parameters.</p>
+
+        <p><code>fn foo(x: &amp;i32) -&gt; &amp;i32</code> becomes <code>fn foo&lt;'a&gt;(x: &amp;'a i32) -&gt; &amp;'a i32</code>.</p>
+
+        <h3 id="rule-3-method-self">Rule 3: Method Self Propagation</h3>
+
+        <p>If there are multiple input lifetime parameters, but one of them is <code>&amp;self</code> or <code>&amp;mut self</code>, the lifetime of <code>self</code> is assigned to all output lifetime parameters. This supports the common pattern of returning a reference to a field of the struct.</p>
+
+        <h2 id="struct-enum-annotations">Struct and Enum Annotations</h2>
+
+        <p>Types that hold references must be annotated. This ensures that an instance of the type cannot outlive the data it references.</p>
+
+        <h3 id="structs-with-references">Structs with References</h3>
+
+        <p>The lifetime parameter is declared after the struct name and used in the field definitions.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct Parser&lt;'a&gt; {
+    buffer: &amp;'a [u8],
+    position: usize,
+}</code></pre>
+
+        <h3 id="enums-with-references">Enums with References</h3>
+
+        <p>Enums follow the same pattern. They can mix borrowed and owned data.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum CowString&lt;'a&gt; {
+    Borrowed(&amp;'a str),
+    Owned(String),
+}</code></pre>
+
+        <h3 id="implementing-methods">Implementing Methods</h3>
+
+        <p>When implementing methods for a generic type with a lifetime, the lifetime must be declared in the <code>impl</code> block.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// 'a is the lifetime of the data the struct holds.
+// 'b (implicit) is the lifetime of the borrow of self.
+impl&lt;'a&gt; Parser&lt;'a&gt; {
+    // Returns a reference tied to the struct's internal lifetime 'a.
+    fn peek(&amp;self) -&gt; &amp;'a [u8] {
+        self.buffer
+    }
+
+    // Returns a reference tied to the transient borrow of self.
+    fn current_byte(&amp;self) -&gt; &amp;u8 {
+        &amp;self.buffer[self.position]
+    }
+}</code></pre>
+
+        <h2 id="static-lifetime">The 'static Lifetime</h2>
+
+        <p>The <code>'static</code> keyword is a reserved lifetime name indicating the duration of the entire program.</p>
+
+        <h3 id="static-references">Static References</h3>
+
+        <p>References to data baked into the binary (like string literals) or global variables are <code>'static</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let s: &amp;'static str = "constant";</code></pre>
+
+        <h3 id="static-bounds">Static Bounds (T: 'static)</h3>
+
+        <p>In a generic bound, <code>T: 'static</code> means that the type <code>T</code> must be safe to keep around for the rest of the program. This means <code>T</code> must either be an owned type (like <code>String</code> or <code>Vec</code>) or it must only contain <code>'static</code> references.</p>
+
+        <h2 id="advanced-lifetime-syntax">Advanced Lifetime Syntax</h2>
+
+        <h3 id="anonymous-lifetime">The Anonymous Lifetime ('_)</h3>
+
+        <p>Introduced in Rust 2018, the underscore allows the compiler to use elision rules even when a type requires a lifetime parameter.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Instead of writing &lt;'a&gt;, we tell the compiler to infer it.
+fn get_prefix(view: StrView&lt;'_&gt;) -&gt; &amp;str {
+    // ...
+}</code></pre>
+
+        <h3 id="lifetime-bounds">Lifetime Bounds ('a: 'b)</h3>
+
+        <p>This syntax expresses that one lifetime is at least as long as another. It reads as: &quot;'a outlives 'b&quot;.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// The inner reference 'b must outlive the outer reference 'a.
+struct Nested&lt;'a, 'b: 'a&gt; {
+    inner: &amp;'a &amp;'b str,
+}</code></pre>
+
+        <h3 id="hrtb">Higher-Ranked Trait Bounds (for&lt;'a&gt;)</h3>
+
+        <p>Used primarily with closures or traits that take references of any possible lifetime. It reads as: &quot;For all possible lifetimes 'a&quot;.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn execute&lt;F&gt;(f: F)
+where
+    F: for&lt;'a&gt; Fn(&amp;'a str),
+{
+    let s = String::from("local");
+    f(&amp;s);
+}</code></pre>
+
+        <h2 id="common-error-messages">Common Error Messages and Solutions</h2>
+
+        <h3 id="error-borrowed-value">Error: &quot;borrowed value does not live long enough&quot;</h3>
+
+        <p>This occurs when a reference is stored in a location (like a struct or a variable) that exists longer than the data being referenced.</p>
+
+        <ul>
+            <li><strong>Cause:</strong> Creating a reference to a local variable and trying to return it.</li>
+            <li><strong>Fix:</strong> Return an owned value (e.g. <code>String</code> instead of <code>&amp;str</code>) or ensure the data is owned by a scope that lives long enough.</li>
+        </ul>
+
+        <h3 id="error-missing-specifier">Error: &quot;missing lifetime specifier&quot;</h3>
+
+        <p>This occurs when the compiler cannot apply elision rules because there are multiple input references and it is unclear which one the output should be tied to.</p>
+
+        <ul>
+            <li><strong>Cause:</strong> <code>fn foo(x: &amp;str, y: &amp;str) -&gt; &amp;str</code>.</li>
+            <li><strong>Fix:</strong> Add explicit annotations to link the output to the correct input: <code>fn foo&lt;'a&gt;(x: &amp;'a str, y: &amp;str) -&gt; &amp;'a str</code>.</li>
+        </ul>
+
+        <h3 id="error-explicit-lifetime-required">Error: &quot;explicit lifetime required in the type of parameter&quot;</h3>
+
+        <p>This often happens when using a struct that has a lifetime parameter in a function signature without providing that parameter.</p>
+
+        <ul>
+            <li><strong>Cause:</strong> <code>fn process(view: MyView)</code>.</li>
+            <li><strong>Fix:</strong> Use the anonymous lifetime: <code>fn process(view: MyView&lt;'_&gt;)</code>.</li>
+        </ul>
+
+        <h3 id="error-may-not-live-long-enough">Error: &quot;lifetime may not live long enough&quot;</h3>
+
+        <p>This occurs when you attempt to pass a reference with a shorter lifetime where a longer one is expected, or when you try to assign a reference to a field in a struct that expects a different lifetime.</p>
+
+        <ul>
+            <li><strong>Cause:</strong> Trying to return a reference from a method that is tied to <code>&amp;self</code> when the signature requires it to be tied to the struct's generic lifetime <code>'a</code>.</li>
+            <li><strong>Fix:</strong> Check if the method signature correctly reflects the source of the reference.</li>
+        </ul>
+
+        <h2 id="best-practices-summary">Best Practices Summary</h2>
+
+        <ol>
+            <li><strong>Prefer Owned Data in Long-lived Structs.</strong> Avoid putting references in your primary data models (e.g. <code>User</code>, <code>Account</code>). The lifetime &quot;coloring&quot; will spread throughout your entire codebase, making refactoring difficult.</li>
+            <li><strong>Use Lifetimes for Zero-Copy Processing.</strong> Lifetimes are ideal for transient worker objects like parsers, encoders, and view models that operate on a buffer and then disappear.</li>
+            <li><strong>Trust Elision.</strong> Do not add explicit lifetimes if the compiler can infer them. It makes the code cleaner and easier to read.</li>
+            <li><strong>Decouple Inputs.</strong> If a function takes two references, give them different names (<code>'a</code> and <code>'b</code>) unless they absolutely must be the same scope. This gives the caller more flexibility.</li>
+            <li><strong>Use '_ for Clarity.</strong> When a type requires a lifetime but the specific name doesn't matter, use the anonymous lifetime to signal that you are relying on standard elision.</li>
+        </ol>
+
+        <p>By mastering these syntax patterns, you move from guessing the placement of apostrophes to intentionally designing the temporal relationships of your data.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="appendix-a-quick-reference-error-handling.html">← Appendix A: Quick Reference - Error Handling</a>
+        <a href="index.html">Index</a>
+        <a href="appendix-c-quick-reference-trait-patterns.html">Appendix C: Quick Reference - Trait Patterns →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Appendix Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

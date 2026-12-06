@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Part I: Advanced Error Handling — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Part divider styling */
+        .part-divider {
+            text-align: center;
+            padding: 3rem 1rem;
+            border: 1px solid #444;
+            border-radius: 8px;
+            margin: 2rem 0;
+        }
+        .part-divider h1 {
+            margin-top: 0;
+        }
+        .part-divider p {
+            font-size: 1.1rem;
+            color: #b0b0b0;
+        }
+        body.light-mode .part-divider {
+            border-color: #ccc;
+        }
+        body.light-mode .part-divider p {
+            color: #555;
+        }
+
+        /* Chapter list in part divider */
+        .part-chapters {
+            list-style: none;
+            padding: 0;
+            margin: 2rem 0 0;
+            text-align: left;
+            max-width: 520px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .part-chapters li {
+            margin: 0.75rem 0;
+            padding-left: 1.5rem;
+            position: relative;
+        }
+        .part-chapters li::before {
+            content: "▸";
+            position: absolute;
+            left: 0;
+            color: #88c0ff;
+        }
+        body.light-mode .part-chapters li::before {
+            color: #0055cc;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="introduction-beyond-the-basics.html">← Introduction: Beyond the Basics</a>
+        <a href="index.html">Index</a>
+        <a href="01.error-handling-fundamentals-revisited.html">Chapter 1: Error Handling Fundamentals Revisited →</a>
+    </nav>
+
+    <header role="banner" aria-label="Part header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <section class="part-divider" aria-labelledby="part-title">
+            <p><em>Part I</em></p>
+            <h1 id="part-title">Advanced Error Handling</h1>
+            <p>Treating failure as data: structured error types, context, and robust recovery patterns.</p>
+
+            <hr>
+
+            <h2>Chapters in this part</h2>
+            <ul class="part-chapters">
+                <li><a href="01.error-handling-fundamentals-revisited.html">Chapter 1: Error Handling Fundamentals Revisited</a></li>
+                <li><a href="02.custom-error-types-and-the-error-trait.html">Chapter 2: Custom Error Types and the Error Trait</a></li>
+                <li><a href="03.error-handling-libraries-and-ecosystem.html">Chapter 3: Error Handling Libraries and Ecosystem</a></li>
+                <li><a href="04.advanced-error-handling-patterns.html">Chapter 4: Advanced Error Handling Patterns</a></li>
+            </ul>
+        </section>
+
+        <p>In systems programming, failure is not an anomaly; it is an expectation. Files go missing, network connections time out, permissions are denied, and disks fill up. How a language handles these scenarios defines its character and suitability for robust software development.</p>
+
+        <p>Rust treats errors as values. They are first-class citizens of the type system, returned from functions just like integers or strings. This approach forces the developer to acknowledge the possibility of failure at the call site. It makes the control flow explicit. If a function can fail, its return signature declares it. You cannot ignore it by accident; you must deliberately choose how to handle it.</p>
+
+        <p>This part builds on the <code>Option</code> and <code>Result</code> primitives you already know and turns them into a complete, production-grade error handling strategy. We will design custom error hierarchies, implement the <code>std::error::Error</code> trait correctly, adopt the ecosystem standards <code>thiserror</code> (for libraries) and <code>anyhow</code> (for applications), and explore architectural patterns for fallible iterators, retries with exponential backoff, and rigorous testing of failure paths.</p>
+
+        <p>By the end of this part, you will stop viewing <code>Result&lt;T, E&gt;</code> as a nuisance and start using it as a precise control-flow tool — propagating errors with purpose instead of <code>unwrap()</code>ing out of frustration.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="introduction-beyond-the-basics.html">← Introduction: Beyond the Basics</a>
+        <a href="index.html">Index</a>
+        <a href="01.error-handling-fundamentals-revisited.html">Chapter 1: Error Handling Fundamentals Revisited →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+    })();
+    </script>
+</body>
+</html>
+

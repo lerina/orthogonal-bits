@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 2: Custom Error Types and the Error Trait — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="01.error-handling-fundamentals-revisited.html">← Chapter 1: Error Handling Fundamentals Revisited</a>
+        <a href="index.html">Index</a>
+        <a href="03.error-handling-libraries-and-ecosystem.html">Chapter 3: Error Handling Libraries and Ecosystem →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 2: Custom Error Types and the Error Trait</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#designing-error-enums">Designing Error Enums</a>
+                    <ul>
+                        <li><a href="#naming-conventions">Naming Conventions</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#error-trait">The std::error::Error Trait</a>
+                    <ul>
+                        <li><a href="#step-implementing-debug">Step 1: Implementing Debug</a></li>
+                        <li><a href="#step-implementing-display">Step 2: Implementing Display</a></li>
+                        <li><a href="#step-implementing-error">Step 3: Implementing Error</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#error-chains-context">Error Chains and Context</a>
+                    <ul>
+                        <li><a href="#context-pattern">The Context Pattern</a></li>
+                        <li><a href="#implementing-from-ergonomics">Implementing From for Ergonomics</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#struct-based-errors">Struct-Based Errors</a>
+                    <ul>
+                        <li><a href="#opaque-error-pattern">The Opaque Error Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#allocation-and-size">Advanced Considerations: Allocation and Size</a>
+                    <ul>
+                        <li><a href="#boxing-pattern">The Boxing Pattern</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#generic-errors-trait-objects">Handling Generic Errors and Trait Objects</a>
+                    <ul>
+                        <li><a href="#using-boxed-errors">Using Boxed Errors</a></li>
+                    </ul>
+                </li>
+                <li><a href="#parser-error-hierarchy">Deep Dive Implementation: A Parser Error Hierarchy</a></li>
+                <li><a href="#traversing-error-chain">Traversing the Error Chain</a></li>
+                <li><a href="#best-practices-pitfalls">Best Practices and Pitfalls</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapter, we explored how to use <code>Option</code> and <code>Result</code> to propagate errors using existing types. We relied heavily on string-based errors or simple wrapper types provided by the standard library. While these tools are sufficient for small scripts or prototypes, they fall short when building robust libraries or complex applications.</p>
+
+        <p>A robust system requires structured error handling. When a database transaction fails, your code needs to know why. Was it a connection timeout? A constraint violation? A syntax error in the query? If your error is merely a <code>String</code> containing &quot;Transaction failed: timeout&quot;, your calling code is forced to parse that string to decide whether to retry the operation. String parsing is brittle, slow, and error-prone.</p>
+
+        <p>Rust empowers you to design error types that are as rich and strictly typed as your data. By defining custom enums and structs, you can model the specific failure modes of your domain. By implementing the <code>std::error::Error</code> trait, you ensure your custom types play nicely with the broader ecosystem, allowing them to be wrapped, chained, and reported consistently.</p>
+
+        <p>This chapter focuses on the mechanics of building these types manually. While there are excellent libraries that automate this boilerplate (which we will cover in Chapter 3), understanding the underlying machinery is non-negotiable for an advanced developer. You cannot effectively debug macro-generated code if you do not understand what the macro is generating.</p>
+
+        <h2 id="designing-error-enums">Designing Error Enums</h2>
+
+        <p>The most common way to represent errors in Rust is using an enum. An enum allows you to list every possible failure mode as a distinct variant. This is known as a &quot;sum type,&quot; meaning the error value will be exactly one of the defined variants.</p>
+
+        <p>Consider a hypothetical configuration manager that reads a file from a disk, parses it, and then validates the contents.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::path::PathBuf;
+use std::io;
+
+#[derive(Debug)]
+pub enum ConfigError {
+    FileMissing(PathBuf),
+    ReadError { path: PathBuf, source: io::Error },
+    ParseError { line: usize, reason: String },
+    EmptyConfiguration,
+}</code></pre>
+
+        <p>This simple definition provides immense utility over a generic error.</p>
+
+        <ol>
+            <li><strong>Exhaustiveness:</strong> When a user matches on <code>ConfigError</code>, they can see exactly what went wrong. If you add a new variant later, the compiler will force them to handle it (unless they use a catch-all <code>_</code>).</li>
+            <li><strong>Context:</strong> Each variant carries data specific to that failure. <code>FileMissing</code> carries the path; <code>ParseError</code> carries the line number.</li>
+            <li><strong>Zero-Cost Abstraction:</strong> Until the error actually occurs, this definition is just a type layout. There is no heap allocation required just to define the possibility of an error (unlike creating a new <code>Exception</code> object in other languages).</li>
+        </ol>
+
+        <h3 id="naming-conventions">Naming Conventions</h3>
+
+        <p>The Rust community has settled on a few conventions for naming error types.</p>
+
+        <ul>
+            <li><strong>Suffix with <code>Error</code>:</strong> <code>ConfigError</code>, <code>NetworkError</code>, <code>DbError</code>.</li>
+            <li><strong>Module-level <code>Result</code>:</strong> If a module defines a specific error type, it often defines a <code>Result</code> alias.
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>pub type Result&lt;T&gt; = std::result::Result&lt;T, ConfigError&gt;;</code></pre>
+            </li>
+            <li><strong>Verbosity in Variants:</strong> Avoid repeating the type name in the variants.
+                <ul>
+                    <li>Bad: <code>ConfigError::ConfigParseError</code></li>
+                    <li>Good: <code>ConfigError::Parse</code></li>
+                </ul>
+            </li>
+        </ul>
+
+        <h2 id="error-trait">The std::error::Error Trait</h2>
+
+        <p>Defining the enum is only the first step. To make your type a true &quot;Error&quot; in the eyes of the Rust ecosystem, it must implement the <code>std::error::Error</code> trait.</p>
+
+        <p>The trait definition in the standard library is surprisingly small:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub trait Error: Debug + Display {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        None
+    }
+}</code></pre>
+
+        <p>This definition tells us three critical things:</p>
+
+        <ol>
+            <li><strong>Super-traits:</strong> You cannot implement <code>Error</code> unless you also implement <code>Debug</code> and <code>Display</code>. This guarantees that any error can be formatted as a string for logging or user output.</li>
+            <li><strong>Default Implementation:</strong> The <code>source</code> method has a default implementation that returns <code>None</code>. You only need to override this if your error wraps another underlying error.</li>
+            <li><strong>Dynamic Dispatch:</strong> The <code>source</code> method returns a trait object (<code>&amp;dyn Error</code>). This allows error chains to be composed of different concrete types.</li>
+        </ol>
+
+        <h3 id="step-implementing-debug">Step 1: Implementing Debug</h3>
+
+        <p>The <code>Debug</code> trait is for programmers. It should print the internal structure of the type. For 99% of cases, the default derive macro is exactly what you want.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug)]
+pub enum ConfigError {
+    // ... variants
+}</code></pre>
+
+        <h3 id="step-implementing-display">Step 2: Implementing Display</h3>
+
+        <p>The <code>Display</code> trait is for end-users or logs. It should provide a human-readable sentence explaining the error. This must be implemented manually because the compiler cannot guess how you want to sentence-case your error messages.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fmt;
+
+impl fmt::Display for ConfigError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            ConfigError::FileMissing(path) =&gt; {
+                write!(f, "Configuration file not found: {}", path.display())
+            }
+            ConfigError::ReadError { path, .. } =&gt; {
+                write!(f, "Failed to read configuration file: {}", path.display())
+            }
+            ConfigError::ParseError { line, reason } =&gt; {
+                write!(f, "Parsing error at line {}: {}", line, reason)
+            }
+            ConfigError::EmptyConfiguration =&gt; {
+                write!(f, "Configuration was empty")
+            }
+        }
+    }
+}</code></pre>
+
+        <p><strong>Best Practice:</strong> Do not include trailing newlines in <code>Display</code> implementations. The caller might want to embed your error message in the middle of a sentence or a structured log format.</p>
+
+        <h3 id="step-implementing-error">Step 3: Implementing Error</h3>
+
+        <p>Now that <code>Debug</code> and <code>Display</code> are satisfied, we can implement <code>Error</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::error::Error;
+
+impl Error for ConfigError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        match self {
+            // This error has no underlying cause; it is the root cause.
+            ConfigError::FileMissing(_) =&gt; None,
+
+            // This error wraps an io::Error. We return it here.
+            ConfigError::ReadError { source, .. } =&gt; Some(source),
+
+            // Assuming 'reason' is just a string, this is a root cause.
+            ConfigError::ParseError { .. } =&gt; None,
+
+            // No underlying cause.
+            ConfigError::EmptyConfiguration =&gt; None,
+        }
+    }
+}</code></pre>
+
+        <p>By implementing <code>source</code>, we enable the &quot;error chain.&quot; If a user receives a <code>ReadError</code>, they can call <code>.source()</code> to get the underlying <code>std::io::Error</code>. This allows generic error reporting tools to walk down the chain of failures to find the root cause.</p>
+
+        <h2 id="error-chains-context">Error Chains and Context</h2>
+
+        <p>The concept of the &quot;Error Chain&quot; is central to advanced error handling. Errors rarely happen in a vacuum. A high-level operation (like &quot;Start Server&quot;) fails because a mid-level operation (&quot;Load Config&quot;) failed, which failed because a low-level operation (&quot;Open File&quot;) failed, which failed because of an OS-level error (&quot;Permission Denied&quot;).</p>
+
+        <p>If you only report &quot;Permission Denied&quot;, the user knows what happened but not where or why.</p>
+
+        <p>If you only report &quot;Start Server Failed&quot;, the user knows the impact but not the fix.</p>
+
+        <p>You must provide both. You achieve this by wrapping lower-level errors in higher-level variants.</p>
+
+        <h3 id="context-pattern">The Context Pattern</h3>
+
+        <p>In our <code>ConfigError::ReadError</code>, we didn't just wrap <code>io::Error</code>. We also stored <code>path: PathBuf</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>ReadError { path: PathBuf, source: io::Error }</code></pre>
+
+        <p>The <code>io::Error</code> tells us &quot;Permission Denied&quot;. The <code>path</code> field tells us which file was denied. This combination is what makes the error useful. This is called adding context.</p>
+
+        <p>When implementing <code>Display</code>, we wrote: &quot;Failed to read configuration file: [path]&quot;. This provides the context.</p>
+
+        <p>When implementing <code>source</code>, we returned the <code>io::Error</code>. This provides the underlying mechanical reason.</p>
+
+        <h3 id="implementing-from-ergonomics">Implementing From for Ergonomics</h3>
+
+        <p>To make our custom error usable with the <code>?</code> operator, we need to implement <code>From</code> conversions.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Allows: File::open(path)? to automatically convert io::Error -&gt; ConfigError
+// BUT WAIT! We have a problem.</code></pre>
+
+        <p>If we try to implement <code>From&lt;io::Error&gt;</code> for <code>ConfigError</code>, which variant should we choose? <code>ConfigError</code> has <code>FileMissing</code> and <code>ReadError</code>. Even <code>ReadError</code> requires a <code>PathBuf</code> context which the raw <code>io::Error</code> does not contain.</p>
+
+        <p>This highlights a critical design constraint: <strong>You cannot implement <code>From</code> if the destination error requires extra context that isn't present in the source error.</strong></p>
+
+        <p>If your error variant was simply:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum MyError {
+    Io(io::Error)
+}</code></pre>
+
+        <p>Then <code>From</code> is trivial:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl From&lt;io::Error&gt; for MyError {
+    fn from(err: io::Error) -&gt; Self {
+        MyError::Io(err)
+    }
+}</code></pre>
+
+        <p>But because we want robust errors with context (like the filename), we cannot rely on automatic <code>?</code> conversion for the initial creation of the error. We must map it manually.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::File;
+
+fn open_config(path: &amp;PathBuf) -&gt; Result&lt;String, ConfigError&gt; {
+    // We cannot just use ? on File::open because we need to inject 'path'
+    let content = std::fs::read_to_string(path).map_err(|e| {
+        ConfigError::ReadError {
+            path: path.clone(),
+            source: e
+        }
+    })?;
+
+    Ok(content)
+}</code></pre>
+
+        <p>This <code>map_err</code> pattern allows us to capture the local variable <code>path</code> and bundle it into the error before propagating it.</p>
+
+        <h2 id="struct-based-errors">Struct-Based Errors</h2>
+
+        <p>While enums are excellent for distinct failure modes, sometimes a struct is a better choice. Struct errors are typically used in two scenarios:</p>
+
+        <ol>
+            <li><strong>Opaque Errors:</strong> You want to hide the implementation details of the error.</li>
+            <li><strong>Uniform Errors:</strong> There is really only one way the operation can fail, but it has many details.</li>
+        </ol>
+
+        <h3 id="opaque-error-pattern">The Opaque Error Pattern</h3>
+
+        <p>Libraries often want to reserve the right to change their internal error structure without breaking downstream users. If you expose a public enum, removing a variant is a breaking change.</p>
+
+        <p>To avoid this, you can define a public struct that wraps a private enum.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Publicly exposed struct
+#[derive(Debug)]
+pub struct ClientError {
+    inner: Box&lt;InnerError&gt;,
+}
+
+// Private enum - can change at any time
+#[derive(Debug)]
+enum InnerError {
+    Network(std::io::Error),
+    Protocol(String),
+    Timeout,
+}
+
+impl fmt::Display for ClientError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        // Delegate to the inner error
+        write!(f, "{}", self.inner)
+    }
+}
+
+impl Error for ClientError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        self.inner.source()
+    }
+}</code></pre>
+
+        <p>This pattern decouples the public API from the internal representation. Users can print the error and check its source, but they cannot match on <code>InnerError::Network</code> because <code>InnerError</code> is private. This gives the library author immense freedom to refactor.</p>
+
+        <h2 id="allocation-and-size">Advanced Considerations: Allocation and Size</h2>
+
+        <p>When designing custom errors, you must consider memory layout. <code>Result&lt;T, E&gt;</code> is sized based on the larger of <code>T</code> or <code>E</code> (plus discriminant). If your <code>Error</code> enum is massive, it will inflate the size of every <code>Result</code> returned, even on the success path.</p>
+
+        <p>Consider this bloated error:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bad Design
+enum BloatedError {
+    Small,
+    MassiveState {
+        snapshot: [u8; 1024], // 1KB array
+        trace: String
+    },
+}</code></pre>
+
+        <p>If you return <code>Result&lt;u8, BloatedError&gt;</code>, the return value will be over 1024 bytes, even if the result is just the integer <code>1</code>. This implies a large <code>memcpy</code> on every function return.</p>
+
+        <h3 id="boxing-pattern">The Boxing Pattern</h3>
+
+        <p>To mitigate this, box the large variants.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>enum EfficientError {
+    Small,
+    MassiveState(Box&lt;LargeContext&gt;),
+}
+
+struct LargeContext {
+    snapshot: [u8; 1024],
+    trace: String,
+}</code></pre>
+
+        <p>Now, <code>EfficientError</code> is the size of the discriminant plus a pointer (usually 8 bytes). This keeps the <code>Result</code> lightweight.</p>
+
+        <p>For extremely high-performance paths where errors are expected and not merely exceptional, keep the error type as small as possible. Ideally, use a simple enum with no associated data or a compact struct to minimize overhead and maintain efficiency.</p>
+
+        <h2 id="generic-errors-trait-objects">Handling Generic Errors and Trait Objects</h2>
+
+        <p>Sometimes you are writing a function that calls into user-provided callbacks. You do not know what errors those callbacks might return.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn run_job&lt;F&gt;(job: F) -&gt; Result&lt;(), ???&gt;
+where
+    F: Fn() -&gt; Result&lt;(), ???&gt;</code></pre>
+
+        <p>In these cases, you often need to type-erase the error using a Trait Object. The standard signature for a boxed error is:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>type BoxedError = Box&lt;dyn std::error::Error + Send + Sync + 'static&gt;;</code></pre>
+
+        <p>Let's break down these bounds:</p>
+
+        <ul>
+            <li><code>dyn std::error::Error</code>: It implements the <code>Error</code> trait.</li>
+            <li><code>Send</code>: It can be moved to another thread. This is crucial for async code or multithreaded applications.</li>
+            <li><code>Sync</code>: It can be shared between threads.</li>
+            <li><code>'static</code>: It does not contain any non-static references. This is almost always required for error propagation because errors usually bubble up the stack past the point where any local references would be valid.</li>
+        </ul>
+
+        <h3 id="using-boxed-errors">Using Boxed Errors</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn run_job&lt;F, E&gt;(job: F) -&gt; Result&lt;(), Box&lt;dyn Error + Send + Sync + 'static&gt;&gt;
+where
+    F: Fn() -&gt; Result&lt;(), E&gt;,
+    E: Into&lt;Box&lt;dyn Error + Send + Sync + 'static&gt;&gt;,
+{
+    job().map_err(|e| e.into())
+}</code></pre>
+
+        <p>The <code>E: Into&lt;Box...&gt;</code> bound allows the user to return any error that can be converted into a boxed error. Most standard errors satisfy this.</p>
+
+        <h2 id="parser-error-hierarchy">Deep Dive Implementation: A Parser Error Hierarchy</h2>
+
+        <p>Let us build a complete, production-grade error implementation for a hypothetical syntax parser. We will cover hierarchies, source chaining, and proper formatting.</p>
+
+        <h3>1. The Domain</h3>
+
+        <p>We are parsing a structured text format. We might fail because of I/O (reading the file) or Syntax (invalid content).</p>
+
+        <h3>2. The Types</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fmt;
+use std::io;
+use std::error::Error;
+
+// The top-level error for the library
+#[derive(Debug)]
+pub enum DocumentError {
+    // Wraps a lower-level I/O error
+    Io(io::Error),
+    // Wraps a domain-specific parsing error
+    Parse(ParseError),
+}
+
+// A specific struct for parsing errors holding detailed location info
+#[derive(Debug)]
+pub struct ParseError {
+    line: usize,
+    column: usize,
+    token: String,
+    kind: ParseErrorKind,
+}
+
+#[derive(Debug)]
+pub enum ParseErrorKind {
+    UnexpectedToken,
+    UnclosedDelimiter,
+    InvalidKeyword,
+}</code></pre>
+
+        <h3>3. Implementing Display</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl fmt::Display for DocumentError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            DocumentError::Io(_) =&gt; write!(f, "I/O error while reading document"),
+            DocumentError::Parse(_) =&gt; write!(f, "Failed to parse document syntax"),
+        }
+    }
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        write!(
+            f,
+            "Syntax error at {}:{}: {} ('{}')",
+            self.line, self.column, self.kind, self.token
+        )
+    }
+}
+
+impl fmt::Display for ParseErrorKind {
+    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {
+        match self {
+            ParseErrorKind::UnexpectedToken =&gt; write!(f, "unexpected token"),
+            ParseErrorKind::UnclosedDelimiter =&gt; write!(f, "unclosed delimiter"),
+            ParseErrorKind::InvalidKeyword =&gt; write!(f, "invalid keyword"),
+        }
+    }
+}</code></pre>
+
+        <h3>4. Implementing Error and Source</h3>
+
+        <p>This is where we link the hierarchy together.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl Error for DocumentError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        match self {
+            // Forward the source request to the wrapped errors
+            DocumentError::Io(err) =&gt; Some(err),
+            DocumentError::Parse(err) =&gt; Some(err),
+        }
+    }
+}
+
+impl Error for ParseError {
+    fn source(&amp;self) -&gt; Option&lt;&amp;(dyn Error + 'static)&gt; {
+        // ParseError is a leaf error; it has no underlying source
+        // (unless we wanted to wrap a tokenizer error, etc.)
+        None
+    }
+}
+
+impl Error for ParseErrorKind {} // Marker impl, no source</code></pre>
+
+        <h3>5. Utility Conversions</h3>
+
+        <p>We implement <code>From</code> to allow <code>?</code> to work seamlessly where appropriate.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl From&lt;io::Error&gt; for DocumentError {
+    fn from(err: io::Error) -&gt; Self {
+        DocumentError::Io(err)
+    }
+}
+
+impl From&lt;ParseError&gt; for DocumentError {
+    fn from(err: ParseError) -&gt; Self {
+        DocumentError::Parse(err)
+    }
+}</code></pre>
+
+        <h3>6. Using the Hierarchy</h3>
+
+        <p>Now we can write code that uses this robust hierarchy.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn parse_file(path: &amp;str) -&gt; Result&lt;(), DocumentError&gt; {
+    // ? converts io::Error -&gt; DocumentError::Io
+    let content = std::fs::read_to_string(path)?;
+
+    if content.is_empty() {
+        // We construct the specialized ParseError
+        // Then ? converts ParseError -&gt; DocumentError::Parse
+        return Err(ParseError {
+            line: 1,
+            column: 1,
+            token: "".to_string(),
+            kind: ParseErrorKind::UnexpectedToken
+        })?;
+    }
+
+    Ok(())
+}</code></pre>
+
+        <h2 id="traversing-error-chain">Traversing the Error Chain</h2>
+
+        <p>One of the most important aspects of the <code>Error</code> trait is that it allows generic error reporters. When your application crashes, you don't just want the top-level message; you want the entire story.</p>
+
+        <p>Here is how you manually iterate an error chain:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn print_error_chain(err: &amp;dyn Error) {
+    println!("Error: {}", err);
+
+    let mut current = err.source();
+    while let Some(cause) = current {
+        println!("Caused by: {}", cause);
+        current = cause.source();
+    }
+}</code></pre>
+
+        <p>If we ran <code>parse_file("non_existent.txt")</code>, the output might look like this:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>Error: I/O error while reading document
+Caused by: No such file or directory (os error 2)</code></pre>
+
+        <p>This diagnostic capability is why implementing <code>source()</code> correctly is vital. If <code>DocumentError</code> swallowed the <code>io::Error</code> without returning it in <code>source()</code>, the user would see &quot;I/O error&quot; but would never know <em>which</em> I/O error occurred.</p>
+
+        <h2 id="best-practices-pitfalls">Best Practices and Pitfalls</h2>
+
+        <p>As we conclude this chapter on manual error implementation, let's review the rules of the road.</p>
+
+        <h3>1. <code>#[non_exhaustive]</code> for Libraries</h3>
+
+        <p>If you are writing a library, mark your public error enums as <code>#[non_exhaustive]</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[non_exhaustive]
+#[derive(Debug)]
+pub enum MyLibError {
+    VariantA,
+    VariantB,
+}</code></pre>
+
+        <p>This prevents users from matching exhaustively on your enum (they must include a <code>_ =&gt; ...</code> arm). This allows you to add <code>VariantC</code> in a minor version update without breaking their code. Without this attribute, adding a variant is a breaking change requiring a major version bump.</p>
+
+        <h3>2. Don't Implement <code>From</code> blindly</h3>
+
+        <p>It is tempting to implement <code>From&lt;AnyError&gt;</code> for <code>MyError</code> for every possible error your library encounters. However, this leaks implementation details. If you implement <code>From&lt;serde_json::Error&gt;</code>, that type becomes part of your public API contract. If you later switch from JSON to BSON, you cannot remove that <code>From</code> impl without breaking users.</p>
+
+        <p>Prefer manual mapping (using <code>map_err</code>) for internal errors unless the wrapped error is explicitly part of your public API.</p>
+
+        <h3>3. <code>Display</code> should be concise</h3>
+
+        <p>Your <code>Display</code> implementation should be a single line without trailing punctuation or newlines. It serves as a building block for larger messages.</p>
+
+        <h3>4. <code>Copy</code> and <code>Clone</code></h3>
+
+        <p>Most errors should not implement <code>Copy</code>. Errors usually accompany a failure path where performance is secondary to correctness and context. <code>Clone</code> is useful if you need to broadcast an error to multiple listeners (common in async code), but many standard errors (like <code>io::Error</code>) do not implement <code>Clone</code>, which prevents your wrapper from deriving it.</p>
+
+        <p>If you absolutely need a cloneable error, you often have to wrap the non-cloneable inner error in an <code>Arc</code> (Atomic Reference Counted pointer) or <code>Rc</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug, Clone)]
+struct SharedError {
+    inner: std::sync::Arc&lt;std::io::Error&gt;,
+}</code></pre>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>We have built error types from the ground up. We looked at:</p>
+
+        <ol>
+            <li>Enums for sum types representing distinct failures.</li>
+            <li>Structs for opaque or context-heavy errors.</li>
+            <li>The <code>Debug</code> and <code>Display</code> formatting traits.</li>
+            <li>The <code>Error</code> trait and the critical <code>source()</code> method for chaining.</li>
+            <li>Boxing and Context management for efficiency and ergonomics.</li>
+        </ol>
+
+        <p>You now possess the knowledge to write error types that are fully compatible with the Rust ecosystem. However, you likely noticed that writing <code>impl Display</code>, <code>impl Error</code>, and <code>impl From</code> for every single enum is incredibly repetitive. It is boilerplate code, and boilerplate tends to invite mistakes and subtle bugs.</p>
+
+        <p>In the next chapter, we will introduce the ecosystem tools that intermediate and advanced Rust developers use to automate this work: <code>thiserror</code> for libraries and <code>anyhow</code> for applications. We will see how they generate exactly the code we just wrote manually, allowing us to focus on the design of our errors rather than the implementation details.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="01.error-handling-fundamentals-revisited.html">← Chapter 1: Error Handling Fundamentals Revisited</a>
+        <a href="index.html">Index</a>
+        <a href="03.error-handling-libraries-and-ecosystem.html">Chapter 3: Error Handling Libraries and Ecosystem →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

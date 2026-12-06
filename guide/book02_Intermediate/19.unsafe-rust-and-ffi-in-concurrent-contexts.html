@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 19: Unsafe Rust and FFI in Concurrent Contexts — Rust Programming for Intermediate Developers</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        h4 { font-size: 1.2rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.2rem 0 0.4rem 0;
+            padding-left: 1.5rem;
+            list-style-type: none;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Chapter navigation */
+        .chapter-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            font-weight: 600;
+        }
+        .book-title {
+            margin-top: 0;
+            margin-bottom: 0.25rem;
+            font-size: 1rem;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="18.concurrency-patterns-and-best-practices.html">← Chapter 18: Concurrency Patterns and Best Practices</a>
+        <a href="index.html">Index</a>
+        <a href="conclusion-becoming-an-advanced-rust-developer.html">Conclusion →</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Programming for Intermediate Developers</a></p>
+        <h1>Chapter 19: Unsafe Rust and FFI in Concurrent Contexts</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <!-- Collapsible chapter contents -->
+        <nav aria-label="Chapter contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#when-why-unsafe">When and Why Unsafe is Necessary</a>
+                    <ul>
+                        <li><a href="#golden-rule">The Golden Rule of Unsafe</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#raw-pointers">Raw Pointers and Manual Memory Management</a>
+                    <ul>
+                        <li><a href="#send-sync-optin">The Send and Sync Opt-in</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#unsafe-concurrency-primitives">Unsafe Concurrency Primitives</a>
+                    <ul>
+                        <li><a href="#unsafecell">The UnsafeCell</a></li>
+                        <li><a href="#locking-unlocking">Locking and Unlocking</a></li>
+                        <li><a href="#accessing-data">Accessing the Data</a></li>
+                        <li><a href="#releasing-lock">Releasing the Lock</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#ffi">Foreign Function Interface (FFI)</a>
+                    <ul>
+                        <li><a href="#calling-c-functions">Calling C Functions</a></li>
+                        <li><a href="#thread-safety-c">Thread Safety in C</a></li>
+                        <li><a href="#callbacks-data-races">Callbacks and Data Races</a></li>
+                        <li><a href="#sending-pointers-c">Sending Pointers to C</a></li>
+                    </ul>
+                </li>
+                <li><a href="#unsafe-guidelines">Advanced Unsafe Guidelines and Undefined Behavior</a></li>
+                <li><a href="#conclusion-part-iv">Conclusion to Part IV</a></li>
+            </ul>
+        </nav>
+
+        <p>We have reached the edge of the map. Up to this point, we have operated within the safe confines of the Rust compiler. We have trusted the borrow checker to catch our data races, the <code>Send</code> trait to police our thread boundaries, and the <code>Sync</code> trait to validate our shared state. We have built robust, scalable systems using tools like Rayon, Tokio, and the Actor Model.</p>
+
+        <p>However, systems programming sometimes requires us to step beyond these guardrails. To build the very primitives we have been using, <code>Mutex</code>, <code>Arc</code>, and <code>Vec</code>, someone had to write code that the compiler could not fully verify. To interact with the vast ecosystem of C libraries, someone had to write bindings that bridge the gap between Rust's strict safety guarantees and C's raw pointer model.</p>
+
+        <p>This is the domain of <strong>Unsafe Rust</strong>.</p>
+
+        <p>In a concurrent context, <code>unsafe</code> is not just about pointer dereferencing; it is about making a contract with the hardware itself. It is about understanding atomic memory ordering, handling raw pointers across thread boundaries, and ensuring that the foreign code you call does not violate Rust's memory model.</p>
+
+        <p>This chapter explores how to wield this power responsibly. We will examine when <code>unsafe</code> is truly necessary, how to implement thread-safe primitives manually, and how to safely interface with foreign code (FFI) in a multi-threaded environment.</p>
+
+        <h2 id="when-why-unsafe">When and Why Unsafe is Necessary</h2>
+
+        <p>Rust's safety guarantees are conservative. The compiler rejects any program it cannot prove is safe. Consequently, there are many programs that <em>are</em> safe but which the compiler rejects. <code>unsafe</code> is the escape hatch that allows us to write these programs by telling the compiler: &quot;I know something you do not. Trust me.&quot;</p>
+
+        <p>In concurrency, <code>unsafe</code> is typically required for three reasons:</p>
+
+        <ol>
+            <li><strong>Building Synchronization Primitives:</strong> You cannot implement <code>Mutex</code> or <code>Channel</code> using only safe Rust. You need atomics and <code>UnsafeCell</code> to mutate shared data.</li>
+            <li><strong>Performance Optimization:</strong> Sometimes the overhead of bounds checking or reference counting is unacceptable in a hot loop. Unsafe pointers allow for raw memory manipulation.</li>
+            <li><strong>Foreign Function Interface (FFI):</strong> Calling C functions requires <code>unsafe</code> because the Rust compiler cannot track memory safety across the language boundary.</li>
+        </ol>
+
+        <h3 id="golden-rule">The Golden Rule of Unsafe</h3>
+
+        <p><strong>Unsafe code must rely on a safe interface.</strong></p>
+
+        <p>You should never expose <code>unsafe</code> functions in your public API unless the caller <em>must</em> uphold a contract you cannot verify (like providing a valid pointer). Ideally, you wrap the unsafe logic inside a safe abstraction. The user of your <code>MyMutex</code> struct should never know it contains unsafe code.</p>
+
+        <h2 id="raw-pointers">Raw Pointers and Manual Memory Management</h2>
+
+        <p>In safe Rust, we use <code>&amp;T</code> and <code>Box&lt;T&gt;</code>. In unsafe Rust, we use <code>*const T</code> and <code>*mut T</code>.</p>
+
+        <p>Raw pointers have distinct properties:</p>
+
+        <ul>
+            <li>They can ignore borrowing rules (you can have mutable and immutable pointers to the same location).</li>
+            <li>They are not guaranteed to point to valid memory.</li>
+            <li>They are nullable.</li>
+            <li>They do not implement automatic cleanup (<code>Drop</code>).</li>
+            <li>They are not <code>Send</code> or <code>Sync</code> by default.</li>
+        </ul>
+
+        <h3 id="send-sync-optin">The Send and Sync Opt-in</h3>
+
+        <p>This is a critical point for concurrency. If you define a struct that holds a raw pointer, the compiler assumes it is <em>not</em> thread-safe.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct MyRawContainer&lt;T&gt; {
+    ptr: *mut T,
+}
+
+// By default, MyRawContainer is !Send and !Sync.</code></pre>
+
+        <p>If you <em>know</em> that your usage of the pointer is safe, you must explicitly implement the marker traits.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// We assert that it is safe to move this container to another thread.
+unsafe impl&lt;T: Send&gt; Send for MyRawContainer&lt;T&gt; {}
+
+// We assert that it is safe to share references to this container.
+unsafe impl&lt;T: Sync&gt; Sync for MyRawContainer&lt;T&gt; {}</code></pre>
+
+        <p>Implementing these traits is an unsafe action. You are asserting that your code handles synchronization correctly. If you get this wrong, you introduce data races.</p>
+
+        <h2 id="unsafe-concurrency-primitives">Unsafe Concurrency Primitives</h2>
+
+        <p>Let us look at what it takes to build a concurrency primitive from scratch. We will build a simple <strong>SpinLock</strong>. This is a lock that &quot;spins&quot; in a loop checking an atomic flag instead of putting the thread to sleep.</p>
+
+        <h3 id="unsafecell">The UnsafeCell</h3>
+
+        <p>To mutate data that is shared (behind a <code>&amp;T</code>), Rust provides <code>std::cell::UnsafeCell</code>. This is the only type in the language that allows you to obtain a <code>*mut T</code> from a <code>&amp;UnsafeCell&lt;T&gt;</code>. Every shared mutable type (<code>Mutex</code>, <code>RwLock</code>, <code>RefCell</code>, <code>Cell</code>) uses <code>UnsafeCell</code> internally.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::ops::{Deref, DerefMut};
+
+pub struct SpinLock&lt;T&gt; {
+    locked: AtomicBool,
+    data: UnsafeCell&lt;T&gt;,
+}
+
+// We must manually assert Sync.
+// A SpinLock is Sync if the data it protects is Send.
+// Why Send? Because a thread accessing the data effectively "takes" it for a moment.
+unsafe impl&lt;T: Send&gt; Sync for SpinLock&lt;T&gt; {}</code></pre>
+
+        <h3 id="locking-unlocking">Locking and Unlocking</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct SpinLockGuard&lt;'a, T&gt; {
+    lock: &amp;'a SpinLock&lt;T&gt;,
+}
+
+impl&lt;T&gt; SpinLock&lt;T&gt; {
+    pub fn new(data: T) -&gt; Self {
+        Self {
+            locked: AtomicBool::new(false),
+            data: UnsafeCell::new(data),
+        }
+    }
+
+    pub fn lock(&amp;self) -&gt; SpinLockGuard&lt;T&gt; {
+        // "Acquire" the lock.
+        // We use a loop with Compare-And-Swap (CAS).
+        while self.locked.compare_exchange(
+            false,
+            true,
+            Ordering::Acquire,
+            Ordering::Relaxed
+        ).is_err() {
+            // Hint to the CPU that we are spinning (saves power/latency)
+            std::hint::spin_loop();
+        }
+
+        SpinLockGuard { lock: self }
+    }
+}</code></pre>
+
+        <p>The <code>compare_exchange</code> with <code>Ordering::Acquire</code> is crucial. It ensures that no memory reads inside the critical section (accessing <code>data</code>) can be reordered <em>before</em> the lock is acquired.</p>
+
+        <h3 id="accessing-data">Accessing the Data</h3>
+
+        <p>The guard provides access. This is where <code>unsafe</code> happens.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a, T&gt; Deref for SpinLockGuard&lt;'a, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T {
+        // SAFETY: We hold the lock. No other thread can be accessing the data.
+        // It is safe to create a reference.
+        unsafe { &amp;*self.lock.data.get() }
+    }
+}
+
+impl&lt;'a, T&gt; DerefMut for SpinLockGuard&lt;'a, T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut T {
+        // SAFETY: We hold the lock exclusively.
+        unsafe { &amp;mut *self.lock.data.get() }
+    }
+}</code></pre>
+
+        <p><code>UnsafeCell::get()</code> returns a raw pointer <code>*mut T</code>. We dereference it to create a Rust reference. This is valid <em>only</em> because our atomic logic guarantees exclusivity.</p>
+
+        <h3 id="releasing-lock">Releasing the Lock</h3>
+
+        <p>When the guard drops, we release the lock.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>impl&lt;'a, T&gt; Drop for SpinLockGuard&lt;'a, T&gt; {
+    fn drop(&amp;mut self) {
+        // Release the lock.
+        // Ordering::Release ensures all writes to `data` happen BEFORE the lock is released.
+        self.lock.locked.store(false, Ordering::Release);
+    }
+}</code></pre>
+
+        <p>This interplay of <code>UnsafeCell</code> for mutability and <code>Atomic</code> for synchronization is the pattern underlying <em>all</em> Rust concurrency primitives.</p>
+
+        <h2 id="ffi">Foreign Function Interface (FFI)</h2>
+
+        <p>The other major use of <code>unsafe</code> in concurrency is interacting with non-Rust code. If you are using a C library that manages threads (like <code>pthreads</code>, OpenMP, or a game engine API), you need FFI.</p>
+
+        <h3 id="calling-c-functions">Calling C Functions</h3>
+
+        <p>Declare the foreign functions inside an <code>extern &quot;C&quot;</code> block.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" {
+    fn c_library_init();
+    fn c_process_data(data: *const u8, len: usize);
+}</code></pre>
+
+        <p>Calling these is unsafe.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn safe_process(data: &amp;[u8]) {
+    unsafe {
+        c_process_data(data.as_ptr(), data.len());
+    }
+}</code></pre>
+
+        <h3 id="thread-safety-c">Thread Safety in C</h3>
+
+        <p>The Rust compiler knows nothing about the thread safety of C functions.</p>
+
+        <ul>
+            <li>Is <code>c_process_data</code> thread-safe?</li>
+            <li>Does it use global state?</li>
+            <li>Does it expect to be called only from the main thread?</li>
+        </ul>
+
+        <p>You must read the C documentation carefully.</p>
+
+        <p><strong>Scenario A: The C library is thread-safe.</strong></p>
+
+        <p>If the library is thread-safe, you can call it from any Rust thread. You might wrap the handle to the library in a struct and implement <code>Sync</code>.</p>
+
+        <p><strong>Scenario B: The C library is NOT thread-safe.</strong></p>
+
+        <p>If the library uses global variables without locking, you must synchronize access on the Rust side. Use a <code>Mutex</code> to guard calls to the C function.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::Mutex;
+
+static C_LIB_LOCK: Mutex&lt;()&gt; = Mutex::new(());
+
+fn safe_process_guarded(data: &amp;[u8]) {
+    let _guard = C_LIB_LOCK.lock().unwrap();
+    unsafe {
+        c_process_data(data.as_ptr(), data.len());
+    }
+}</code></pre>
+
+        <p><strong>Scenario C: Thread Affinity.</strong></p>
+
+        <p>Some C libraries (especially UI frameworks like Win32 or GTK) require functions to be called from the same thread that initialized them (usually the main thread).</p>
+
+        <p>In this case, implementing <code>Send</code> for your wrapper struct is unsafe and incorrect. If you try to move that struct to a worker thread, the compiler should stop you. By default, raw pointers are <code>!Send</code>, so you are safe unless you manually implement <code>Send</code>.</p>
+
+        <h3 id="callbacks-data-races">Callbacks and Data Races</h3>
+
+        <p>Passing Rust callbacks to C functions is a common source of bugs.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>extern "C" {
+    fn register_callback(cb: extern "C" fn(i32));
+}
+
+extern "C" fn my_callback(val: i32) {
+    println!("Callback called with {}", val);
+}</code></pre>
+
+        <p>If C calls <code>my_callback</code> from a background thread, does <code>my_callback</code> access any Rust state?</p>
+
+        <p>If <code>my_callback</code> accesses a <code>static mut</code> variable, that is a data race (and Undefined Behavior).</p>
+
+        <p><strong>Best Practice:</strong> Do not use <code>static mut</code>. Use <code>static</code> with thread-safe interior mutability (<code>Mutex</code>, <code>Atomic</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicI32, Ordering};
+
+static COUNTER: AtomicI32 = AtomicI32::new(0);
+
+extern "C" fn safe_callback(val: i32) {
+    COUNTER.fetch_add(val, Ordering::Relaxed);
+}</code></pre>
+
+        <h3 id="sending-pointers-c">Sending Pointers to C</h3>
+
+        <p>If you pass a pointer to C, you must ensure the Rust data lives long enough.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn bad_ffi() {
+    let data = vec![1, 2, 3];
+    unsafe {
+        // C might store this pointer and use it later!
+        c_register_data(data.as_ptr());
+    }
+    // data is dropped here. C now has a dangling pointer.
+}</code></pre>
+
+        <p>If C stores the pointer, you must <code>Box</code> the data and <code>Box::into_raw</code> to prevent Rust from dropping it. You are then responsible for providing a way to free that memory later.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn good_ffi() -&gt; *mut i32 {
+    let data = Box::new(10);
+    Box::into_raw(data) // Returns pointer, forgets the box (no drop)
+}
+
+// Later, when C is done
+unsafe fn free_ffi(ptr: *mut i32) {
+    if !ptr.is_null() {
+        drop(Box::from_raw(ptr)); // Re-creates box and drops it
+    }
+}</code></pre>
+
+        <h2 id="unsafe-guidelines">Advanced Unsafe Guidelines and Undefined Behavior</h2>
+
+        <p>When writing unsafe code, you are responsible for avoiding <strong>Undefined Behavior (UB)</strong>. In Rust, UB is strict. It includes:</p>
+
+        <ul>
+            <li>Data races.</li>
+            <li>Dereferencing null or dangling pointers.</li>
+            <li>Creating multiple mutable references (<code>&amp;mut T</code>) to the same data.</li>
+            <li>Creating a reference that violates lifetimes.</li>
+        </ul>
+
+        <p>If your unsafe code causes UB, the entire program is invalid. The compiler is allowed to optimize away your code, corrupt memory, or crash randomly.</p>
+
+        <p>Tools like <strong>Miri</strong> (an interpreter for Rust's mid-level intermediate representation) are essential. Miri can detect UB in unsafe code that standard tests might miss.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo miri test</code></pre>
+
+        <p>If you are writing unsafe concurrency primitives, running Miri is not optional; it is mandatory.</p>
+
+        <h2 id="conclusion-part-iv">Conclusion to Part IV</h2>
+
+        <p>We have concluded our deep dive into Concurrent Programming.</p>
+
+        <p>We started with the basics of Threads and Channels, moved to Shared State with Mutexes, scaled up with Async/Await, and refined our architecture with patterns like Actors and Rayon. Finally, we looked under the hood at the unsafe primitives that make it all possible.</p>
+
+        <p>Concurrency in Rust is a journey from &quot;Fear&quot; to &quot;Confidence.&quot; By leaning on the type system (<code>Send</code>/<code>Sync</code>), using high-level abstractions (Rayon/Tokio), and respecting the rules of <code>unsafe</code>, you can build systems that are aggressively parallel yet rock-solid.</p>
+
+        <p>In the final section of the book, the Conclusion, we will zoom out. We will review the four pillars we have mastered and discuss how to synthesize them into a coherent philosophy of software engineering.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation">
+        <a href="18.concurrency-patterns-and-best-practices.html">← Chapter 18: Concurrency Patterns and Best Practices</a>
+        <a href="index.html">Index</a>
+        <a href="conclusion-becoming-an-advanced-rust-developer.html">Conclusion →</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Chapter Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+
