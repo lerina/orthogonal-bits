@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 23: Core Questions and the Minimal Command Set – Rust Debugging with LLDB</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+        <header role="banner" aria-label="Manual header">
+        <span class="brand">
+            andrana_jadona <span class="muted">~</span>
+            <a href="../index.html" aria-label="Home (top level)">/resources</a>
+        </span>
+        <p><a href="./index.html">← Back to Table of Contents</a></p>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+
+        
+
+        <article aria-labelledby="chapter-title">
+
+            <h1 id="chapter-title">Chapter 23: Core Questions and the Minimal Command Set</h1>
+
+            <p>
+                You have now seen the full landscape of Rust debugging with LLDB. You have
+                learned about breakpoints, stepping, inspecting values, dealing with
+                <code>Option</code> and <code>Result</code>, navigating threads and async
+                code, and even the philosophical limits of the debugger. But the toolbox can
+                feel overwhelming. Which commands do you actually need to remember? And more
+                importantly, what are you trying to find out when you sit down to debug?
+            </p>
+
+            <p>
+                This final chapter distills everything down to its essence. It frames
+                debugging around a handful of core questions and gives you the minimal set of
+                commands to answer them. If you internalize only this chapter, you will be
+                equipped to solve the vast majority of logical bugs in your Rust programs.
+            </p>
+
+            <section aria-labelledby="core-questions">
+                <h2 id="core-questions">The Three Core Questions</h2>
+
+                <p>
+                    Every debugging session, no matter how complex, is an attempt to answer one
+                    of three fundamental questions.
+                </p>
+
+                <ol>
+                    <li>
+                        <p>
+                            <strong>“How did the program get here?”</strong><br>
+                            You are at a point in the code where something has gone wrong—a
+                            panic, an unexpected value, a crash. Your first task is to
+                            reconstruct the path that led to this state. This is the question of
+                            <strong>causality</strong>.
+                        </p>
+                    </li>
+                    <li>
+                        <p>
+                            <strong>“What is the state right now?”</strong><br>
+                            Once you have arrived at the scene of the bug, you need to inspect
+                            the variables, the data structures, and the relationships between
+                            them. This is the question of <strong>state</strong>.
+                        </p>
+                    </li>
+                    <li>
+                        <p>
+                            <strong>“What happens if I change something?”</strong><br>
+                            After forming a hypothesis about the bug, you need to test it. You
+                            might change a value, skip a line, or observe a variable over time.
+                            This is the question of <strong>experimentation</strong>.
+                        </p>
+                    </li>
+                </ol>
+
+                <p>
+                    The minimal command set is designed to answer these three questions
+                    efficiently.
+                </p>
+            </section>
+
+            <section aria-labelledby="minimal-command-set">
+                <h2 id="minimal-command-set">The Minimal Command Set</h2>
+
+                <p>
+                    The following table lists the essential <code>rust-lldb</code> commands,
+                    organized by the question they help answer.
+                </p>
+
+                <div class="table-scroll" role="region" aria-label="Minimal LLDB command reference table" tabindex="0">
+                    <table>
+                        <caption>Minimal LLDB command reference, grouped by core debugging question</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Core Question</th>
+                                <th scope="col">Command</th>
+                                <th scope="col">Abbreviation</th>
+                                <th scope="col">What It Does</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="rowgroup" rowspan="3">How did I get here?</th>
+                                <td><code>backtrace</code></td>
+                                <td><code>bt</code></td>
+                                <td>
+                                    Shows the call stack. <strong>The single most important
+                                    command.</strong> It tells you which functions called which,
+                                    leading to your current location.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>frame select &lt;num&gt;</code></td>
+                                <td></td>
+                                <td>
+                                    Switches your inspection context to a different frame in the
+                                    backtrace. Essential for inspecting the caller’s state.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>thread list</code></td>
+                                <td></td>
+                                <td>
+                                    Lists all threads. If the bug involves concurrency, you need
+                                    to know which thread you are on and what others are doing.
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th scope="rowgroup" rowspan="4">What is the state?</th>
+                                <td><code>frame variable</code></td>
+                                <td><code>fr v</code></td>
+                                <td>
+                                    Lists all local variables and their values in the current
+                                    frame. This is your primary state-inspection tool.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>print &lt;expr&gt;</code></td>
+                                <td><code>p</code></td>
+                                <td>
+                                    Evaluates any Rust expression and prints its value. Use it for
+                                    inspecting specific fields, calling methods, or checking
+                                    conditions. With <code>rust-lldb</code>, <code>Vec</code>,
+                                    <code>String</code>, and <code>Option</code> are printed in a
+                                    human-readable form by default.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>breakpoint set -f &lt;file&gt; -l &lt;line&gt;</code></td>
+                                <td><code>b</code></td>
+                                <td>
+                                    Sets a breakpoint at a specific source location. This is how
+                                    you stop the program to begin asking your questions.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>breakpoint set -n &lt;function&gt;</code></td>
+                                <td><code>b</code></td>
+                                <td>
+                                    Sets a breakpoint at the start of a function. Useful when you
+                                    don’t know the exact line but know the function of interest.
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th scope="rowgroup" rowspan="5">What happens if…?</th>
+                                <td><code>continue</code></td>
+                                <td><code>c</code></td>
+                                <td>
+                                    Resumes execution until the next breakpoint or the program
+                                    exits.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>next</code></td>
+                                <td><code>n</code></td>
+                                <td>
+                                    <strong>Step over.</strong> Executes the current line and stops
+                                    at the next line in the same function. Use this to move forward
+                                    without diving into function calls.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>step</code></td>
+                                <td><code>s</code></td>
+                                <td>
+                                    <strong>Step into.</strong> If the current line contains a
+                                    function call, this command will enter that function and stop
+                                    at its first line. Use this to trace execution into a
+                                    suspicious function.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>finish</code></td>
+                                <td></td>
+                                <td>
+                                    <strong>Step out.</strong> Continues execution until the
+                                    current function returns, then stops. Useful when you have seen
+                                    enough inside a function and want to return to the caller.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>run</code></td>
+                                <td><code>r</code></td>
+                                <td>
+                                    Starts the program from the beginning. You must run this after
+                                    setting your initial breakpoints.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section aria-labelledby="practical-workflow">
+                <h2 id="practical-workflow">A Practical Workflow Using the Minimal Set</h2>
+
+                <p>
+                    Let’s see how these commands work together in a typical debugging scenario.
+                    Suppose you have a function that is returning an unexpected result, and you
+                    want to find out why.
+                </p>
+
+                <h3>Step 1: Anchor Yourself (Answer “How did I get here?”)</h3>
+
+                <p>
+                    Set a breakpoint at the start of the suspicious function and run the program.
+                </p>
+
+<pre><code>(lldb) b suspicious_function
+(lldb) run</code></pre>
+
+                <p>
+                    When the breakpoint is hit, your first action should always be to get your
+                    bearings.
+                </p>
+
+<pre><code>(lldb) bt</code></pre>
+
+                <p>
+                    The backtrace tells you the exact chain of function calls that led to
+                    <code>suspicious_function</code> being invoked. You now know the context of
+                    the call.
+                </p>
+
+                <h3>Step 2: Inspect the Initial State (Answer “What is the state?”)</h3>
+
+                <p>
+                    Before stepping through the function, see what you have been given.
+                </p>
+
+<pre><code>(lldb) fr v</code></pre>
+
+                <p>
+                    This shows all the parameters and local variables. You might immediately spot
+                    that a parameter has an unexpected value, which would explain the bug without
+                    any further stepping.
+                </p>
+
+                <h3>Step 3: Trace the Logic (Experiment)</h3>
+
+                <p>
+                    If the initial state looks correct, step through the function line by line.
+                </p>
+
+<pre><code>(lldb) next</code></pre>
+
+                <p>
+                    After each <code>next</code>, you can use <code>print</code> to check the
+                    value of a specific variable or expression.
+                </p>
+
+<pre><code>(lldb) p some_variable</code></pre>
+
+                <p>
+                    If you encounter a function call that you suspect is the source of the
+                    problem, use <code>step</code> to go inside it.
+                </p>
+
+<pre><code>(lldb) step</code></pre>
+
+                <p>
+                    You can continue this cycle of <code>next</code> (or <code>step</code>) and
+                    <code>print</code> until you find the exact line where the state diverges
+                    from your expectations.
+                </p>
+
+                <h3>Step 4: Verify Your Hypothesis</h3>
+
+                <p>
+                    Once you have a theory, you can test it without leaving the debugger. You can
+                    use <code>print</code> to evaluate a condition or even modify a variable to
+                    see how it affects the outcome. If you think the bug only occurs when a
+                    certain condition is met, you can set a conditional breakpoint for that
+                    specific case.
+                </p>
+
+<pre><code>(lldb) breakpoint set -f main.rs -l 42 -c 'value &gt; 100'</code></pre>
+
+                <p>
+                    This breakpoint will only trigger when <code>value</code> is greater than
+                    100, allowing you to skip over irrelevant iterations and focus on the failing
+                    case.
+                </p>
+            </section>
+
+            <section aria-labelledby="guiding-principle">
+                <h2 id="guiding-principle">The Guiding Principle: Let the Debugger Answer the Question</h2>
+
+                <p>
+                    The commands themselves are simple. The real skill is knowing <em>which
+                    question to ask</em>. When you are stuck, do not flail with random commands.
+                    Pause and ask yourself:
+                </p>
+
+                <ul>
+                    <li>
+                        Am I trying to understand the <strong>path</strong> that led here? Use
+                        <code>bt</code> and <code>frame select</code>.
+                    </li>
+                    <li>
+                        Am I trying to understand the <strong>current data</strong>? Use
+                        <code>fr v</code> and <code>p</code>.
+                    </li>
+                    <li>
+                        Am I trying to see <strong>what happens next</strong>? Use
+                        <code>next</code>, <code>step</code>, or <code>continue</code>.
+                    </li>
+                </ul>
+
+                <p>
+                    By framing your investigation around these three core questions, the minimal
+                    command set becomes a powerful and complete toolkit. You will spend less time
+                    trying to remember commands and more time actually solving the bug.
+                </p>
+            </section>
+
+            <section aria-labelledby="summary">
+                <h2 id="summary">Summary: The Essentials at a Glance</h2>
+
+                <ul>
+                    <li>
+                        <strong>Question 1: Causality.</strong> Use <code>bt</code> to see the
+                        path. Use <code>frame select</code> to inspect callers.
+                    </li>
+                    <li>
+                        <strong>Question 2: State.</strong> Use <code>fr v</code> for a full
+                        picture. Use <code>p</code> for specific details.
+                    </li>
+                    <li>
+                        <strong>Question 3: Experiment.</strong> Use <code>b</code> to set a trap.
+                        Use <code>run</code>, <code>c</code>, <code>n</code>, and <code>s</code>
+                        to control time. Use conditional breakpoints to filter for the exact
+                        scenario you care about.
+                    </li>
+                </ul>
+
+                <p>
+                    With these core questions and the minimal command set, you are ready to
+                    approach any Rust debugging session with confidence and clarity.
+                </p>
+            </section>
+
+        </article>
+
+        <nav aria-label="Chapter navigation (bottom)" class="chapter-nav">
+            <a href="./chapter-22.html" rel="prev">← Chapter 22: The Progressive Learning Path</a>
+            <a href="./index.html">Table of Contents</a>
+            <a href="./appendix-a.html" rel="next">Appendix A: Troubleshooting →</a>
+        </nav>
+
+    </main>
+
+    <hr>
+
+    <footer role="contentinfo">
+        <p class="muted">
+            Rust Debugging with LLDB — A Progressive Manual for Rust Programmers.
+            <a href="./index.html">Return to the Table of Contents</a>.
+        </p>
+    </footer>
+
+    <script>
+        (function () {
+            const toggleBtn = document.getElementById('themeToggle');
+            const body = document.body;
+
+            const stored = localStorage.getItem('theme');
+            if (stored === 'light') {
+                body.classList.add('light-mode');
+                toggleBtn.textContent = '🌙 Dark';
+            } else {
+                body.classList.remove('light-mode');
+                toggleBtn.textContent = '☀️ Light';
+            }
+
+            toggleBtn.addEventListener('click', function () {
+                body.classList.toggle('light-mode');
+                const isLight = body.classList.contains('light-mode');
+                toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+                localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            });
+        })();
+    </script>
+</body>
+</html>
+
