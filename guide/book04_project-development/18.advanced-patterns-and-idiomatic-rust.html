@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 18: Advanced Patterns and Idiomatic Rust — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="17.containerization-and-deployment.html">&larr; Chapter 17</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="where-to-go-from-here.html">Conclusion &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 18: Advanced Patterns and Idiomatic Rust</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#type-driven-design">Type-Driven Design</a>
+                    <ul>
+                        <li><a href="#the-newtype-pattern">The Newtype Pattern</a></li>
+                        <li><a href="#the-typestate-pattern">The Typestate Pattern</a></li>
+                        <li><a href="#builder-pattern-with-typestate">Builder Pattern with Typestate</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#effective-generics-and-trait-bounds">Effective Generics and Trait Bounds</a>
+                    <ul>
+                        <li><a href="#higher-ranked-trait-bounds-hrtb">Higher-Ranked Trait Bounds (HRTB)</a></li>
+                        <li><a href="#associated-types-vs-generics">Associated Types vs. Generics</a></li>
+                        <li><a href="#dynamic-dispatch-and-trait-objects">Dynamic Dispatch and Trait Objects</a></li>
+                        <li><a href="#object-safety">Object Safety</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#macros">Macros</a>
+                    <ul>
+                        <li><a href="#declarative-macros-macro_rules">Declarative Macros (macro_rules!)</a></li>
+                        <li><a href="#procedural-macros">Procedural Macros</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#lifetimes-in-complex-scenarios">Lifetimes in Complex Scenarios</a>
+                    <ul>
+                        <li><a href="#elision-rules">Elision Rules</a></li>
+                        <li><a href="#structs-with-references">Structs with References</a></li>
+                        <li><a href="#the-static-lifetime">The 'static Lifetime</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>We have reached the summit. We have built CLIs, APIs, and background workers. We have deployed them to Kubernetes and optimized their performance. You are now a competent Rust developer.</p>
+
+        <p>However, the difference between "competent" and "expert" lies in the ability to leverage Rust's type system not just for safety, but for expressiveness. Rust allows you to encode complex state machines, valid-by-construction logic, and flexible abstractions directly into the type signature of your functions.</p>
+
+        <p>In this final chapter, we will explore advanced patterns that distinguish idiomatic Rust. We will learn how to use the Typestate Pattern to make invalid states unrepresentable. We will dive into Advanced Traits and Generic Associated Types (GATs) to build powerful abstractions. We will look at macros, both declarative and procedural, to reduce boilerplate. Finally, we will discuss lifetimes in complex scenarios and demystify High Ranked Trait Bounds, also known as HRTBs.</p>
+
+        <h2 id="type-driven-design">Type-Driven Design</h2>
+
+        <p>In many languages, validation happens at runtime. You check if <code>user.is_active</code> inside every function that requires an active user. In Rust, we move this check to the type system.</p>
+
+        <h3 id="the-newtype-pattern">The Newtype Pattern</h3>
+
+        <p>The simplest pattern is the Newtype. Instead of passing around <code>String</code> or <code>u64</code>, we wrap them in a tuple struct.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct UserId(uuid::Uuid);
+struct ProjectId(uuid::Uuid);
+
+fn fetch_project(user_id: UserId, project_id: ProjectId) { ... }</code></pre>
+
+        <p>Now, it is impossible to accidentally pass a <code>ProjectId</code> where a <code>UserId</code> is expected. This costs zero at runtime; the compiler optimizes the wrapper away.</p>
+
+        <h3 id="the-typestate-pattern">The Typestate Pattern</h3>
+
+        <p>The Typestate pattern (also known as "Session Types") allows us to encode the state of an object in its type. This is particularly useful for state machines (e.g., an <code>Order</code> that goes from Pending -&gt; Paid -&gt; Shipped).</p>
+
+        <p>Instead of one <code>Order</code> struct with an enum <code>State</code>, we create distinct types.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// States
+struct Pending;
+struct Paid;
+struct Shipped;
+
+// The Context
+struct Order&lt;State&gt; {
+    id: u64,
+    items: Vec&lt;String&gt;,
+    state: std::marker::PhantomData&lt;State&gt;,  // Zero-sized type
+}
+
+impl Order&lt;Pending&gt; {
+    pub fn new(id: u64) -&gt; Self {
+        Order { id, items: vec![], state: std::marker::PhantomData }
+    }
+
+    pub fn pay(self) -&gt; Order&lt;Paid&gt; {
+        // Transition logic here
+        Order { id: self.id, items: self.items, state: std::marker::PhantomData }
+    }
+}
+
+impl Order&lt;Paid&gt; {
+    pub fn ship(self) -&gt; Order&lt;Shipped&gt; {
+        Order { id: self.id, items: self.items, state: std::marker::PhantomData }
+    }
+}</code></pre>
+
+        <p>Now, you cannot call <code>ship()</code> on a <code>Pending</code> order. The method simply does not exist on that type. This eliminates an entire class of runtime errors.</p>
+
+        <h3 id="builder-pattern-with-typestate">Builder Pattern with Typestate</h3>
+
+        <p>We can use this for builders to ensure all required fields are set before <code>.build()</code> can be called.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct NoUrl;
+struct UrlSet(String);
+
+struct HttpRequestBuilder&lt;U&gt; {
+    url: U,
+    method: String,
+}
+
+impl HttpRequestBuilder&lt;NoUrl&gt; {
+    pub fn new() -&gt; Self {
+        Self { url: NoUrl, method: "GET".into() }
+    }
+
+    pub fn url(self, url: impl Into&lt;String&gt;) -&gt; HttpRequestBuilder&lt;UrlSet&gt; {
+        HttpRequestBuilder {
+            url: UrlSet(url.into()),
+            method: self.method,
+        }
+    }
+}
+
+impl HttpRequestBuilder&lt;UrlSet&gt; {
+    pub fn build(self) -&gt; HttpRequest {
+        HttpRequest {
+            url: self.url.0,
+            method: self.method,
+        }
+    }
+}</code></pre>
+
+        <p>If you try to call <code>HttpRequestBuilder::new().build()</code>, it will fail to compile because <code>build()</code> is not defined for <code>HttpRequestBuilder&lt;NoUrl&gt;</code>.</p>
+
+        <h2 id="effective-generics-and-trait-bounds">Effective Generics and Trait Bounds</h2>
+
+        <h3 id="higher-ranked-trait-bounds-hrtb">Higher-Ranked Trait Bounds (HRTB)</h3>
+
+        <p>Sometimes you need a closure that works with any lifetime, not just a specific one. This often happens when the closure borrows its argument from a local scope inside a function.</p>
+
+        <p>We express this as <code>for&lt;'a&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn call_with_ref&lt;F&gt;(callback: F)
+where
+    F: for&lt;'a&gt; Fn(&amp;'a str),  // Valid for ANY lifetime 'a
+{
+    let s = String::from("hello");
+    callback(&amp;s);
+}</code></pre>
+
+        <p>Without <code>for&lt;'a&gt;</code>, the compiler might infer a specific lifetime that is too short or too long.</p>
+
+        <h3 id="associated-types-vs-generics">Associated Types vs. Generics</h3>
+
+        <p>When defining a trait, when should you use an associated type (<code>type Item;</code>) and when should you use a generic (<code>trait Iterator&lt;Item&gt;</code>)?</p>
+
+        <ul>
+            <li>Associated Type: Use when there is only one logical implementation per type. An <code>Iterator</code> can only iterate over one type of item.</li>
+            <li>Generic: Use when a type might implement the trait multiple times. <code>From&lt;T&gt;</code> is generic because a type can be created <code>From&lt;String&gt;</code>, <code>From&lt;u64&gt;</code>, etc.</li>
+        </ul>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Associated Type (Iterator)
+trait Iterator {
+    type Item;
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+}
+
+// Generic (From)
+trait From&lt;T&gt; {
+    fn from(T) -&gt; Self;
+}</code></pre>
+
+        <h3 id="dynamic-dispatch-and-trait-objects">Dynamic Dispatch and Trait Objects</h3>
+
+        <p>Rust prefers static dispatch (generics), which is monomorphized at compile time. However, sometimes you need a heterogeneous collection (e.g., a list of different Transformers in our Dataforge project).</p>
+
+        <p>We use Trait Objects (<code>Box&lt;dyn Trait&gt;</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let shapes: Vec&lt;Box&lt;dyn Draw&gt;&gt; = vec![
+    Box::new(Circle::new()),
+    Box::new(Square::new()),
+];</code></pre>
+
+        <h3 id="object-safety">Object Safety</h3>
+
+        <p>Not all traits can be made into objects. A trait is object-safe if:</p>
+
+        <ol>
+            <li>It does not have generic methods.</li>
+            <li>It does not return <code>Self</code>.</li>
+            <li>It does not have <code>Sized</code> bounds on the receiver.</li>
+        </ol>
+
+        <p>If you violate these, the compiler will yell "the trait cannot be made into an object."</p>
+
+        <p>To work around <code>Self</code> return types (e.g., <code>clone()</code>), we use a common pattern: an auxiliary trait or manual cloning implementation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>trait CloneBox {
+    fn clone_box(&amp;self) -&gt; Box&lt;dyn Draw&gt;;
+}
+
+impl&lt;T&gt; CloneBox for T where T: 'static + Draw + Clone {
+    fn clone_box(&amp;self) -&gt; Box&lt;dyn Draw&gt; {
+        Box::new(self.clone())
+    }
+}
+
+// Now `dyn Draw` can be cloned if it extends `CloneBox`
+trait Draw: CloneBox { ... }</code></pre>
+
+        <h2 id="macros">Macros</h2>
+
+        <p>Macros allow you to write code that writes code.</p>
+
+        <h3 id="declarative-macros-macro_rules">Declarative Macros (macro_rules!)</h3>
+
+        <p>These are pattern-matching rules. They are great for reducing boilerplate in tests or repetitive definitions.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>macro_rules! map {
+    ( $( $key:expr =&gt; $val:expr ),* ) =&gt; {{
+        let mut map = std::collections::HashMap::new();
+        $( map.insert($key, $val); )*
+        map
+    }};
+}
+
+let m = map! {
+    "a" =&gt; 1,
+    "b" =&gt; 2
+};</code></pre>
+
+        <h3 id="procedural-macros">Procedural Macros</h3>
+
+        <p>These are actual Rust functions that take a <code>TokenStream</code> and return a <code>TokenStream</code>. They are powerful but complex to write.</p>
+
+        <ul>
+            <li>Custom Derive: <code>#[derive(MyTrait)]</code>. Used by Serde, Clap, Sqlx.</li>
+            <li>Attribute Macros: <code>#[route("/")]</code>. Used by Axum, Tokio.</li>
+            <li>Function-Like: <code>sqlx::query!()</code>.</li>
+        </ul>
+
+        <p>Writing a derive macro involves the <code>syn</code> crate (to parse Rust code) and <code>quote</code> (to generate Rust code).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// pseudo-code for a Derive macro
+#[proc_macro_derive(Hello)]
+pub fn hello_derive(input: TokenStream) -&gt; TokenStream {
+    let ast = syn::parse(input).unwrap();
+    let name = &amp;ast.ident;
+
+    let gen = quote! {
+        impl Hello for #name {
+            fn hello() {
+                println!("Hello from {}!", stringify!(#name));
+            }
+        }
+    };
+    gen.into()
+}</code></pre>
+
+        <h2 id="lifetimes-in-complex-scenarios">Lifetimes in Complex Scenarios</h2>
+
+        <p>Lifetimes (<code>'a</code>) are labels for memory regions.</p>
+
+        <h3 id="elision-rules">Elision Rules</h3>
+
+        <p>Rust allows you to omit lifetimes in common scenarios (e.g., <code>fn f(s: &amp;str) -&gt; &amp;str</code>). The compiler assumes the output lifetime matches the input lifetime.</p>
+
+        <h3 id="structs-with-references">Structs with References</h3>
+
+        <p>If a struct holds a reference, it must have a lifetime parameter.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct UserView&lt;'a&gt; {
+    username: &amp;'a str,  // Points to data owned elsewhere
+}</code></pre>
+
+        <p>This struct cannot outlive the data it points to. This is infectious; any struct that holds <code>UserView</code> must also have a lifetime parameter.</p>
+
+        <h3 id="the-static-lifetime">The 'static Lifetime</h3>
+
+        <p><code>'static</code> means the data lives for the entire duration of the program (e.g., string literals, static variables).</p>
+
+        <p>However, in generic bounds (<code>T: 'static</code>), it means "T does not contain any non-static references." An owned <code>String</code> is <code>'static</code>. A <code>&amp;'a str</code> is not. This distinction is crucial when spawning threads or async tasks, which require owned data (or <code>'static</code> references).</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Typestate Pattern: Use generic types to encode state transitions and prevent method calls in invalid states. This turns runtime errors into compile-time errors.</li>
+            <li>Newtypes: Wrap primitives in tuple structs (<code>struct UserId(u64)</code>) to enforce semantic meaning and prevent accidental swapping of arguments.</li>
+            <li>Advanced Traits: Use associated types when there is one logical implementation per type, and generics when there are multiple.</li>
+            <li>Macros: Use declarative macros (<code>macro_rules!</code>) for simple pattern matching and procedural macros (<code>proc_macro</code>) for complex code generation or attribute injection.</li>
+            <li>Lifetimes: Understand that <code>'static</code> in a trait bound means "owned or static references," which is critical for concurrency.</li>
+        </ol>
+
+        <p>We have now explored the full breadth of the Rust landscape, from the foundational project structures to the most advanced type system tricks. You possess the tools to build systems that are not just correct, but elegantly designed.</p>
+
+        <p>In the Conclusion, we will reflect on what we have built and discuss the future of the Rust ecosystem.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="17.containerization-and-deployment.html">&larr; Chapter 17</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="where-to-go-from-here.html">Conclusion &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

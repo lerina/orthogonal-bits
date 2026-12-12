@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix B: Idiomatic Rust Patterns Catalog — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="appendix-a-essential-crates-reference.html">&larr; Appendix A</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-c-production-deployment-checklist.html">Appendix C &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Appendix B: Idiomatic Rust Patterns Catalog</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#the-newtype-pattern">The Newtype Pattern</a></li>
+                <li><a href="#the-typestate-pattern">The Typestate Pattern</a></li>
+                <li><a href="#the-builder-pattern">The Builder Pattern</a></li>
+                <li><a href="#the-raii-guard-pattern">The RAII Guard Pattern</a></li>
+                <li><a href="#extension-traits">Extension Traits</a></li>
+                <li><a href="#sealed-traits">Sealed Traits</a></li>
+                <li><a href="#type-erasure-with-any">Type Erasure with Any</a></li>
+                <li><a href="#interior-mutability">Interior Mutability</a></li>
+                <li><a href="#marker-types">Marker Types</a></li>
+                <li><a href="#summary-checklist">Summary Checklist</a></li>
+            </ul>
+        </nav>
+
+        <p>Rust provides a unique set of constraints through its ownership model and type system. To build production software, we must use patterns that work with these constraints rather than against them. This catalog provides a reference for the most common idiomatic patterns used by systems architects to ensure safety, performance, and expressiveness.</p>
+
+        <h2 id="the-newtype-pattern">The Newtype Pattern</h2>
+
+        <p>Problem: Primitives like integers or strings are often used to represent distinct domain concepts. Using a raw <code>u32</code> for both a <code>UserId</code> and a <code>ProjectId</code> allows a programmer to accidentally swap them in a function call, leading to logic errors that the compiler cannot catch.</p>
+
+        <p>Solution: Wrap the primitive in a tuple struct with a single field. This creates a distinct type that is incompatible with the underlying primitive or other newtypes.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct UserId(pub u32);
+pub struct ProjectId(pub u32);
+
+fn assign_to_project(user: UserId, project: ProjectId) {
+    // Logic here
+}
+
+fn main() {
+    let uid = UserId(1);
+    let pid = ProjectId(1);
+
+    // This works
+    assign_to_project(uid, pid);
+
+    // This would fail to compile:
+    // assign_to_project(pid, uid);
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>Newtypes have zero runtime cost. The compiler optimizes them away.</li>
+            <li>They allow you to implement external traits for local types.</li>
+            <li>They enforce semantic meaning at the type level.</li>
+        </ul>
+
+        <h2 id="the-typestate-pattern">The Typestate Pattern</h2>
+
+        <p>Problem: Objects often go through a series of states where certain methods are only valid in specific states. Using a runtime enum to track state requires "if" checks in every method, which can be forgotten or lead to runtime panics.</p>
+
+        <p>Solution: Use generic type parameters to represent states. Define methods only for specific instances of the generic type.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::marker::PhantomData;
+
+pub struct Draft;
+pub struct Published;
+
+pub struct Post&lt;State&gt; {
+    content: String,
+    _state: PhantomData&lt;State&gt;,
+}
+
+impl Post&lt;Draft&gt; {
+    pub fn new(content: String) -&gt; Self {
+        Self { content, _state: PhantomData }
+    }
+
+    pub fn publish(self) -&gt; Post&lt;Published&gt; {
+        Post { content: self.content, _state: PhantomData }
+    }
+}
+
+impl Post&lt;Published&gt; {
+    pub fn view(&amp;self) {
+        println!("{}", self.content);
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>Invalid state transitions become compile-time errors.</li>
+            <li>It eliminates the need for defensive runtime checks.</li>
+            <li>It provides a clear, self-documenting API for stateful processes.</li>
+        </ul>
+
+        <h2 id="the-builder-pattern">The Builder Pattern</h2>
+
+        <p>Problem: Constructing complex structs with many optional fields is difficult. Long constructor functions are hard to read, and using a struct literal requires providing every field, even if they are defaults.</p>
+
+        <p>Solution: Create a separate builder struct that accumulates configuration and provides a terminal method to produce the final object.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct Server {
+    host: String,
+    port: u16,
+    timeout: u32,
+}
+
+pub struct ServerBuilder {
+    host: Option&lt;String&gt;,
+    port: Option&lt;u16&gt;,
+    timeout: u32,
+}
+
+impl ServerBuilder {
+    pub fn new() -&gt; Self {
+        Self { host: None, port: None, timeout: 30 }
+    }
+
+    pub fn host(mut self, host: impl Into&lt;String&gt;) -&gt; Self {
+        self.host = Some(host.into());
+        self
+    }
+
+    pub fn build(self) -&gt; Result&lt;Server, String&gt; {
+        let host = self.host.ok_or("Host is required")?;
+        let port = self.port.unwrap_or(8080);
+        Ok(Server { host, port, timeout: self.timeout })
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>It provides a fluent API for configuration.</li>
+            <li>It separates the logic of "configuration" from "execution."</li>
+            <li>Combined with Typestate, it can guarantee that required fields are set before building.</li>
+        </ul>
+
+        <h2 id="the-raii-guard-pattern">The RAII Guard Pattern</h2>
+
+        <p>Problem: Resources like database transactions, file locks, or mutexes must be released or cleaned up when they are no longer needed. Forgetting to call a "cleanup" function manually leads to resource leaks or deadlocks.</p>
+
+        <p>Solution: Use Resource Acquisition Is Initialization (RAII). Create a guard struct that performs the cleanup logic in its <code>Drop</code> implementation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct TransactionGuard&lt;'a&gt; {
+    conn: &amp;'a mut Connection,
+    committed: bool,
+}
+
+impl&lt;'a&gt; TransactionGuard&lt;'a&gt; {
+    pub fn commit(mut self) {
+        self.conn.execute("COMMIT");
+        self.committed = true;
+    }
+}
+
+impl&lt;'a&gt; Drop for TransactionGuard&lt;'a&gt; {
+    fn drop(&amp;mut self) {
+        if !self.committed {
+            self.conn.execute("ROLLBACK");
+        }
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>Cleanup is guaranteed even if the program panics.</li>
+            <li>It prevents common bugs like double-free or resource exhaustion.</li>
+            <li>It simplifies error handling by removing the need for manual cleanup on every return path.</li>
+        </ul>
+
+        <h2 id="extension-traits">Extension Traits</h2>
+
+        <p>Problem: You want to add methods to a type that you do not own, such as a type from the standard library or a third-party crate.</p>
+
+        <p>Solution: Define a trait with the desired methods and implement that trait for the target type.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub trait JsonExt {
+    fn to_json_string(&amp;self) -&gt; String;
+}
+
+impl JsonExt for String {
+    fn to_json_string(&amp;self) -&gt; String {
+        format!("\"{}\"", self.replace("\"", "\\\""))
+    }
+}
+
+fn main() {
+    let s = "Hello".to_string();
+    println!("{}", s.to_json_string());
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>It allows you to follow the "Open-Closed Principle."</li>
+            <li>The methods are only available when the trait is in scope.</li>
+            <li>It is a common way to organize utility functions.</li>
+        </ul>
+
+        <h2 id="sealed-traits">Sealed Traits</h2>
+
+        <p>Problem: You want to define a public trait that users can use, but you want to prevent them from implementing it for their own types. This is often necessary when the internal logic of the crate relies on a fixed set of implementations.</p>
+
+        <p>Solution: Add a super-trait that is defined in a private module. Since users cannot access the private module, they cannot implement the super-trait, and therefore cannot implement the public trait.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>mod private {
+    pub trait Sealed {}
+}
+
+pub trait PublicTrait: private::Sealed {
+    fn execute(&amp;self);
+}
+
+pub struct MyInternalType;
+
+impl private::Sealed for MyInternalType {}
+impl PublicTrait for MyInternalType {
+    fn execute(&amp;self) { /* ... */ }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>It allows for safer future changes to the trait (adding methods with defaults).</li>
+            <li>It provides strict control over implementation details.</li>
+            <li>It is widely used in standard library crates to enforce internal invariant.</li>
+        </ul>
+
+        <h2 id="type-erasure-with-any">Type Erasure with Any</h2>
+
+        <p>Problem: Sometimes you need to store or pass around values of unknown types and only determine their type at runtime.</p>
+
+        <p>Solution: Use the <code>std::any::Any</code> trait. It allows for dynamic reflection and downcasting of types.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::any::Any;
+
+fn process_anything(value: Box&lt;dyn Any&gt;) {
+    if let Some(s) = value.downcast_ref::&lt;String&gt;() {
+        println!("It is a string: {}", s);
+    } else if let Some(i) = value.downcast_ref::&lt;i32&gt;() {
+        println!("It is an integer: {}", i);
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>Should be used sparingly in Rust. Strong typing is preferred.</li>
+            <li>Essential for certain types of generic containers or plugins.</li>
+            <li>It only works for types with a <code>'static</code> lifetime.</li>
+        </ul>
+
+        <h2 id="interior-mutability">Interior Mutability</h2>
+
+        <p>Problem: You have a shared reference (<code>&amp;T</code>) but need to mutate the underlying data. This happens frequently in shared state scenarios or when implementing traits that do not allow <code>&amp;mut self</code>.</p>
+
+        <p>Solution: Wrap the data in a container like <code>Cell</code> or <code>RefCell</code>. These types enforce the borrowing rules at runtime rather than compile time.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::cell::RefCell;
+
+pub struct Logger {
+    logs: RefCell&lt;Vec&lt;String&gt;&gt;,
+}
+
+impl Logger {
+    pub fn log(&amp;self, msg: String) {
+        // We mutate logs through a shared reference
+        self.logs.borrow_mut().push(msg);
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li><code>Cell</code> is for simple <code>Copy</code> types.</li>
+            <li><code>RefCell</code> is for non-<code>Copy</code> types and allows for complex borrows.</li>
+            <li><code>RefCell</code> will panic at runtime if multiple mutable borrows occur.</li>
+        </ul>
+
+        <h2 id="marker-types">Marker Types</h2>
+
+        <p>Problem: You need a type parameter to be present in a struct for logic or safety reasons, but the struct does not actually store any data of that type. The compiler will reject this by default because it cannot determine how to handle the unused parameter.</p>
+
+        <p>Solution: Use <code>std::marker::PhantomData</code>. It informs the compiler that the struct "acts" as if it owns the type, without actually using any memory.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::marker::PhantomData;
+
+pub struct Encrypted;
+pub struct Plaintext;
+
+pub struct DataBuffer&lt;T&gt; {
+    data: Vec&lt;u8&gt;,
+    _marker: PhantomData&lt;T&gt;,
+}
+
+impl DataBuffer&lt;Plaintext&gt; {
+    pub fn encrypt(self) -&gt; DataBuffer&lt;Encrypted&gt; {
+        // Encryption logic
+        DataBuffer { data: self.data, _marker: PhantomData }
+    }
+}</code></pre>
+
+        <p>Key Takeaways:</p>
+
+        <ul>
+            <li>Used extensively in Typestate and generic abstractions.</li>
+            <li>Occupies zero bytes of memory.</li>
+            <li>Helps guide the compiler's variance and drop-checking logic.</li>
+        </ul>
+
+        <h2 id="summary-checklist">Summary Checklist</h2>
+
+        <p>When architecting a Rust project, ask the following questions:</p>
+
+        <ol>
+            <li>Are my primitives semantically distinct? Use Newtype.</li>
+            <li>Does my object have restricted state transitions? Use Typestate.</li>
+            <li>Am I providing a clean interface for external types? Use Extension Traits.</li>
+            <li>Do I need to guarantee resource cleanup? Use RAII Guards.</li>
+            <li>Am I preventing invalid implementation by users? Use Sealed Traits.</li>
+        </ol>
+
+        <p>By mastering these patterns, you move from writing "valid" Rust to writing "idiomatic" Rust that leverages the full power of the language's unique features.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="appendix-a-essential-crates-reference.html">&larr; Appendix A</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-c-production-deployment-checklist.html">Appendix C &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

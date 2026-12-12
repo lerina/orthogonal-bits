@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 17: Containerization and Deployment — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="16.performance-profiling-and-optimization.html">&larr; Chapter 16</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="18.advanced-patterns-and-idiomatic-rust.html">Chapter 18 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 17: Containerization and Deployment</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#building-small-secure-docker-images">Building Small, Secure Docker Images</a>
+                    <ul>
+                        <li><a href="#multi-stage-builds">Multi-Stage Builds</a></li>
+                        <li><a href="#dependency-caching">Dependency Caching</a></li>
+                        <li><a href="#the-production-dockerfile">The Production Dockerfile</a></li>
+                        <li><a href="#docker-scout-security-scanning">Docker Scout Security Scanning</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#environment-based-configuration-for-containers">Environment-Based Configuration for Containers</a>
+                    <ul>
+                        <li><a href="#configmap-non-sensitive-data">ConfigMap (Non-Sensitive Data)</a></li>
+                        <li><a href="#secret-sensitive-data">Secret (Sensitive Data)</a></li>
+                        <li><a href="#deployment-manifest">Deployment Manifest</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#health-checks-and-readiness-probes">Health Checks and Readiness Probes</a>
+                    <ul>
+                        <li><a href="#implementing-probes">Implementing Probes</a></li>
+                    </ul>
+                </li>
+                <li><a href="#graceful-shutdown">Graceful Shutdown</a></li>
+                <li>
+                    <a href="#cicd-with-github-actions">CI/CD with GitHub Actions</a>
+                    <ul>
+                        <li><a href="#example-workflow">Example Workflow</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#zero-downtime-database-migrations">Zero-Downtime Database Migrations</a>
+                    <ul>
+                        <li><a href="#phase-1-expand">Phase 1: Expand</a></li>
+                        <li><a href="#phase-2-migrate-data-optional">Phase 2: Migrate Data (Optional)</a></li>
+                        <li><a href="#phase-3-contract">Phase 3: Contract</a></li>
+                        <li><a href="#deployment-sequence">Deployment Sequence</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapters, we have built a robust, type-safe, authenticated, and observable application. But until it runs on a server, it is just code on your laptop.</p>
+
+        <p>In the modern operational landscape, "deployment" usually means building a container image (Docker) and scheduling it on a container manager (Kubernetes or a cloud-native platform like AWS ECS or Google Cloud Run). Rust is exceptionally well-suited for this environment. Rust binaries are small, have minimal runtime dependencies (no JVM, no Python interpreter), and start almost instantly.</p>
+
+        <p>However, building a production-ready container image requires more than just <code>FROM ubuntu</code>. We must consider security, size, build caching, and runtime configuration.</p>
+
+        <p>In this chapter, we will learn how to containerize a Rust application using multi-stage builds to create tiny, secure images based on distroless. We will explore how to configure the application for Kubernetes using ConfigMaps and Secrets. We will implement health checks and graceful shutdown handlers to ensure zero-downtime deployments. Finally, we will set up a CI/CD pipeline using GitHub Actions to automate the entire process.</p>
+
+        <h2 id="building-small-secure-docker-images">Building Small, Secure Docker Images</h2>
+
+        <p>A naive Dockerfile for Rust might look like this:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># BAD EXAMPLE
+FROM rust:latest
+COPY . .
+RUN cargo build --release
+CMD ["./target/release/taskflow-api"]</code></pre>
+
+        <p>This image will be massive (1GB+). It contains the entire Rust toolchain, the source code, and all build artifacts. This is slow to push, slow to pull, and insecure because it includes a compiler and shell in production.</p>
+
+        <h3 id="multi-stage-builds">Multi-Stage Builds</h3>
+
+        <p>We use multi-stage builds to separate the build environment from the runtime environment.</p>
+
+        <ol>
+            <li>Builder Stage: Contains the compiler and build tools. We compile the code here.</li>
+            <li>Runtime Stage: Contains only the minimal OS libraries needed to run the binary. We copy the binary from the builder stage.</li>
+        </ol>
+
+        <h3 id="dependency-caching">Dependency Caching</h3>
+
+        <p>Compiling dependencies takes time. We want to cache the compiled dependencies so that changing one line of <code>main.rs</code> does not trigger a full recompile of <code>tokio</code> and <code>sqlx</code>.</p>
+
+        <p>We use a "dummy main" trick:</p>
+
+        <ol>
+            <li>Copy <code>Cargo.toml</code> and <code>Cargo.lock</code>.</li>
+            <li>Create a dummy <code>main.rs</code>.</li>
+            <li>Build dependencies.</li>
+            <li>Copy the real source code.</li>
+            <li>Build the application.</li>
+        </ol>
+
+        <h3 id="the-production-dockerfile">The Production Dockerfile</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># 1. Chef Stage: Computes the recipe (dependency set)
+FROM lukemathwalker/cargo-chef:latest-rust-1.75 AS chef
+WORKDIR /app
+
+# 2. Planner Stage: Creates a recipe file
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+# 3. Builder Stage: Caches dependencies and builds the app
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+# Build dependencies - this is cached!
+RUN cargo chef cook --release --recipe-path recipe.json
+
+# Build application
+COPY . .
+RUN cargo build --release --bin taskflow-api
+
+# 4. Runtime Stage
+# We use 'distroless' for maximum security. It has no shell, no package manager.
+# specifically "cc-debian12" because Rust links against libc by default.
+FROM gcr.io/distroless/cc-debian12 AS runtime
+WORKDIR /app
+
+# Copy the binary
+COPY --from=builder /app/target/release/taskflow-api /app/taskflow-api
+# Copy configuration files (if not using pure env vars)
+COPY configuration configuration
+
+ENV APP_ENVIRONMENT=production
+ENTRYPOINT ["./taskflow-api"]</code></pre>
+
+        <p>This produces an image that is often under 50MB. It has no shell (<code>/bin/sh</code>), meaning an attacker who exploits a vulnerability cannot easily run commands inside the container.</p>
+
+        <h3 id="docker-scout-security-scanning">Docker Scout Security Scanning</h3>
+
+        <p>Before deploying, scan your image for vulnerabilities.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>docker build -t taskflow:latest .
+docker scout cves taskflow:latest</code></pre>
+
+        <p>This will report any CVEs in the base image (Debian libraries). Because we use distroless, the attack surface is minimal.</p>
+
+        <h2 id="environment-based-configuration-for-containers">Environment-Based Configuration for Containers</h2>
+
+        <p>In Chapter 4, we built a configuration system that layers environment variables over config files. This pays off now.</p>
+
+        <p>In Kubernetes, we inject configuration via ConfigMaps and Secrets.</p>
+
+        <h3 id="configmap-non-sensitive-data">ConfigMap (Non-Sensitive Data)</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># k8s/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-config
+data:
+  APP_SERVER__PORT: "8080"
+  APP_LOG_LEVEL: "info"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger-collector:4317"</code></pre>
+
+        <h3 id="secret-sensitive-data">Secret (Sensitive Data)</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># k8s/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: taskflow-secret
+type: Opaque
+data:
+  # Base64 encoded values
+  APP_DATABASE__PASSWORD: "..."
+  APP_AUTH__SECRET: "..."</code></pre>
+
+        <h3 id="deployment-manifest">Deployment Manifest</h3>
+
+        <p>We map these into the container as environment variables.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># k8s/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+      - name: api
+        image: my-registry/taskflow:1.0.0
+        envFrom:
+        - configMapRef:
+            name: taskflow-config
+        - secretRef:
+            name: taskflow-secret</code></pre>
+
+        <p>Because our Rust app uses the <code>__</code> separator convention (<code>APP_SERVER__PORT</code>), these environment variables map directly to our nested <code>Settings</code> struct.</p>
+
+        <h2 id="health-checks-and-readiness-probes">Health Checks and Readiness Probes</h2>
+
+        <p>Kubernetes needs to know two things:</p>
+
+        <ol>
+            <li>Liveness: Is the app alive? If not, restart it.</li>
+            <li>Readiness: Is the app ready to accept traffic? If not, remove it from the load balancer.</li>
+        </ol>
+
+        <p>We need to implement <code>/health/live</code> and <code>/health/ready</code> endpoints.</p>
+
+        <h3 id="implementing-probes">Implementing Probes</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/routes/health.rs
+
+use axum::{http::StatusCode, response::IntoResponse, extract::State};
+use crate::state::AppState;
+
+pub async fn liveness() -&gt; impl IntoResponse {
+    // Basic check: HTTP server is running
+    StatusCode::OK
+}
+
+pub async fn readiness(State(state): State&lt;AppState&gt;) -&gt; impl IntoResponse {
+    // Deep check: Can we talk to the database?
+    if sqlx::query("SELECT 1").execute(&amp;state.db_pool).await.is_err() {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+
+    StatusCode::OK
+}</code></pre>
+
+        <p>Warning: Be careful with readiness probes. If your database is under load and slows down, failing the readiness probe will cause Kubernetes to stop sending traffic to all pods, potentially causing a complete outage. Often, a simple "I am started" check is safer than a deep dependency check for readiness.</p>
+
+        <h2 id="graceful-shutdown">Graceful Shutdown</h2>
+
+        <p>When Kubernetes scales down a pod, it sends a SIGTERM signal. The application has a grace period (default 30s) to finish processing in-flight requests and shut down cleanly. If we don't handle this, we kill active connections, resulting in 502 errors for users.</p>
+
+        <p>Axum supports graceful shutdown via <code>axum::serve(listener, app).with_graceful_shutdown(signal)</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/main.rs
+
+use tokio::signal;
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl+C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("failed to install signal handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::&lt;()&gt;();
+
+    tokio::select! {
+        _ = ctrl_c =&gt; {},
+        _ = terminate =&gt; {},
+    }
+
+    tracing::info!("Signal received, starting graceful shutdown");
+}
+
+#[tokio::main]
+async fn main() -&gt; anyhow::Result&lt;()&gt; {
+    // ... setup ...
+
+    let server = axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal());
+
+    if let Err(e) = server.await {
+        tracing::error!("Server error: {}", e);
+    }
+
+    Ok(())
+}</code></pre>
+
+        <p>When SIGTERM arrives:</p>
+
+        <ol>
+            <li>Axum stops accepting new connections.</li>
+            <li>Axum waits for existing handlers to complete.</li>
+            <li>The <code>server.await</code> future completes.</li>
+            <li><code>main</code> continues. We can now flush logs (<code>telemetry::shutdown</code>) and close database pools.</li>
+        </ol>
+
+        <h2 id="cicd-with-github-actions">CI/CD with GitHub Actions</h2>
+
+        <p>Automating this process is critical. A typical pipeline:</p>
+
+        <ol>
+            <li>Run tests (<code>cargo test</code>).</li>
+            <li>Lint (<code>cargo clippy</code>, <code>cargo fmt</code>).</li>
+            <li>Security Audit (<code>cargo audit</code>).</li>
+            <li>Build Docker Image.</li>
+            <li>Push to Registry.</li>
+            <li>Deploy.</li>
+        </ol>
+
+        <h3 id="example-workflow">Example Workflow</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># .github/workflows/deploy.yml
+name: Build and Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Use Swatinem/rust-cache to cache cargo registry and target
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run Tests
+        run: cargo test --all-features
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/my-org/taskflow:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max</code></pre>
+
+        <h2 id="zero-downtime-database-migrations">Zero-Downtime Database Migrations</h2>
+
+        <p>Deploying code is easy; deploying database changes is hard. If you deploy a new binary that expects a column <code>new_col</code>, but the migration hasn't run, the app crashes. If you run the migration first, the old binary (still running during the rollout) might crash because it doesn't know about <code>new_col</code> or because you renamed a column it uses.</p>
+
+        <p>We follow the Expand/Contract pattern.</p>
+
+        <h3 id="phase-1-expand">Phase 1: Expand</h3>
+
+        <p>Make additive changes.</p>
+
+        <ul>
+            <li>Add a new column (<code>new_col</code>).</li>
+            <li>Do not rename or delete columns.</li>
+            <li>Deploy the code that knows how to write to <code>new_col</code> but can still read from <code>old_col</code>.</li>
+        </ul>
+
+        <h3 id="phase-2-migrate-data-optional">Phase 2: Migrate Data (Optional)</h3>
+
+        <p>If moving data, run a background script to backfill <code>new_col</code> from <code>old_col</code>.</p>
+
+        <h3 id="phase-3-contract">Phase 3: Contract</h3>
+
+        <p>Once all old pods are gone, deploy a cleanup migration.</p>
+
+        <ul>
+            <li>Drop <code>old_col</code>.</li>
+            <li>Make <code>new_col</code> NOT NULL.</li>
+        </ul>
+
+        <h3 id="deployment-sequence">Deployment Sequence</h3>
+
+        <p>In our Kubernetes pipeline, we typically run migrations as a Job before the Deployment rollout begins.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># k8s/migration-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: taskflow-migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+spec:
+  template:
+    spec:
+      containers:
+      - name: migrate
+        image: my-registry/taskflow:1.0.0
+        command: ["./taskflow-api", "migrate"]  # Custom CLI command we can add
+        envFrom: ...
+      restartPolicy: Never</code></pre>
+
+        <p>If the migration job fails, the deployment aborts, leaving the old stable version running.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Distroless Images: Use multi-stage builds and <code>distroless/cc</code> to create minimal, secure images.</li>
+            <li>Configuration Injection: Use environment variables mapped from Secrets/ConfigMaps. Never bake secrets into the image.</li>
+            <li>Probes: Implement liveness/readiness probes to help the container manager manage pod health.</li>
+            <li>Graceful Shutdown: Handle SIGTERM to ensure zero-downtime rollouts.</li>
+            <li>Expand/Contract: Decouple database migrations from code deployments to prevent schema mismatch errors during rollouts.</li>
+        </ol>
+
+        <p>We have built, tested, optimized, and deployed our application. We are running in production.</p>
+
+        <p>In the final chapter, we will step back and look at Advanced Patterns and Idiomatic Rust. We will explore techniques like the Typestate pattern and advanced traits that will take your Rust skills from "competent" to "expert."</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="16.performance-profiling-and-optimization.html">&larr; Chapter 16</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="18.advanced-patterns-and-idiomatic-rust.html">Chapter 18 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

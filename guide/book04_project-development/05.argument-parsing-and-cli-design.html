@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 5: Argument Parsing and CLI Design — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="04.configuration-management.html">&larr; Chapter 4</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="06.file-io-serialization-and-data-processing.html">Chapter 6 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 5: Argument Parsing and CLI Design</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#cli-design-principles">CLI Design Principles</a></li>
+                <li>
+                    <a href="#the-clap-derive-api">The clap Derive API</a>
+                    <ul>
+                        <li><a href="#defining-the-interface">Defining the Interface</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#subcommands-and-command-hierarchies">Subcommands and Command Hierarchies</a>
+                    <ul>
+                        <li><a href="#global-flags">Global Flags</a></li>
+                        <li><a href="#thin-main-rs">Thin main.rs</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#validation-and-custom-types">Validation and Custom Types</a>
+                    <ul>
+                        <li><a href="#using-fromstr">Using FromStr</a></li>
+                        <li><a href="#custom-validators">Custom Validators</a></li>
+                    </ul>
+                </li>
+                <li><a href="#shell-completions-and-man-page-generation">Shell Completions and Man Page Generation</a></li>
+                <li>
+                    <a href="#interactive-terminal-output">Interactive Terminal Output</a>
+                    <ul>
+                        <li><a href="#progress-bars-with-indicatif">Progress Bars with indicatif</a></li>
+                        <li><a href="#formatted-tables-with-comfy-table">Formatted Tables with comfy-table</a></li>
+                    </ul>
+                </li>
+                <li><a href="#graceful-degradation">Graceful Degradation</a></li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>The command line is the original power user interface. It is where automation happens, where servers are managed, and where developers live. A well-designed Command Line Interface (CLI) is composable, discoverable, and forgiving. A poorly designed one is a source of constant friction.</p>
+
+        <p>In the Rust ecosystem, we are spoiled. We have access to <code>clap</code> (Command Line Argument Parser), a library that arguably sets the gold standard for CLI development across all programming languages. It allows us to define our interface using strongly typed Rust structs and enums, and it automatically generates help text, error messages, and shell completions.</p>
+
+        <p>In this chapter, we will leave the infrastructure behind and start building the visible surface of our application. We will design a CLI that adheres to POSIX conventions, handles complex subcommands, validates user input gracefully, and provides rich feedback through interactive terminals. By the end, you will be able to build tools that feel native to the Unix ecosystem.</p>
+
+        <h2 id="cli-design-principles">CLI Design Principles</h2>
+
+        <p>Before we write code, we must understand what makes a CLI "good." The Unix philosophy offers timeless guidance.</p>
+
+        <ol>
+            <li>Do One Thing Well: A tool should have a focused scope. If your tool does file processing, network diagnostics, and user management, it is likely too broad.</li>
+            <li>Be Composable: Your output is another tool's input. Prefer plain text. If you output structured data, offer a JSON flag. Avoid printing "Processing..." or "Done!" to standard output (stdout) if that output is meant to be piped. Use standard error (stderr) for status messages.</li>
+            <li>Follow POSIX Conventions:
+                <ul>
+                    <li>Short flags (<code>-f</code>) are for interactive use.</li>
+                    <li>Long flags (<code>--force</code>) are for scripts and readability.</li>
+                    <li>Double dashes (<code>--</code>) signal the end of flags and the start of positional arguments.</li>
+                </ul>
+            </li>
+            <li>Discoverability: The <code>--help</code> flag should always work. It should explain not just what the flags are, but why you would use them.</li>
+        </ol>
+
+        <p>Rust and <code>clap</code> make adherence to these principles almost automatic, but you must still make conscious design choices about your command hierarchy.</p>
+
+        <h2 id="the-clap-derive-api">The clap Derive API</h2>
+
+        <p>The <code>clap</code> crate offers two styles: the Builder API (programmatic) and the Derive API (declarative). For most applications, the Derive API is superior. It keeps your interface definition close to your data structures and reduces boilerplate.</p>
+
+        <p>Add <code>clap</code> to your dependencies with the <code>derive</code> feature enabled.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+clap = { version = "4.4", features = ["derive"] }</code></pre>
+
+        <h3 id="defining-the-interface">Defining the Interface</h3>
+
+        <p>We define our CLI by creating a struct and annotating it with <code>#[derive(Parser)]</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use clap::Parser;
+
+/// A simple tool to grep text from files.
+#[derive(Parser, Debug)]
+#[command(author, version, about, long_about = None)]
+struct Args {
+    /// The pattern to search for
+    #[arg(short, long)]
+    pattern: String,
+
+    /// The path to the file to read
+    #[arg(short, long)]
+    path: std::path::PathBuf,
+
+    /// Count lines instead of printing them
+    #[arg(short, long, default_value_t = false)]
+    count: bool,
+}
+
+fn main() {
+    let args = Args::parse();
+
+    println!("Searching for {:?} in {:?}", args.pattern, args.path);
+}</code></pre>
+
+        <p>When you run this with <code>--help</code>, <code>clap</code> generates a beautifully formatted help screen using your doc comments (<code>///</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>Usage: my-tool [OPTIONS] --pattern &lt;PATTERN&gt; --path &lt;PATH&gt;
+
+Options:
+ -p, --pattern &lt;PATTERN&gt;   The pattern to search for
+ -f, --path &lt;PATH&gt;         The path to the file to read
+ -c, --count               Count lines instead of printing them
+ -h, --help                Print help
+ -V, --version             Print version</code></pre>
+
+        <p>Notice that <code>count</code> is a boolean. <code>clap</code> automatically treats it as a flag (present/absent) rather than expecting a value. If you wanted it to take a value (e.g., <code>--count 5</code>), you would change the type to <code>Option&lt;usize&gt;</code>.</p>
+
+        <h2 id="subcommands-and-command-hierarchies">Subcommands and Command Hierarchies</h2>
+
+        <p>Complex tools like <code>git</code> or <code>cargo</code> use subcommands (<code>git commit</code>, <code>cargo build</code>). We model this in Rust using enums.</p>
+
+        <p>This is a powerful pattern. It allows you to represent the mutually exclusive nature of commands in the type system. You cannot have a <code>commit</code> and a <code>push</code> happening in the same invocation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "dataforge")]
+#[command(about = "A distributed data processing engine", long_about = None)]
+struct Cli {
+    /// Enable verbose logging
+    #[arg(short, long, global = true, action = clap::ArgAction::Count)]
+    verbose: u8,
+
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Import data from a source
+    Import {
+        /// The source URL
+        #[arg(short, long)]
+        url: String,
+
+        /// The destination format
+        #[arg(short, long, value_enum)]
+        format: DataFormat,
+    },
+    /// Export processed data
+    Export {
+        /// The target path
+        path: std::path::PathBuf,
+    },
+}
+
+#[derive(clap::ValueEnum, Clone, Debug)]
+enum DataFormat {
+    Json,
+    Csv,
+    Parquet,
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    // Check global flags first
+    match cli.verbose {
+        0 =&gt; println!("Logging: Info"),
+        1 =&gt; println!("Logging: Debug"),
+        _ =&gt; println!("Logging: Trace"),
+    }
+
+    // Dispatch subcommands
+    match cli.command {
+        Commands::Import { url, format } =&gt; {
+            println!("Importing from {} as {:?}", url, format);
+        }
+        Commands::Export { path } =&gt; {
+            println!("Exporting to {:?}", path);
+        }
+    }
+}</code></pre>
+
+        <h3 id="global-flags">Global Flags</h3>
+
+        <p>Notice the <code>global = true</code> attribute on the <code>verbose</code> field. This tells <code>clap</code> that <code>-v</code> can be placed anywhere: <code>dataforge -v import</code> or <code>dataforge import -v</code>. Without this, the flag would only be valid before the subcommand.</p>
+
+        <h3 id="thin-main-rs">Thin main.rs</h3>
+
+        <p>As your CLI grows, <code>main.rs</code> can become a massive <code>match</code> statement. A better architectural pattern is to delegate the logic to your library crate.</p>
+
+        <p>In <code>src/lib.rs</code>, define an entry point that takes the parsed arguments.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/lib.rs
+pub fn run(cli: Cli) -&gt; anyhow::Result&lt;()&gt; {
+    match cli.command {
+        Commands::Import { .. } =&gt; commands::import::run(),
+        Commands::Export { .. } =&gt; commands::export::run(),
+    }
+}</code></pre>
+
+        <p>This keeps your binary entry point minimal and testable.</p>
+
+        <h2 id="validation-and-custom-types">Validation and Custom Types</h2>
+
+        <p><code>clap</code> handles basic type conversion (<code>String</code> to <code>PathBuf</code>, <code>String</code> to <code>usize</code>), but robust CLIs need domain-specific validation. You don't want to accept a string as a UUID if it's malformed, or a file path if the file doesn't exist.</p>
+
+        <h3 id="using-fromstr">Using FromStr</h3>
+
+        <p>Any type that implements <code>std::str::FromStr</code> can be used as an argument type. <code>clap</code> will automatically call <code>parse()</code> and display the error message if it fails.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::str::FromStr;
+
+#[derive(Clone, Debug)]
+struct ServerAddress(String);
+
+impl FromStr for ServerAddress {
+    type Err = String;
+
+    fn from_str(s: &amp;str) -&gt; Result&lt;Self, Self::Err&gt; {
+        if !s.starts_with("tcp://") &amp;&amp; !s.starts_with("udp://") {
+            return Err(format!("'{}' must start with tcp:// or udp://", s));
+        }
+        Ok(ServerAddress(s.to_string()))
+    }
+}
+
+#[derive(Parser)]
+struct NetworkArgs {
+    #[arg(long)]
+    server: ServerAddress,
+}</code></pre>
+
+        <p>If the user runs <code>--server http://google.com</code>, <code>clap</code> will error with: <code>error: invalid value 'http://google.com' for '--server &lt;SERVER&gt;': 'http://google.com' must start with tcp:// or udp://.</code></p>
+
+        <h3 id="custom-validators">Custom Validators</h3>
+
+        <p>Sometimes you want validation logic without defining a new type. You can use the <code>value_parser</code> attribute with a closure or function.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn port_in_range(s: &amp;str) -&gt; Result&lt;u16, String&gt; {
+    let port: u16 = s.parse().map_err(|_| format!("`{}` isn't a port number", s))?;
+    if port &lt; 1024 {
+        return Err(format!("Port {} is reserved (must be &gt;= 1024)", port));
+    }
+    Ok(port)
+}
+
+#[derive(Parser)]
+struct ServerArgs {
+    #[arg(long, value_parser = port_in_range)]
+    port: u16,
+}</code></pre>
+
+        <p>This allows for incredibly precise input validation before your application logic even starts.</p>
+
+        <h2 id="shell-completions-and-man-page-generation">Shell Completions and Man Page Generation</h2>
+
+        <p>One of the marks of a professional CLI tool is the ability to hit <code>&lt;TAB&gt;</code> and see suggestions. <code>clap</code> can generate completion scripts for Bash, Zsh, Fish, and PowerShell automatically.</p>
+
+        <p>This is usually done via a hidden subcommand or a build script. For distribution, a build script is preferred so the completions are included in the package.</p>
+
+        <p>We need the <code>clap_complete</code> crate.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[build-dependencies]
+clap = { version = "4.4", features = ["derive"] }
+clap_complete = "4.4"</code></pre>
+
+        <p>Then create a <code>build.rs</code> file at the project root:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use clap::CommandFactory;
+use clap_complete::{generate_to, shells};
+use std::env;
+use std::io::Error;
+
+include!("src/cli.rs"); // Access your Cli struct definition
+
+fn main() -&gt; Result&lt;(), Error&gt; {
+    let out_dir = env::var("OUT_DIR").unwrap();
+    let mut cmd = Cli::command();
+
+    generate_to(shells::Bash, &amp;mut cmd, "dataforge", &amp;out_dir)?;
+    generate_to(shells::Zsh, &amp;mut cmd, "dataforge", &amp;out_dir)?;
+    generate_to(shells::Fish, &amp;mut cmd, "dataforge", &amp;out_dir)?;
+    generate_to(shells::PowerShell, &amp;mut cmd, "dataforge", &amp;out_dir)?;
+
+    Ok(())
+}</code></pre>
+
+        <p>This will generate the completion files in the <code>target</code> directory during build. When packaging your application (e.g., for <code>apt</code> or <code>brew</code>), you copy these files to the appropriate system directories.</p>
+
+        <p>Similarly, <code>clap_mangen</code> can generate standard Unix man pages from your help text, ensuring your tool is documented where users expect it.</p>
+
+        <h2 id="interactive-terminal-output">Interactive Terminal Output</h2>
+
+        <p>Once the arguments are parsed and the command starts, you need to communicate progress. Writing lines of text is fine for logs, but for long-running operations, users expect progress bars and status indicators.</p>
+
+        <h3 id="progress-bars-with-indicatif">Progress Bars with indicatif</h3>
+
+        <p>The <code>indicatif</code> crate is the standard for Rust progress bars. It is thread-safe, efficient, and highly customizable.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+indicatif = "0.17"</code></pre>
+
+        <p>Here is how to create a spinner for an indeterminate operation:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use indicatif::{ProgressBar, ProgressStyle};
+use std::time::Duration;
+
+fn main() {
+    let pb = ProgressBar::new_spinner();
+    pb.set_style(ProgressStyle::default_spinner()
+        .template("{spinner:.green} [{elapsed_precise}] {msg}")
+        .unwrap());
+
+    pb.set_message("Connecting to database...");
+
+    // Simulate work
+    std::thread::sleep(Duration::from_secs(2));
+
+    pb.finish_with_message("Connected!");
+}</code></pre>
+
+        <p>For file processing, you usually know the total size, so you use a bounded progress bar:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let total_size = 1024 * 1024 * 100; // 100 MB
+let pb = ProgressBar::new(total_size);
+pb.set_style(ProgressStyle::default_bar()
+    .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta})")
+    .unwrap()
+    .progress_chars("#&gt;-"));
+
+for _ in 0..100 {
+    let chunk_size = 1024 * 1024;
+    // Do actual I/O here
+    pb.inc(chunk_size);
+}
+
+pb.finish_with_message("Download complete");</code></pre>
+
+        <h3 id="formatted-tables-with-comfy-table">Formatted Tables with comfy-table</h3>
+
+        <p>If your tool outputs structured data (like a list of users or active pods), aligned tables are essential. <code>comfy-table</code> handles dynamic column width, styling, and presets.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use comfy_table::Table;
+
+fn main() {
+    let mut table = Table::new();
+    table.set_header(vec!["ID", "Name", "Status"]);
+
+    table.add_row(vec!["1", "Worker-Alpha", "Active"]);
+    table.add_row(vec!["2", "Worker-Beta", "Offline"]);
+    table.add_row(vec!["3", "Worker-Gamma", "Active"]);
+
+    println!("{table}");
+}</code></pre>
+
+        <p>Output:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>+---+--------------+---------+
+| ID | Name        | Status  |
++===+==============+=========+
+| 1  | Worker-Alpha | Active  |
+| 2  | Worker-Beta  | Offline |
+| 3  | Worker-Gamma | Active  |
++---+--------------+---------+</code></pre>
+
+        <h2 id="graceful-degradation">Graceful Degradation</h2>
+
+        <p>A critical aspect of CLI design is detecting whether standard output is a terminal (TTY). If your user pipes your output to a file (<code>my-tool &gt; output.txt</code>), you should not print progress bars or color codes, as they corrupt the file content.</p>
+
+        <p>Both <code>indicatif</code> and <code>comfy-table</code> (and the underlying <code>console</code> crate) usually handle this automatically, but you should verify it.</p>
+
+        <p>If you are manually printing colors using a crate like <code>colored</code> or <code>anstream</code>, you should check <code>std::io::IsTerminal</code> (available in Rust 1.70+).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::io::IsTerminal;
+
+if std::io::stdout().is_terminal() {
+    println!("{}", "Success!".green());
+} else {
+    // Plain text for pipes
+    println!("Success!");
+}</code></pre>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Use clap Derive: It creates a single source of truth for your CLI interface, enforcing types and validation at the boundary.</li>
+            <li>Use Enums for Subcommands: This makes invalid command combinations unrepresentable and allows for clean pattern matching in your execution logic.</li>
+            <li>Validate Inputs Early: Use <code>value_parser</code> or custom types to reject bad data before your business logic runs.</li>
+            <li>Respect the Pipe: Detect if you are running in a terminal. Disable colors and progress bars if output is being piped to another tool.</li>
+            <li>Polish Matters: Spend time on help text, generate shell completions, and use visual indicators like spinners. These details separate professional tools from scripts.</li>
+        </ol>
+
+        <p>We have now established how to get input from the user and how to present output to them. But a CLI tool is rarely just about flags; it is about processing data. In the next chapter, we will dive deep into File I/O, Serialization, and Data Processing, learning how to read, write, and transform data efficiently in Rust.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="04.configuration-management.html">&larr; Chapter 4</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="06.file-io-serialization-and-data-processing.html">Chapter 6 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

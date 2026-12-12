@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix C: Production Deployment Checklist — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="appendix-b-idiomatic-rust-patterns-catalog.html">&larr; Appendix B</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-d-performance-profiling-guide.html">Appendix D &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Appendix C: Production Deployment Checklist</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#security">1. Security</a></li>
+                <li><a href="#reliability">2. Reliability</a></li>
+                <li><a href="#observability">3. Observability</a></li>
+                <li><a href="#performance">4. Performance</a></li>
+                <li><a href="#testing">5. Testing</a></li>
+                <li><a href="#operations">6. Operations</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>The transition from a working local prototype to a production-grade system is a critical phase in the software development lifecycle. In Rust, while the compiler provides significant guarantees regarding memory safety and concurrency, operational excellence requires a broader set of checks. This checklist is designed to be a rigorous, final audit for systems engineers and software architects. It covers six foundational areas: Security, Reliability, Observability, Performance, Testing, and Operations.</p>
+
+        <p>Use this checklist before every major production release to ensure that your application is not only functional but also resilient, secure, and maintainable.</p>
+
+        <h2 id="security">1. Security</h2>
+
+        <p>Security in Rust begins with the type system but extends to the entire supply chain and deployment environment.</p>
+
+        <ul>
+            <li>Dependency Auditing: Run <code>cargo audit</code> to check your <code>Cargo.lock</code> file against the RustSec Advisory Database. Ensure all known vulnerabilities in your dependency tree are resolved.</li>
+            <li>Compiler Toolchain: Verify that the <code>rust-toolchain.toml</code> file pins a stable and recent version of the compiler. Avoid using nightly features in production unless absolutely necessary.</li>
+            <li>Secrets Management: Confirm that no secrets (API keys, database passwords, signing keys) are hardcoded or checked into version control. Ensure they are injected via environment variables or a secret management service.</li>
+            <li>Data Redaction: Verify that sensitive types are wrapped in <code>secrecy::Secret</code>. Ensure that debug logs and panic messages do not leak passwords or personally identifiable information.</li>
+            <li>Container Security: If using Docker, ensure you are using a minimal base image like <code>distroless</code> or <code>scratch</code>. These images reduce the attack surface by removing shells, package managers, and other unnecessary utilities.</li>
+            <li>Container Scanning: Scan the final container image using a tool like <code>docker scout</code> or <code>trivy</code> to identify vulnerabilities in OS-level libraries (e.g., <code>openssl</code> or <code>libc</code>).</li>
+            <li>Memory Safety: Search the codebase for the <code>unsafe</code> keyword. Every use of <code>unsafe</code> must be documented with a safety comment explaining why the invariants are maintained.</li>
+            <li>Least Privilege: Ensure the container process does not run as the root user. The Dockerfile should explicitly create a non-privileged user.</li>
+            <li>TLS Configuration: For web services, ensure that TLS is configured with modern cipher suites. If using <code>rustls</code>, this is often the default, but verify that any certificates are correctly managed and not nearing expiration.</li>
+            <li>Input Validation: Confirm that all external inputs (JSON bodies, URL parameters, headers) are validated using the <code>validator</code> crate or strong typing. Enforce limits on request payload sizes to prevent denial of service attacks.</li>
+        </ul>
+
+        <h2 id="reliability">2. Reliability</h2>
+
+        <p>A reliable system handles failure gracefully and maintains availability under stress.</p>
+
+        <ul>
+            <li>Graceful Shutdown: Verify that the application correctly handles <code>SIGTERM</code> and <code>SIGINT</code> signals. It should stop accepting new requests, finish processing in-flight tasks, and close database connections before exiting.</li>
+            <li>Resource Limits: Define Kubernetes resource requests and limits for CPU and memory. Rust applications typically have low overhead, but limits prevent a single pod from impacting the entire cluster.</li>
+            <li>Connection Pooling: Verify that database connection pools (e.g., <code>sqlx::PgPool</code>) have a defined maximum size and an acquisition timeout. This prevents the application from hanging indefinitely if the database is overloaded.</li>
+            <li>Retry Policies: Ensure that calls to external services (APIs, databases) use exponential backoff and jitter. This prevents a "thundering herd" effect where many clients retry simultaneously and overwhelm the system.</li>
+            <li>Circuit Breakers: For critical dependencies, implement circuit breakers. If a downstream service is failing, the application should stop attempting requests for a period to allow the dependency to recover.</li>
+            <li>Timeout Enforcement: Every I/O operation (network requests, database queries, file reads) must have a timeout. Use <code>tokio::time::timeout</code> to wrap asynchronous calls.</li>
+            <li>Migration Strategy: Verify that database migrations follow the Expand/Contract pattern. Deployments should not break compatibility with the currently running version of the code.</li>
+            <li>Panic Hooks: Ensure a custom panic hook is registered to log panic information to your observability pipeline before the process terminates.</li>
+            <li>Panic Strategy: Confirm that the production build uses <code>panic = 'abort'</code> in <code>Cargo.toml</code> if you want to minimize binary size and ensure clean termination, or <code>unwind</code> if you rely on specific cleanup logic.</li>
+            <li>Background Task Management: Ensure that spawned background tasks (<code>tokio::spawn</code>) are tracked. If a critical background worker task dies, the application should either restart it or shut down the entire process.</li>
+        </ul>
+
+        <h2 id="observability">3. Observability</h2>
+
+        <p>Observability allows you to understand the internal state of a system by looking at the data it produces.</p>
+
+        <ul>
+            <li>Structured Logging: Confirm that the application emits logs in a structured format (JSON) in production. This allows for efficient querying in log aggregation systems.</li>
+            <li>Log Levels: Verify that the log level is configurable at runtime via environment variables (e.g., <code>RUST_LOG</code>). Ensure that debug and trace levels are disabled by default in production to save disk space and CPU.</li>
+            <li>Distributed Tracing: Check that <code>tracing</code> spans are correctly initialized and exported via OpenTelemetry. Key business operations and HTTP requests should have unique trace IDs that propagate through service boundaries.</li>
+            <li>Contextual Information: Ensure that logs and traces include relevant metadata, such as <code>user_id</code>, <code>request_id</code>, and <code>environment</code>.</li>
+            <li>Metrics Endpoint: If using Prometheus, ensure the <code>/metrics</code> endpoint is active and correctly reporting system stats (memory usage, thread count) and business stats (request count, error rates).</li>
+            <li>Alerting: Verify that alerts are configured in your monitoring tool for critical thresholds, such as a high percentage of 5xx errors or persistent database connection failures.</li>
+            <li>Health Checks: Confirm that <code>/health/live</code> (liveness) and <code>/health/ready</code> (readiness) endpoints are implemented and correctly mapped in your deployment manifests.</li>
+            <li>Error Propagation: Ensure that internal errors are logged with their full causality chain (<code>anyhow</code> context or <code>thiserror</code> sources) but are not leaked to the user in HTTP responses.</li>
+        </ul>
+
+        <h2 id="performance">4. Performance</h2>
+
+        <p>Performance optimization should be driven by data and focused on the release artifact.</p>
+
+        <ul>
+            <li>Release Mode: Confirm that the application is built using <code>cargo build --release</code>. A debug build is often ten to one hundred times slower than a release build.</li>
+            <li>LTO (Link Time Optimization): Enable <code>lto = true</code> in the release profile of <code>Cargo.toml</code>. This allows the compiler to optimize across crate boundaries, reducing binary size and improving execution speed.</li>
+            <li>Binary Stripping: Use <code>strip = true</code> in <code>Cargo.toml</code> or the <code>strip</code> command-line utility to remove debug symbols from the production binary, reducing the container image size.</li>
+            <li>Global Allocator: For memory-intensive applications, consider using an optimized global allocator like <code>mimalloc</code> or <code>jemalloc</code> instead of the system default.</li>
+            <li>Async Runtime Tuning: If running on a machine with many CPU cores, verify that the Tokio worker thread count is appropriate for the workload.</li>
+            <li>Database Query Optimization: Run <code>EXPLAIN ANALYZE</code> on frequent database queries. Ensure that indexes exist for every column used in a <code>WHERE</code> clause or join.</li>
+            <li>Serialization Overhead: Check if serialization is a bottleneck in your flamegraphs. Use zero-copy deserialization or more efficient formats like MessagePack if JSON is too slow.</li>
+            <li>Caching: Verify that frequently accessed, static data is cached in memory (e.g., using <code>dashmap</code> or <code>moka</code>) to reduce database load.</li>
+        </ul>
+
+        <h2 id="testing">5. Testing</h2>
+
+        <p>A successful deployment is backed by a pass of the entire automated test suite.</p>
+
+        <ul>
+            <li>CI Pipeline Pass: Ensure that the Continuous Integration (CI) pipeline has completed successfully for the specific commit being deployed. This must include formatting, linting (<code>clippy</code>), and all tests.</li>
+            <li>Integration Tests: Verify that integration tests have run against a production-like environment (e.g., a real Postgres instance instead of a mock).</li>
+            <li>Property-Based Testing: Confirm that parsing logic and critical algorithms have been exercised by <code>proptest</code> to find edge cases.</li>
+            <li>Database Rollback Test: Verify that database migrations can be rolled back in a staging environment without data loss.</li>
+            <li>Load Testing: For high-traffic services, run a load test (using <code>wrk</code> or <code>k6</code>) to identify the "breaking point" of the application and ensure it fails gracefully.</li>
+        </ul>
+
+        <h2 id="operations">6. Operations</h2>
+
+        <p>Operations covers the practicalities of running and maintaining the software.</p>
+
+        <ul>
+            <li>Environment Validation: Ensure the application "fails fast" on startup if required environment variables or configuration files are missing.</li>
+            <li>Deployment Runbook: Maintain a document describing the manual steps required if the automated deployment fails.</li>
+            <li>Database Backups: Confirm that the production database has an active backup and recovery plan.</li>
+            <li>Log Rotation: If writing logs to a file, ensure log rotation is configured to prevent the disk from filling up.</li>
+            <li>Audit Logs: For sensitive applications, ensure that administrative actions (e.g., deleting a user or changing permissions) are captured in a dedicated audit log.</li>
+            <li>Documentation: Ensure that README files and internal documentation are updated with the latest architecture changes and API endpoints.</li>
+        </ul>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>This checklist is an engineering guardrail. By systematically verifying these points, you move away from hope-based deployments and toward a culture of reliability. Rust provides the tools to build world-class systems, but the final step of production readiness is always a matter of disciplined human oversight.</p>
+
+        <p>Before you ship:</p>
+
+        <ol>
+            <li>Is it secure? (Audit and scan).</li>
+            <li>Is it reliable? (Graceful shutdown and limits).</li>
+            <li>Is it observable? (JSON logs and traces).</li>
+            <li>Is it optimized? (Release mode and LTO).</li>
+            <li>Is it tested? (CI pass and integration).</li>
+            <li>Is it operable? (Runbooks and env validation).</li>
+        </ol>
+
+        <p>Once these questions are answered with a definitive "Yes," you are ready to deploy.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="appendix-b-idiomatic-rust-patterns-catalog.html">&larr; Appendix B</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-d-performance-profiling-guide.html">Appendix D &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

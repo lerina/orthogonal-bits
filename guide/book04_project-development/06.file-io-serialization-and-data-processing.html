@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 6: File I/O, Serialization, and Data Processing — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="05.argument-parsing-and-cli-design.html">&larr; Chapter 5</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="07.concurrency-and-parallelism-in-rust.html">Chapter 7 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 6: File I/O, Serialization, and Data Processing</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#the-rust-io-model">The Rust I/O Model</a>
+                    <ul>
+                        <li><a href="#the-four-pillars-read-write-bufread-and-seek">The Four Pillars: Read, Write, BufRead, and Seek</a></li>
+                        <li><a href="#writing-testable-io-code">Writing Testable I/O Code</a></li>
+                        <li><a href="#buffering-is-not-optional">Buffering is Not Optional</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#working-with-files-and-directories">Working with Files and Directories</a>
+                    <ul>
+                        <li><a href="#fine-grained-control-with-openoptions">Fine-Grained Control with OpenOptions</a></li>
+                        <li><a href="#the-atomic-write-pattern">The Atomic Write Pattern</a></li>
+                        <li><a href="#recursive-directory-traversal">Recursive Directory Traversal</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#path-handling-and-cross-platform-compatibility">Path Handling and Cross-Platform Compatibility</a>
+                    <ul>
+                        <li><a href="#the-utf-8-problem">The UTF-8 Problem</a></li>
+                        <li><a href="#the-camino-solution">The camino Solution</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#serialization-and-deserialization-with-serde">Serialization and Deserialization with serde</a>
+                    <ul>
+                        <li><a href="#the-power-of-derive-attributes">The Power of Derive Attributes</a></li>
+                        <li><a href="#handling-enums">Handling Enums</a></li>
+                        <li><a href="#parsing-and-generating-specific-formats">Parsing and Generating Specific Formats</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#streaming-large-files">Streaming Large Files</a>
+                    <ul>
+                        <li><a href="#line-based-streaming">Line-Based Streaming</a></li>
+                        <li><a href="#the-iterator-pipeline-pattern">The Iterator Pipeline Pattern</a></li>
+                        <li><a href="#writing-streams">Writing Streams</a></li>
+                        <li><a href="#zero-copy-deserialization-advanced">Zero-Copy Deserialization (Advanced)</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>A Command-Line Interface is merely the receptionist; it accepts the user's intent and parameters. The engine room of most systems tools is Input/Output (I/O). Whether you are writing a log aggregator, a configuration manager, or a high-throughput data pipeline, your application's primary job is to move bytes from disk or network into memory, transform them into structured data, process them, and serialize them back out.</p>
+
+        <p>Rust approaches I/O with the same rigor it applies to memory safety. In languages like Python, reading a file is often a single function call that hides buffering, encoding, and error handling details. In C, it is a raw interaction with file descriptors that invites buffer overflows. Rust sits in the middle. It offers high level ergonomics through the standard library and the <code>serde</code> ecosystem, while still requiring you to acknowledge the physical realities of I/O operations: they can fail, encodings matter, and memory is finite.</p>
+
+        <p>In this chapter, we will build the data processing layer of our applications. We will explore the trait-based I/O architecture that makes Rust code easily testable. We will cover safe filesystem manipulation, robust path handling that survives cross-platform deployment, and the industry-standard <code>serde</code> framework for serialization. Finally, we will tackle the challenge of processing files larger than available RAM using streaming iterator pipelines.</p>
+
+        <h2 id="the-rust-io-model">The Rust I/O Model</h2>
+
+        <p>The cornerstone of Rust's I/O system is not the concrete <code>File</code> or <code>TcpStream</code> types, but the traits they implement. Understanding these traits allows you to write functions that are agnostic to the source of the data, which is essential for unit testing and modular design.</p>
+
+        <h3 id="the-four-pillars-read-write-bufread-and-seek">The Four Pillars: Read, Write, BufRead, and Seek</h3>
+
+        <p>The <code>std::io</code> module defines four core traits that you will encounter constantly.</p>
+
+        <ol>
+            <li>Read: Represents a source of bytes. It requires a single method, <code>read</code>, which pulls bytes into a buffer. It provides helpers like <code>read_to_end</code> (read everything into a <code>Vec&lt;u8&gt;</code>) and <code>read_to_string</code> (read into a <code>String</code>, validating UTF-8).</li>
+            <li>Write: Represents a sink for bytes. It requires <code>write</code> and <code>flush</code>.</li>
+            <li>BufRead: Represents a buffered reader. This adds the ability to read line-by-line (<code>read_line</code>, <code>lines</code>) or split on specific bytes. This is distinct from Read because reading line-by-line requires an internal buffer to look ahead for the newline character without making a system call for every byte.</li>
+            <li>Seek: Represents a cursor that can move within a stream. Files support this; network streams generally do not.</li>
+        </ol>
+
+        <h3 id="writing-testable-io-code">Writing Testable I/O Code</h3>
+
+        <p>A common mistake intermediate Rust developers make is tightly coupling their business logic to <code>std::fs::File</code>.</p>
+
+        <p>Consider this function:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::File;
+use std::io::Read;
+
+fn process_log_file(path: &amp;str) -&gt; std::io::Result&lt;usize&gt; {
+    let mut file = File::open(path)?;
+    let mut buffer = String::new();
+    file.read_to_string(&amp;mut buffer)?;
+    Ok(buffer.lines().count())
+}</code></pre>
+
+        <p>This function is hard to test. To verify it, your test suite must create temporary files on disk, write data to them, call the function, and then clean them up. This is slow and prone to race conditions.</p>
+
+        <p>Instead, write generic functions against the trait:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::io::BufRead;
+
+// R can be a File, a TcpStream, or a byte array in memory.
+fn count_lines&lt;R: BufRead&gt;(reader: R) -&gt; std::io::Result&lt;usize&gt; {
+    let mut count = 0;
+    for line in reader.lines() {
+        let _ = line?;
+        count += 1;
+    }
+    Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn test_count_lines() {
+        // We simulate a file using a generic byte cursor
+        let data = "line 1\nline 2\nline 3";
+        let cursor = Cursor::new(data);
+
+        let result = count_lines(cursor).unwrap();
+        assert_eq!(result, 3);
+    }
+}</code></pre>
+
+        <p>By accepting <code>R: BufRead</code>, we can pass a <code>std::fs::File</code> wrapped in a <code>BufReader</code> in production, but use a <code>std::io::Cursor&lt;&amp;[u8]&gt;</code> in tests. The logic remains identical, but the test runs purely in memory.</p>
+
+        <h3 id="buffering-is-not-optional">Buffering is Not Optional</h3>
+
+        <p>System calls are expensive. Every time you call <code>read</code> on a raw <code>File</code>, the program context switches to the kernel to fetch data from the disk driver. If you read a file byte-by-byte without buffering, your program will be excruciatingly slow.</p>
+
+        <p>Rust's <code>File</code> is unbuffered by default. You should almost always wrap generic readers in <code>std::io::BufReader</code> and writers in <code>std::io::BufWriter</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::File;
+use std::io::{BufReader, BufWriter};
+
+fn main() -&gt; std::io::Result&lt;()&gt; {
+    let input = File::open("large_input.txt")?;
+    let reader = BufReader::new(input); // 8KB buffer by default
+
+    let output = File::create("output.txt")?;
+    let writer = BufWriter::new(output);
+
+    // Process...
+
+    Ok(())
+}</code></pre>
+
+        <p>For <code>BufWriter</code>, remember that data is only written to the OS when the buffer fills or when the writer is dropped. If you need to ensure data is on disk now (e.g., before notifying another process), you must call <code>.flush()</code> manually.</p>
+
+        <h2 id="working-with-files-and-directories">Working with Files and Directories</h2>
+
+        <p>While <code>File::open</code> and <code>File::create</code> cover 80% of use cases, production applications often require finer control. We need to append to logs, ensure we are not overwriting existing critical files, or manage permissions.</p>
+
+        <h3 id="fine-grained-control-with-openoptions">Fine-Grained Control with OpenOptions</h3>
+
+        <p>The <code>std::fs::OpenOptions</code> builder allows you to configure how a file is opened.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::OpenOptions;
+use std::io::Write;
+
+fn append_to_log(msg: &amp;str) -&gt; std::io::Result&lt;()&gt; {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true) // Create if missing
+        .append(true) // Don't overwrite; append to end
+        .open("app.log")?;
+
+    writeln!(file, "{}", msg)?;
+    Ok(())
+}</code></pre>
+
+        <p>A critical security pattern is using <code>.create_new(true)</code>. This ensures that the open operation fails if the file already exists. This is essential for lock files or when generating unique IDs, as it prevents race conditions where two processes verify a file is missing and then both try to write it simultaneously.</p>
+
+        <h3 id="the-atomic-write-pattern">The Atomic Write Pattern</h3>
+
+        <p>One of the most common bugs in systems programming is file corruption caused by crashes during a write operation. If your program opens <code>config.json</code>, truncates it, starts writing new JSON, and then crashes halfway through, the user is left with a half-written, invalid JSON file.</p>
+
+        <p>To prevent this, use the Atomic Write pattern:</p>
+
+        <ol>
+            <li>Write data to a temporary file in the same directory.</li>
+            <li>Ensure all data is flushed to physical storage.</li>
+            <li>Rename the temporary file to the target filename.</li>
+        </ol>
+
+        <p>The rename operation is atomic on POSIX systems (and generally atomic enough on Windows). Either the old file exists, or the new file exists; there is no intermediate state where the file is half-written.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::File;
+use std::io::{self, Write};
+use std::path::Path;
+
+pub fn save_atomic&lt;P: AsRef&lt;Path&gt;&gt;(path: P, content: &amp;[u8]) -&gt; io::Result&lt;()&gt; {
+    let path = path.as_ref();
+    let dir = path.parent().unwrap_or_else(|| Path::new("."));
+
+    // Create a temp file in the same directory to ensure cross-filesystem rename works
+    let mut temp_file = tempfile::Builder::new()
+        .prefix("tmp_save_")
+        .tempfile_in(dir)?;
+
+    // Write data
+    temp_file.write_all(content)?;
+
+    // Critical: flush to OS buffers
+    temp_file.flush()?;
+
+    // Optional: Ask OS to flush buffers to disk hardware (performance cost)
+    // temp_file.as_file().sync_all()?;
+
+    // Atomically replace the target
+    temp_file.persist(path).map_err(|e| e.error)?;
+
+    Ok(())
+}</code></pre>
+
+        <p>Note that we use the <code>tempfile</code> crate here. It is a standard dependency for managing temporary files safely, ensuring they are deleted if the program panics before the rename happens.</p>
+
+        <h3 id="recursive-directory-traversal">Recursive Directory Traversal</h3>
+
+        <p>The standard library provides <code>std::fs::read_dir</code>, but it is non-recursive. It only reads the immediate children of a directory. To implement <code>find</code> or <code>ls -R</code>, you need recursion.</p>
+
+        <p>Writing a recursive walker that handles symlinks, permission errors, and cycles correctly is difficult. Do not write this yourself. Use the <code>walkdir</code> crate.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+walkdir = "2.4"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use walkdir::WalkDir;
+
+fn find_rust_files(root: &amp;str) {
+    for entry in WalkDir::new(root).into_iter().filter_map(|e| e.ok()) {
+        if entry.path().extension().map_or(false, |ext| ext == "rs") {
+            println!("{}", entry.path().display());
+        }
+    }
+}</code></pre>
+
+        <p><code>WalkDir</code> returns an iterator, allowing you to stream results efficiently even for directories containing millions of files.</p>
+
+        <h2 id="path-handling-and-cross-platform-compatibility">Path Handling and Cross-Platform Compatibility</h2>
+
+        <p>Paths are surprisingly complex. On Unix, a path is a bag of bytes. On Windows, it is a sequence of 16-bit integers (UTF-16ish). Rust abstracts this with <code>std::path::Path</code> (borrowed) and <code>std::path::PathBuf</code> (owned).</p>
+
+        <h3 id="the-utf-8-problem">The UTF-8 Problem</h3>
+
+        <p>Rust Strings are guaranteed to be valid UTF-8. OS paths are not. This mismatch creates friction.</p>
+
+        <p>If you call <code>path.to_str()</code>, it returns an <code>Option&lt;&amp;str&gt;</code>. It returns <code>None</code> if the path contains invalid UTF-8 sequences. If you unwrap this, your application will panic on weird filenames.</p>
+
+        <p>If you use <code>path.display()</code>, you get a formatter safe for printing, but you cannot use it for logic.</p>
+
+        <p>If you use <code>path.to_string_lossy()</code>, it replaces invalid characters with . This is fine for logs, but terrible for file operations because you cannot open the file using the lossy string.</p>
+
+        <h3 id="the-camino-solution">The camino Solution</h3>
+
+        <p>For 99% of new applications, you only care about UTF-8 paths. If a file has a broken encoding, you probably want to reject it immediately rather than propagating generic <code>OsStr</code> logic throughout your app.</p>
+
+        <p>The <code>camino</code> crate provides <code>Utf8Path</code> and <code>Utf8PathBuf</code>. These are drop-in replacements for <code>Path</code> and <code>PathBuf</code> but guarantee valid UTF-8.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+camino = "1.1"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use camino::Utf8PathBuf;
+
+fn process_config(path: Utf8PathBuf) {
+    // No more .to_str().unwrap() everywhere
+    println!("Loading config from: {}", path);
+}</code></pre>
+
+        <p>Using <code>camino</code> pushes the encoding check to the boundary of your system (e.g., when reading CLI arguments). Inside your application logic, you can treat paths as simple strings, simplifying serialization and manipulation.</p>
+
+        <h2 id="serialization-and-deserialization-with-serde">Serialization and Deserialization with serde</h2>
+
+        <p>In many languages, serialization is handled by reflection at runtime. Rust uses compile-time inspection via the <code>serde</code> (SERialization/DEserialization) framework. It is likely the most used crate in the ecosystem.</p>
+
+        <p><code>serde</code> defines a data model that acts as an intermediate layer. You define your data structure, derive <code>Serialize</code> and <code>Deserialize</code>, and <code>serde</code> generates the code to map your struct to the data model. Then, format-specific crates (like <code>serde_json</code> or <code>toml</code>) map the data model to bytes.</p>
+
+        <h3 id="the-power-of-derive-attributes">The Power of Derive Attributes</h3>
+
+        <p>You rarely have control over the external data formats you must ingest. APIs might use camelCase, while Rust uses snake_case. Fields might be optional. <code>serde</code> attributes allow you to bridge this gap without compromising your Rust code style.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]  // Converts `user_id` -&gt; "userId"
+pub struct UserProfile {
+    // Rename a specific field
+    #[serde(rename = "id")]
+    pub user_id: u32,
+
+    // Use a default value if missing in input
+    #[serde(default)]
+    pub is_active: bool,
+
+    // Skip this field when serializing if it's None
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nickname: Option&lt;String&gt;,
+
+    // Deny unknown fields to ensure strict schema validation
+    #[serde(deny_unknown_fields)]
+    pub metadata: std::collections::HashMap&lt;String, String&gt;,
+}</code></pre>
+
+        <h3 id="handling-enums">Handling Enums</h3>
+
+        <p>Enums are where <code>serde</code> shines. Mapping JSON to enums allows you to leverage Rust's state machine capabilities on data ingestion.</p>
+
+        <p>However, JSON doesn't have a native "enum" concept. You must tell <code>serde</code> how to represent the variants.</p>
+
+        <ol>
+            <li>Externally Tagged (Default)
+
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>enum Message {
+    Text(String),
+}
+// JSON: {"Text": "Hello"}</code></pre>
+            </li>
+            <li>Internally Tagged
+
+                <p>Preferred for most modern web APIs. The type information is inside the object.</p>
+
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Serialize, Deserialize)]
+#[serde(tag = "type")]
+enum Message {
+    Text { content: String },
+    Image { url: String },
+}
+// JSON: {"type": "Text", "content": "Hello"}</code></pre>
+            </li>
+            <li>Adjacently Tagged
+
+                <p>Used when the content might be a primitive value.</p>
+
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Serialize, Deserialize)]
+#[serde(tag = "t", content = "c")]
+enum Message {
+    Text(String),
+}
+// JSON: {"t": "Text", "c": "Hello"}</code></pre>
+            </li>
+            <li>Untagged
+
+                <p>Serde tries variants in order until one matches. Powerful, but slower and can produce confusing error messages.</p>
+
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum StringOrInt {
+    Str(String),
+    Int(i32),
+}
+// JSON: "Hello" -&gt; Str
+// JSON: 42 -&gt; Int</code></pre>
+            </li>
+        </ol>
+
+        <h3 id="parsing-and-generating-specific-formats">Parsing and Generating Specific Formats</h3>
+
+        <p>Your choice of format depends on your constraints: readabilty vs. performance vs. interoperability.</p>
+
+        <p>JSON (<code>serde_json</code>)</p>
+
+        <p>The lingua franca of the web.</p>
+
+        <ul>
+            <li>Pros: Universal, human-readable.</li>
+            <li>Cons: Verbose, slow to parse compared to binary formats, no comments.</li>
+            <li>Use for: HTTP APIs, logging, inter-process communication.</li>
+        </ul>
+
+        <p>TOML (<code>toml</code>)</p>
+
+        <p>The configuration standard for Rust.</p>
+
+        <ul>
+            <li>Pros: Extremely readable, great for configuration files.</li>
+            <li>Cons: Ambiguous spec edge cases, verbose for deep nesting.</li>
+            <li>Use for: User-facing configuration files.</li>
+        </ul>
+
+        <p>CSV (<code>csv</code>)</p>
+
+        <p>The database interchange format.</p>
+
+        <ul>
+            <li>Pros: Compact, streamable, universally understood by spreadsheets.</li>
+            <li>Cons: No type safety (everything is a string), poor nesting support.</li>
+            <li>Use for: Large datasets, exporting to Excel/Pandas.</li>
+        </ul>
+
+        <p>The <code>csv</code> crate is excellent but requires manual handling of headers and types.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Record {
+    city: String,
+    population: u64,
+}
+
+fn read_csv() -&gt; Result&lt;(), csv::Error&gt; {
+    let mut rdr = csv::Reader::from_path("data.csv")?;
+    for result in rdr.deserialize() {
+        let record: Record = result?;
+        println!("{} has {} people", record.city, record.population);
+    }
+    Ok(())
+}</code></pre>
+
+        <p>MessagePack (<code>rmp-serde</code>)</p>
+
+        <p>Binary JSON.</p>
+
+        <ul>
+            <li>Pros: Very compact, fast to parse, retains JSON-like structure.</li>
+            <li>Cons: Not human readable.</li>
+            <li>Use for: Internal caching (Redis), internal microservice RPC.</li>
+        </ul>
+
+        <h2 id="streaming-large-files">Streaming Large Files</h2>
+
+        <p>The <code>serde_json::from_str</code> or <code>from_reader</code> functions parse the entire input into a Rust struct in one go. This works for a 10KB config file. It fails catastrophically for a 10GB dataset.</p>
+
+        <p>If you try to load a 10GB file into memory on a machine with 8GB of RAM, the OOM (Out of Memory) killer will terminate your process.</p>
+
+        <p>To handle large datasets, we must process them streaming, reading one item, processing it, and discarding it before reading the next.</p>
+
+        <h3 id="line-based-streaming">Line-Based Streaming</h3>
+
+        <p>If your data is newline-delimited JSON (NDJSON), processing is straightforward. Use <code>BufRead::lines()</code> and parse each line individually.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::io::BufRead;
+
+fn process_large_log&lt;R: BufRead&gt;(reader: R) -&gt; anyhow::Result&lt;()&gt; {
+    for line in reader.lines() {
+        let line = line?;
+        // Ignore empty lines
+        if line.trim().is_empty() { continue; }
+
+        // Parse individual line
+        let event: LogEvent = serde_json::from_str(&amp;line)?;
+
+        // Process event (e.g., filter, aggregate)
+        if event.level == "ERROR" {
+            println!("Found error: {}", event.message);
+        }
+    }
+    Ok(())
+}</code></pre>
+
+        <p>This ensures memory usage remains constant (roughly the size of the longest line), regardless of the file size.</p>
+
+        <h3 id="the-iterator-pipeline-pattern">The Iterator Pipeline Pattern</h3>
+
+        <p>For sophisticated data processing, we combine Rust's iterators with streaming I/O. We want to build a pipeline:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>Reader -&gt; Deserializer -&gt; Mapper -&gt; Filter -&gt; Aggregator -&gt; Serializer -&gt; Writer</code></pre>
+
+        <p>Rust's iterators are "lazy", meaning they do nothing until they are consumed. This allows us to define complex transformations that compile down to a tight loop, pulling data through the pipeline one item at a time.</p>
+
+        <p>Let's look at a concrete example using <code>serde_json</code>'s streaming iterator. This handles a file containing a stream of JSON objects (concatenated, not separated by newlines).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::{Deserialize, Serialize};
+use std::fs::File;
+use std::io::BufReader;
+
+#[derive(Deserialize, Serialize)]
+struct Transaction {
+    id: String,
+    amount: f64,
+    currency: String,
+}
+
+fn process_transactions(path: &amp;str) -&gt; anyhow::Result&lt;()&gt; {
+    let file = File::open(path)?;
+    let reader = BufReader::new(file);
+
+    // Create a streaming deserializer
+    let stream = serde_json::Deserializer::from_reader(reader).into_iter::&lt;Transaction&gt;();
+
+    for result in stream {
+        let tx = result?;  // Handle parse errors
+
+        if tx.currency == "USD" &amp;&amp; tx.amount &gt; 1000.0 {
+            // This logic runs for each item without loading the whole array
+            println!("High value transaction: {}", tx.id);
+        }
+    }
+
+    Ok(())
+}</code></pre>
+
+        <h3 id="writing-streams">Writing Streams</h3>
+
+        <p>Similarly, we don't want to build a giant <code>Vec&lt;Transaction&gt;</code> and serialize it. We want to stream the output.</p>
+
+        <p>However, writing valid JSON lists streaming is tricky because you need commas between items and brackets at the start and end. NDJSON is preferred for streaming output.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::fs::File;
+use std::io::{BufWriter, Write};
+
+fn export_filtered(txs: impl Iterator&lt;Item = Transaction&gt;, out_path: &amp;str) -&gt; anyhow::Result&lt;()&gt; {
+    let file = File::create(out_path)?;
+    let mut writer = BufWriter::new(file);
+
+    for tx in txs {
+        // Serialize individually to the writer
+        serde_json::to_writer(&amp;mut writer, &amp;tx)?;
+        // Add newline for NDJSON format
+        writer.write_all(b"\n")?;
+    }
+
+    writer.flush()?;
+    Ok(())
+}</code></pre>
+
+        <h3 id="zero-copy-deserialization-advanced">Zero-Copy Deserialization (Advanced)</h3>
+
+        <p>For extreme performance, Rust supports zero-copy deserialization. Instead of allocating a new <code>String</code> for every field in a JSON object, <code>serde</code> can borrow slice references <code>&amp;str</code> from the input buffer.</p>
+
+        <p>This requires the input data to be in memory (e.g., a memory-mapped file), but it eliminates memory allocation overhead.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Log&lt;'a&gt; {
+    // Points directly to the bytes in the input buffer
+    // No allocation!
+    #[serde(borrow)]
+    message: &amp;'a str,
+    level: u8,
+}</code></pre>
+
+        <p>While powerful, this introduces lifetime complexity (<code>'a</code>) that propagates through your codebase. Use this only when profiling indicates that allocation is your bottleneck.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Trust the Traits: Write functions against Read, Write, and BufRead, not File. This makes your I/O logic testable and composable.</li>
+            <li>Always Buffer: Use <code>BufReader</code> and <code>BufWriter</code> to minimize system call overhead.</li>
+            <li>Use Atomic Writes: Never overwrite critical files directly. Write to a temp file and rename.</li>
+            <li>Embrace Serde: Use derive attributes to shape your data serialization without writing manual parsing code.</li>
+            <li>Stream Data: Do not load whole files into memory unless you know they are small. Use iterators to process data item-by-item.</li>
+            <li>Path Hygiene: Use Path logic or the <code>camino</code> crate rather than string manipulation to handle file paths.</li>
+        </ol>
+
+        <p>With the ability to interact with the user (Chapter 5) and the ability to process data (Chapter 6), we have the components of a functional single-threaded application. But modern hardware is parallel. To maximize throughput, we must utilize all available CPU cores. In the next chapter, we will explore Concurrency and Parallelism, learning how to make our data processing pipelines blaze fast using threads and work-stealing schedulers.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="05.argument-parsing-and-cli-design.html">&larr; Chapter 5</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="07.concurrency-and-parallelism-in-rust.html">Chapter 7 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

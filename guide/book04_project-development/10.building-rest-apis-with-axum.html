@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 10: Building REST APIs with Axum — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="III.rest-apis-databases-and-web-services.html">&larr; Part III</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="11.database-integration-with-sqlx.html">Chapter 11 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 10: Building REST APIs with Axum</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#choosing-a-web-framework">Choosing a Web Framework</a></li>
+                <li><a href="#setting-up-the-project">Setting Up the Project</a></li>
+                <li><a href="#the-hello-world-server">The Hello World Server</a></li>
+                <li>
+                    <a href="#routers-and-handlers">Routers and Handlers</a>
+                    <ul>
+                        <li><a href="#nesting-and-merging">Nesting and Merging</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#extractors-getting-data-in">Extractors: Getting Data In</a>
+                    <ul>
+                        <li><a href="#path-parameters">Path Parameters</a></li>
+                        <li><a href="#query-strings">Query Strings</a></li>
+                        <li><a href="#json-request-bodies">JSON Request Bodies</a></li>
+                        <li><a href="#the-order-of-extractors">The Order of Extractors</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#responses-getting-data-out">Responses: Getting Data Out</a>
+                    <ul>
+                        <li><a href="#returning-strings-and-bytes">Returning Strings and Bytes</a></li>
+                        <li><a href="#returning-json">Returning JSON</a></li>
+                        <li><a href="#customizing-status-codes-and-headers">Customizing Status Codes and Headers</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#application-state-and-dependency-injection">Application State and Dependency Injection</a>
+                    <ul>
+                        <li><a href="#sub-state-extraction">Sub-State Extraction</a></li>
+                    </ul>
+                </li>
+                <li><a href="#error-handling">Error Handling</a></li>
+                <li>
+                    <a href="#middleware-with-tower">Middleware with Tower</a>
+                    <ul>
+                        <li><a href="#adding-middleware-layers">Adding Middleware Layers</a></li>
+                        <li><a href="#tracing">Tracing</a></li>
+                    </ul>
+                </li>
+                <li><a href="#validation">Validation</a></li>
+                <li><a href="#putting-it-all-together-the-application-structure">Putting It All Together: The Application Structure</a></li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent the first half of this book building tools that run, do a job, and exit. Command-line utilities are the bread and butter of systems automation, but in the modern software landscape, most systems are long-running services. They sit idle, waiting for requests, maintaining connections to databases, and serving data to thousands of clients simultaneously.</p>
+
+        <p>Moving from a CLI tool to a web server requires a shift in thinking. In a CLI, you own the main loop. You decide when to read a file or print a line. In a web server, the framework owns the main loop. Your code consists of isolated handlers that are called in response to external events (HTTP requests). You must think about concurrency not as an optimization, but as the default state of existence. At any given millisecond, your application might be handling a login request, a large file upload, and a health check, all on the same thread pool.</p>
+
+        <p>In this part of the book, we will build Taskflow, a production-grade backend for a project management system. We will start by building the HTTP layer.</p>
+
+        <p>The Rust web ecosystem has seen a massive proliferation of frameworks over the last decade. We have seen Iron, Rocket, Actix-Web, Warp, Tide, and many others. For this book, we have chosen Axum.</p>
+
+        <p>In this chapter, we will explore why Axum has become the default choice for many production shops. We will learn how to define routes, extract data from requests in a type-safe manner, share state (like database pools) across handlers, and use the Tower ecosystem to apply middleware like tracing and timeouts. By the end of this chapter, you will have a running API server that accepts JSON, validates inputs, and handles errors idiomatically.</p>
+
+        <h2 id="choosing-a-web-framework">Choosing a Web Framework</h2>
+
+        <p>When you select a web framework in Rust, you are not just choosing a library; you are choosing an asynchronous runtime and a middleware ecosystem.</p>
+
+        <h3>The Contenders</h3>
+
+        <p>Actix-Web is the speed king. It consistently tops the TechEmpower benchmarks. It runs on its own actor-based runtime (built on top of tokio). It is mature, feature-rich, and incredibly fast. However, its actor model can sometimes feel distinct from idiomatic Rust, and its middleware system is specific to Actix.</p>
+
+        <p>Warp is a functional, filter-based framework. You compose filters to build routes (e.g., <code>path("users").and(get())</code>). It provides strong compile time safety, so if your route compiles, the types align correctly. However, the types generated by complex filter chains can become extremely long, which often leads to difficult to interpret compiler errors and slower compile times.</p>
+
+        <p>Axum is the newest major contender, built by the Tokio team. It sits in the optimal middle ground.</p>
+
+        <h3>Why Axum?</h3>
+
+        <ol>
+            <li>Tokio Native: Axum does not hide Tokio. It is designed to work seamlessly with the Tokio ecosystem. You do not need to adapt your async code to fit the framework.</li>
+            <li>Tower Compatibility: This is the killer feature. Axum is essentially a routing layer on top of <code>tower::Service</code>. Tower is a library for building robust network clients and servers. This means any middleware written for Tower (timeout, rate limiting, tracing, compression) works with Axum out of the box. You access a shared ecosystem rather than a framework-specific silo.</li>
+            <li>Ergonomics via Macros: Axum uses a clever macro-free design for routing but relies on Rust's trait system (specifically the <code>Handler</code> trait) to allow you to write functions with arbitrary arguments. You write <code>async fn handler(json: Json&lt;Payload&gt;)</code>, and Axum works out the logic to extract that JSON.</li>
+            <li>Compile-Time Safety: Like Warp, Axum checks that your handlers match the expected types, but it does so with much friendlier error messages and faster compile times.</li>
+        </ol>
+
+        <p>For a general-purpose application where developer velocity and ecosystem integration matter more than winning a synthetic benchmark by 2%, Axum is the pragmatic choice.</p>
+
+        <h2 id="setting-up-the-project">Setting Up the Project</h2>
+
+        <p>Let us start a new project for our API.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo new taskflow-api
+cd taskflow-api</code></pre>
+
+        <p>We need to add our dependencies. We will need <code>tokio</code> for the runtime, <code>axum</code> for the web framework, <code>serde</code> for JSON handling, and <code>tracing</code> for logs.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+axum = "0.8"
+tokio = { version = "1.0", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }</code></pre>
+
+        <h2 id="the-hello-world-server">The Hello World Server</h2>
+
+        <p>Let's write the minimal code to get a server running.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::{
+    routing::get,
+    Router,
+};
+use tokio::net::TcpListener;
+
+#[tokio::main]
+async fn main() {
+    // 1. build our application with a single route
+    let app = Router::new().route("/", get(|| async { "Hello, Taskflow!" }));
+
+    // 2. define the address to listen on
+    let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    println!("Listening on {}", listener.local_addr().unwrap());
+
+    // 3. run it with hyper on tokio
+    axum::serve(listener, app).await.unwrap();
+}</code></pre>
+
+        <p>This structure is typical. You build a <code>Router</code>, bind a <code>TcpListener</code>, and then pass both to <code>axum::serve</code>. The <code>serve</code> function runs the event loop, accepting connections and spawning tasks to handle them.</p>
+
+        <h2 id="routers-and-handlers">Routers and Handlers</h2>
+
+        <p>The core abstraction in Axum is the <code>Router</code>. A router maps HTTP methods and paths to <code>Handler</code>s.</p>
+
+        <p>A <code>Handler</code> is simply an async function. What makes Axum special is that the function signature dictates how the request is processed.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn create_user() { /* ... */ }
+async fn get_user() { /* ... */ }</code></pre>
+
+        <p>We map these in the router:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let app = Router::new()
+    .route("/users", post(create_user))
+    .route("/users/{id}", get(get_user));</code></pre>
+
+        <h3>HTTP Methods</h3>
+
+        <p>Axum provides functions for all standard HTTP methods: <code>get</code>, <code>post</code>, <code>put</code>, <code>delete</code>, <code>patch</code>, <code>head</code>, <code>options</code>, and <code>trace</code>. You can also use <code>on</code> to match multiple methods (e.g., <code>on(MethodFilter::GET | MethodFilter::POST, handler)</code>).</p>
+
+        <h3 id="nesting-and-merging">Nesting and Merging</h3>
+
+        <p>In a large application, you do not want one giant <code>main.rs</code> file defining 50 routes. You want to split your application into modules (e.g., <code>users</code>, <code>projects</code>, <code>tasks</code>).</p>
+
+        <p>Axum allows you to nest routers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// users.rs
+pub fn routes() -&gt; Router {
+    Router::new()
+        .route("/", post(create_user))
+        .route("/{id}", get(get_user))
+}
+
+// projects.rs
+pub fn routes() -&gt; Router {
+    Router::new()
+        .route("/", get(list_projects))
+}
+
+// main.rs
+let app = Router::new()
+    .nest("/users", users::routes())
+    .nest("/projects", projects::routes());</code></pre>
+
+        <p>When you nest a router, the prefix (<code>/users</code>) is stripped before the request reaches the sub-router. So a request to <code>POST /users/</code> matches the <code>create_user</code> handler in the <code>users</code> module.</p>
+
+        <p>Alternatively, you can merge routers. This puts the routes at the same level but allows you to organize the definition code separately.</p>
+
+        <h2 id="extractors-getting-data-in">Extractors: Getting Data In</h2>
+
+        <p>Web development is largely about taking untyped data (strings in URLs, bytes in bodies) and turning it into typed data (structs). Axum uses Extractors to do this.</p>
+
+        <p>An extractor is a type that implements the <code>FromRequest</code> trait. If you put an extractor as an argument in your handler function, Axum will attempt to parse the request to populate that argument. If parsing fails (e.g., missing JSON body), Axum automatically returns an appropriate HTTP error (e.g., 400 Bad Request) and your handler is never called.</p>
+
+        <h3 id="path-parameters">Path Parameters</h3>
+
+        <p>To extract dynamic segments from the URL (like <code>/users/{id}</code>), we use the <code>Path</code> extractor.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::extract::Path;
+
+async fn get_user(Path(user_id): Path&lt;u32&gt;) -&gt; String {
+    format!("User ID is: {}", user_id)
+}</code></pre>
+
+        <p>If the user requests <code>/users/abc</code>, Axum sees that <code>abc</code> cannot be parsed into a <code>u32</code>. It returns a 400 error immediately.</p>
+
+        <p>You can also extract multiple parameters:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Route: /users/{user_id}/posts/{post_id}
+async fn get_post(Path((user_id, post_id)): Path&lt;(u32, u32)&gt;) { ... }</code></pre>
+
+        <h3 id="query-strings">Query Strings</h3>
+
+        <p>To handle <code>?page=2&amp;limit=10</code>, we use the <code>Query</code> extractor with a struct that implements <code>serde::Deserialize</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::extract::Query;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Pagination {
+    page: Option&lt;u32&gt;,
+    limit: Option&lt;u32&gt;,
+}
+
+async fn list_items(Query(params): Query&lt;Pagination&gt;) -&gt; String {
+    let page = params.page.unwrap_or(1);
+    let limit = params.limit.unwrap_or(10);
+    format!("Page {}, Limit {}", page, limit)
+}</code></pre>
+
+        <h3 id="json-request-bodies">JSON Request Bodies</h3>
+
+        <p>For REST APIs, the most common format is JSON. We use the <code>Json</code> extractor.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::Json;
+
+#[derive(Deserialize)]
+struct CreateUser {
+    username: String,
+    email: String,
+}
+
+async fn create_user(Json(payload): Json&lt;CreateUser&gt;) -&gt; String {
+    format!("Creating user: {}", payload.username)
+}</code></pre>
+
+        <p>This extractor reads the request body, checks the <code>Content-Type</code> header (it must be <code>application/json</code>), and deserializes the bytes. If the JSON is malformed or fields are missing, it returns a 422 Unprocessable Entity or 400 Bad Request.</p>
+
+        <h3 id="the-order-of-extractors">The Order of Extractors</h3>
+
+        <p>This is a critical detail that trips up many beginners: The order of arguments in an Axum handler matters.</p>
+
+        <p>Axum consumes the request body stream. You can only read the body once. Therefore, any extractor that consumes the body (like <code>Json</code>) must be the last argument in the handler. Extractors that only read headers or the URL (like <code>Path</code>, <code>Query</code>, <code>Extension</code>) can go anywhere, but usually, we place them before the body extractor.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// CORRECT
+async fn update_user(
+    Path(id): Path&lt;u32&gt;,
+    Json(payload): Json&lt;UpdateUser&gt;
+) { ... }
+
+// INCORRECT - Will fail to compile or fail at runtime
+async fn update_user_bad(
+    Json(payload): Json&lt;UpdateUser&gt;,
+    Path(id): Path&lt;u32&gt;, // Path doesn't consume body, but Json already did!
+) { ... }</code></pre>
+
+        <h2 id="responses-getting-data-out">Responses: Getting Data Out</h2>
+
+        <p>A handler must return something that implements the <code>IntoResponse</code> trait.</p>
+
+        <h3 id="returning-strings-and-bytes">Returning Strings and Bytes</h3>
+
+        <p>The simplest response is a <code>String</code> or <code>&amp;'static str</code>. These are converted to a response with <code>Content-Type: text/plain</code>.</p>
+
+        <h3 id="returning-json">Returning JSON</h3>
+
+        <p>To return JSON, we reuse the <code>Json</code> wrapper, but this time we wrap a struct that implements <code>serde::Serialize</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::Json;
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct User {
+    id: u32,
+    username: String,
+}
+
+async fn get_user() -&gt; Json&lt;User&gt; {
+    let user = User {
+        id: 1,
+        username: "admin".to_string(),
+    };
+    Json(user)
+}</code></pre>
+
+        <p>This sets <code>Content-Type: application/json</code> automatically.</p>
+
+        <h3 id="customizing-status-codes-and-headers">Customizing Status Codes and Headers</h3>
+
+        <p>Sometimes you need to return a specific status code (e.g., 201 Created) or add headers. <code>IntoResponse</code> is implemented for tuples.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::http::StatusCode;
+
+async fn create_user() -&gt; (StatusCode, Json&lt;User&gt;) {
+    let user = User { id: 1, username: "admin".to_string() };
+    (StatusCode::CREATED, Json(user))
+}</code></pre>
+
+        <p>The tuple can contain: <code>(StatusCode, HeaderMap, Body)</code>. Or just <code>(StatusCode, Body)</code>.</p>
+
+        <h2 id="application-state-and-dependency-injection">Application State and Dependency Injection</h2>
+
+        <p>Handlers usually need access to shared resources: a database connection pool, an external API client, or configuration settings. We do not use global variables for this. We use Dependency Injection via the <code>State</code> extractor.</p>
+
+        <p>First, define a struct that holds your shared state. This struct must be <code>Clone</code>. Because database pools and HTTP clients are internally referenced-counted (wrappers around <code>Arc</code>), they are cheap to clone. If you have a struct that is not thread-safe or cheap to clone, wrap it in <code>Arc</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use sqlx::PgPool;
+use std::sync::Arc;
+
+#[derive(Clone)]
+struct AppState {
+    db: PgPool,
+    api_key: String,
+}</code></pre>
+
+        <p>Next, provide this state to the router using <code>.with_state()</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::main]
+async fn main() {
+    let pool = PgPool::connect("postgres://...").await.unwrap();
+
+    let state = AppState {
+        db: pool,
+        api_key: "secret".to_string(),
+    };
+
+    let app = Router::new()
+        .route("/users", get(get_users))
+        .with_state(state); // Inject state here
+
+    // ... serve app
+}</code></pre>
+
+        <p>Finally, access the state in your handler using the <code>State</code> extractor.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::extract::State;
+
+async fn get_users(State(state): State&lt;AppState&gt;) {
+    // We can access state.db here
+    let _conn = state.db.acquire().await;
+}</code></pre>
+
+        <h3 id="sub-state-extraction">Sub-State Extraction</h3>
+
+        <p>If you have a large <code>AppState</code> but a specific handler only needs the <code>api_key</code>, you don't need to extract the whole struct. You can implement the <code>FromRef</code> trait for sub-parts of your state.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::extract::FromRef;
+
+impl FromRef&lt;AppState&gt; for String {
+    fn from_ref(state: &amp;AppState) -&gt; String {
+        state.api_key.clone()
+    }
+}
+
+// Now this handler only needs to know about the String (api_key),
+// decoupled from the larger AppState.
+async fn check_key(State(key): State&lt;String&gt;) { ... }</code></pre>
+
+        <p>This is excellent for writing reusable handlers that do not depend on your specific monolithic state struct.</p>
+
+        <h2 id="error-handling">Error Handling</h2>
+
+        <p>In Chapter 2, we learned about <code>thiserror</code> and <code>anyhow</code>. How do these fit into Axum?</p>
+
+        <p>A handler returns <code>Result&lt;T, E&gt;</code>. <code>T</code> must implement <code>IntoResponse</code>. Crucially, <code>E</code> must also implement <code>IntoResponse</code>.</p>
+
+        <p>If your handler returns <code>Result&lt;Json&lt;User&gt;, anyhow::Error&gt;</code>, it will not compile. <code>anyhow::Error</code> does not implement <code>IntoResponse</code> because Axum doesn't know what status code to map a generic error to.</p>
+
+        <p>We need a unified <code>AppError</code> type that knows how to map domain errors to HTTP responses.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::response::{IntoResponse, Response};
+use axum::http::StatusCode;
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum AppError {
+    #[error("User not found")]
+    UserNotFound,
+
+    #[error("Database error")]
+    DatabaseError(#[from] sqlx::Error),
+
+    #[error("Invalid input: {0}")]
+    ValidationError(String),
+
+    #[error("Internal error")]
+    Anyhow(#[from] anyhow::Error),
+}
+
+impl IntoResponse for AppError {
+    fn into_response(self) -&gt; Response {
+        let (status, message) = match self {
+            AppError::UserNotFound =&gt; (StatusCode::NOT_FOUND, "User not found".to_owned()),
+            AppError::ValidationError(msg) =&gt; (StatusCode::BAD_REQUEST, msg),
+            AppError::DatabaseError(e) =&gt; {
+                tracing::error!("Database error: {:?}", e);
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_owned())
+            }
+            AppError::Anyhow(e) =&gt; {
+                tracing::error!("Unexpected error: {:?}", e);
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_owned())
+            }
+        };
+
+        // Create a JSON response with the error message
+        let body = Json(serde_json::json!({
+            "error": message
+        }));
+
+        (status, body).into_response()
+    }
+}</code></pre>
+
+        <p>Now our handlers can simply return <code>Result&lt;Json&lt;User&gt;, AppError&gt;</code>. If we use the <code>?</code> operator on a database call, the <code>sqlx::Error</code> converts into <code>AppError::DatabaseError</code>, which <code>into_response</code> logs and converts to a 500 JSON response.</p>
+
+        <h2 id="middleware-with-tower">Middleware with Tower</h2>
+
+        <p>Middleware allows us to inject logic before or after a request is handled. Logging, authentication, compression, and timeouts are standard examples.</p>
+
+        <p>Axum uses the <code>tower</code> ecosystem. Specifically, <code>tower_http</code> is a crate containing standard HTTP middleware.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+tower-http = { version = "0.5", features = ["trace", "cors", "timeout", "compression", "request-id"] }</code></pre>
+
+        <h3 id="adding-middleware-layers">Adding Middleware Layers</h3>
+
+        <p>We add middleware using the <code>.layer()</code> method on the router. Important: Layers wrap the router. The order of <code>.layer()</code> calls is executed from bottom to top (like wrapping an onion).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tower_http::{
+    trace::TraceLayer,
+    compression::CompressionLayer,
+    timeout::TimeoutLayer,
+    cors::CorsLayer,
+};
+use std::time::Duration;
+
+let app = Router::new()
+    .route("/", get(handler))
+    // 4. Trace layer runs first (outermost)
+    .layer(TraceLayer::new_for_http())
+    // 3. Compression runs next
+    .layer(CompressionLayer::new())
+    // 2. Timeout runs next
+    .layer(TimeoutLayer::new(Duration::from_secs(30)))
+    // 1. CORS runs closest to the handler (innermost logic, though order implies wrapping)
+    .layer(CorsLayer::permissive());</code></pre>
+
+        <p>Wait, the execution order depends on the middleware. For Request/Response middleware (like Trace), the request goes down the stack and the response comes back up.</p>
+
+        <h3 id="tracing">Tracing</h3>
+
+        <p><code>TraceLayer</code> is essential. It automatically creates a tracing span for each request and logs the method, path, status code, and duration. It integrates perfectly with the observability pipeline we built in Chapter 3.</p>
+
+        <h2 id="validation">Validation</h2>
+
+        <p>We accepted JSON earlier, but we didn't validate it. What if the email address is invalid? What if the age is negative?</p>
+
+        <p>We can use the <code>validator</code> crate to add structural validation rules to our structs.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+validator = { version = "0.16", features = ["derive"] }</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use validator::Validate;
+
+#[derive(Deserialize, Validate)]
+struct CreateUser {
+    #[validate(email)]
+    email: String,
+
+    #[validate(length(min = 3))]
+    username: String,
+
+    #[validate(range(min = 18))]
+    age: u8,
+}</code></pre>
+
+        <p>However, simply adding <code>#[derive(Validate)]</code> doesn't run the validation automatically. We need to call <code>.validate()</code> manually in the handler.</p>
+
+        <p>To make this ergonomic, we can define a custom extractor: <code>ValidatedJson</code>. This extractor will wrap the standard <code>Json</code> extractor, run the validation, and return 400 Bad Request if it fails.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::{
+    extract::{FromRequest, Request},
+    Json,
+};
+use validator::Validate;
+use serde::de::DeserializeOwned;
+
+pub struct ValidatedJson&lt;T&gt;(pub T);
+
+impl&lt;T, S&gt; FromRequest&lt;S&gt; for ValidatedJson&lt;T&gt;
+where
+    T: DeserializeOwned + Validate,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &amp;S) -&gt; Result&lt;Self, Self::Rejection&gt; {
+        // 1. Use the standard Json extractor to parse the body
+        let Json(value) = Json::&lt;T&gt;::from_request(req, state).await
+            .map_err(|e| AppError::ValidationError(e.to_string()))?;
+
+        // 2. Run validation
+        value.validate()
+            .map_err(|e| AppError::ValidationError(e.to_string()))?;
+
+        // 3. Return the validated value
+        Ok(ValidatedJson(value))
+    }
+}</code></pre>
+
+        <p>Now, in our handler:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn create_user(ValidatedJson(payload): ValidatedJson&lt;CreateUser&gt;) -&gt; ... {
+    // If we reach here, `payload` is guaranteed to be valid JSON
+    // AND satisfy all validation rules.
+}</code></pre>
+
+        <p>This pattern, Parse, Validate, then Handle, keeps our business logic clean. We never need to check whether <code>email.contains('@')</code> inside our handler. The type system guarantees it.</p>
+
+        <h2 id="putting-it-all-together-the-application-structure">Putting It All Together: The Application Structure</h2>
+
+        <p>As we move into building the Taskflow API, we should structure our code for scalability.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>src/
+├── main.rs          # Entry point, builds Router, starts server
+├── state.rs         # AppState definition
+├── error.rs         # AppError and IntoResponse impl
+├── routes/          # Route definitions
+│   ├── mod.rs       # Aggregates sub-routers
+│   ├── users.rs     # User handlers
+│   └── tasks.rs     # Task handlers
+├── handlers/        # Business logic (optional separation)
+└── extractors.rs    # Custom extractors like ValidatedJson</code></pre>
+
+        <p>Example: <code>src/main.rs</code></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>mod state;
+mod error;
+mod routes;
+mod extractors;
+
+use axum::Router;
+use tokio::net::TcpListener;
+use crate::state::AppState;
+use sqlx::PgPool;
+use tower_http::trace::TraceLayer;
+
+#[tokio::main]
+async fn main() -&gt; anyhow::Result&lt;()&gt; {
+    // Initialize tracing (from Chapter 3)
+    // telemetry::init_subscriber(...);
+
+    // Initialize Database (Mocked for now)
+    let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+    let pool = PgPool::connect(&amp;db_url).await?;
+
+    let state = AppState { db: pool };
+
+    let app = Router::new()
+        .nest("/api", routes::api_routes())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state);
+
+    let listener = TcpListener::bind("0.0.0.0:8080").await?;
+    tracing::info!("Server listening on 8080");
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}</code></pre>
+
+        <p>Example: <code>src/routes/mod.rs</code></p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::Router;
+use crate::state::AppState;
+
+mod users;
+mod tasks;
+
+pub fn api_routes() -&gt; Router&lt;AppState&gt; {
+    Router::new()
+        .nest("/users", users::router())
+        .nest("/tasks", tasks::router())
+}</code></pre>
+
+        <p>This modular approach allows multiple developers to work on different parts of the API simultaneously without causing merge conflicts in <code>main.rs</code>.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Axum is the Standard: It combines the ergonomics of high-level frameworks with the robustness of the Tokio/Tower ecosystem.</li>
+            <li>Type-Safe Extraction: Use <code>Path</code>, <code>Query</code>, <code>Json</code>, and <code>State</code> to convert raw HTTP data into strong Rust types declaratively.</li>
+            <li>Order Matters: Always place body-consuming extractors (like <code>Json</code>) last in your handler arguments.</li>
+            <li>Unified Error Handling: Create an <code>AppError</code> enum that implements <code>IntoResponse</code> to centralize your error-to-HTTP mapping logic.</li>
+            <li>Dependency Injection: Use <code>State</code> to pass database pools and config to handlers. Avoid global variables.</li>
+            <li>Custom Extractors: Encapsulate validation logic by creating wrapper types like <code>ValidatedJson&lt;T&gt;</code>.</li>
+        </ol>
+
+        <p>We now have a web server that speaks HTTP, parses JSON, validates input, and handles errors. But it has no memory. If we restart the server, all data is lost. To build a real application, we need persistence.</p>
+
+        <p>In the next chapter, we will integrate a relational database using <code>sqlx</code>. We will learn how to verify SQL queries at compile time, manage migrations, and implement the repository pattern for clean data access.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="III.rest-apis-databases-and-web-services.html">&larr; Part III</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="11.database-integration-with-sqlx.html">Chapter 11 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

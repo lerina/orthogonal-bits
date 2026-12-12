@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 7: Concurrency and Parallelism in Rust — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="06.file-io-serialization-and-data-processing.html">&larr; Chapter 6</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="08.introduction-to-async-rust.html">Chapter 8 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 7: Concurrency and Parallelism in Rust</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#rusts-concurrency-model">Rust's Concurrency Model</a></li>
+                <li>
+                    <a href="#os-threads-and-std-thread">OS Threads and std::thread</a>
+                    <ul>
+                        <li><a href="#spawning-and-joining">Spawning and Joining</a></li>
+                        <li><a href="#the-move-keyword">The move Keyword</a></li>
+                    </ul>
+                </li>
+                <li><a href="#shared-mutable-state-arcmutex-t">Shared Mutable State: Arc&lt;Mutex&lt;T&gt;&gt;</a></li>
+                <li>
+                    <a href="#channels-and-message-passing">Channels and Message Passing</a>
+                    <ul>
+                        <li><a href="#pipeline-architecture">Pipeline Architecture</a></li>
+                        <li><a href="#the-select-macro">The select! Macro</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#shared-state-with-rwlock-and-dashmap">Shared State with RwLock and DashMap</a>
+                    <ul>
+                        <li><a href="#rwlock">RwLock</a></li>
+                        <li><a href="#dashmap">DashMap</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#data-parallelism-with-rayon">Data Parallelism with rayon</a>
+                    <ul>
+                        <li><a href="#converting-iterators">Converting Iterators</a></li>
+                        <li><a href="#sorting">Sorting</a></li>
+                        <li><a href="#thread-pool-configuration">Thread Pool Configuration</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#atomic-types-and-lock-free-data-structures">Atomic Types and Lock-Free Data Structures</a>
+                    <ul>
+                        <li><a href="#memory-ordering">Memory Ordering</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapters, our applications have been single threaded. They parsed arguments, read files, and serialized data, all in sequence. If you run a data processing tool on a modern laptop with a 12 core processor, a single threaded approach leaves 11 cores idle. You are using less than 10 percent of the machine’s potential.</p>
+
+        <p>To unlock the full performance of modern hardware, we must write concurrent software.</p>
+
+        <p>Historically, writing concurrent code in systems languages like C++ has been a minefield of data races, deadlocks, and use-after-free bugs. A single mistake could lead to memory corruption that only manifests once every million runs. Rust changes this equation fundamentally. The same ownership and borrowing rules that manage memory also manage concurrency.</p>
+
+        <p>In Rust, a data race is a compile-time error.</p>
+
+        <p>If you try to access a variable from two threads without proper synchronization, the compiler will refuse to build your code. This guarantee, known as "Fearless Concurrency," allows you to aggressively parallelize your applications without the constant anxiety that you are introducing subtle bugs.</p>
+
+        <p>In this chapter, we will explore the spectrum of concurrency tools available in Rust. We will start with standard library threads and shared state. We will move to channel-based message passing for pipeline architectures. We will then use the <code>rayon</code> crate to parallelize data processing with almost zero boilerplate. Finally, we will look at low-level atomic primitives for lock-free scenarios.</p>
+
+        <h2 id="rusts-concurrency-model">Rust's Concurrency Model</h2>
+
+        <p>Rust's thread safety is built on two auto traits: <code>Send</code> and <code>Sync</code>. You do not implement these traits manually; the compiler implements them for you based on the fields in your types.</p>
+
+        <ul>
+            <li><code>Send</code>: A type is <code>Send</code> if it is safe to move ownership of a value to another thread. Almost all Rust types are <code>Send</code>. The notable exceptions are <code>Rc&lt;T&gt;</code> (because its reference count is not atomic) and raw pointers.</li>
+            <li><code>Sync</code>: A type is <code>Sync</code> if it is safe to access it from multiple threads simultaneously via a shared reference (<code>&amp;T</code>). Effectively, <code>T</code> is <code>Sync</code> if <code>&amp;T</code> is <code>Send</code>.</li>
+        </ul>
+
+        <p>The compiler enforces these bounds whenever you try to spawn a thread.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::thread;
+use std::rc::Rc;
+
+fn main() {
+    let pointer = Rc::new(5);
+
+    // This will fail to compile!
+    // Rc&lt;i32&gt; is not Send.
+    thread::spawn(move || {
+        println!("{:?}", pointer);
+    });
+}</code></pre>
+
+        <p>This error message is the compiler saving you from a race condition. If allowed, both threads could attempt to clone or drop the <code>Rc</code> at the same time, corrupting the reference count and leading to a double-free error.</p>
+
+        <h2 id="os-threads-and-std-thread">OS Threads and std::thread</h2>
+
+        <p>The <code>std::thread</code> module provides a 1:1 mapping to operating system threads. When you spawn a Rust thread, you spawn a real OS thread (pthreads on Linux, Win32 threads on Windows).</p>
+
+        <h3 id="spawning-and-joining">Spawning and Joining</h3>
+
+        <p>The basic pattern involves spawning a closure and waiting for it to finish.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let handle = thread::spawn(|| {
+        for i in 1..10 {
+            println!("Thread: {}", i);
+            thread::sleep(Duration::from_millis(1));
+        }
+        "Done"
+    });
+
+    for i in 1..5 {
+        println!("Main: {}", i);
+        thread::sleep(Duration::from_millis(1));
+    }
+
+    // Wait for the thread to finish and get its return value
+    let result = handle.join().unwrap();
+    println!("Result: {}", result);
+}</code></pre>
+
+        <h3 id="the-move-keyword">The move Keyword</h3>
+
+        <p>Threads run independently. They might outlive the function that spawned them. Therefore, a thread cannot borrow variables from the current stack, because that stack frame might be destroyed while the thread is still running.</p>
+
+        <p>To share data with a thread, you must move ownership into the closure using the <code>move</code> keyword.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let data = vec![1, 2, 3];
+
+thread::spawn(move || {
+    // 'data' is now owned by this thread
+    println!("Data: {:?}", data);
+});</code></pre>
+
+        <h2 id="shared-mutable-state-arcmutex-t">Shared Mutable State: Arc&lt;Mutex&lt;T&gt;&gt;</h2>
+
+        <p>If you want multiple threads to access and modify the same data, you cannot simply move it. Moving gives ownership to one thread.</p>
+
+        <p>To share ownership, we use <code>Arc</code> (Atomic Reference Counted). <code>Arc</code> is a smart pointer like <code>Rc</code>, but it uses atomic operations for its reference count, making it <code>Send</code> and <code>Sync</code>.</p>
+
+        <p>To allow mutation, we wrap the data in a <code>Mutex</code> (Mutual Exclusion). A <code>Mutex</code> ensures that only one thread can access the data at a time.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    // Arc allows multiple ownership
+    // Mutex allows interior mutability
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let counter_ref = Arc::clone(&amp;counter);
+        let handle = thread::spawn(move || {
+            // Lock the mutex to get access to the data
+            let mut num = counter_ref.lock().unwrap();
+            *num += 1;
+            // The lock is automatically released when 'num' goes out of scope
+        });
+        handles.push(handle);
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("Result: {}", *counter.lock().unwrap());
+}</code></pre>
+
+        <p>This pattern, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>, is the standard way to share mutable state in Rust. Unlike C++ mutexes, the Rust <code>Mutex</code> owns the data it protects. You cannot access the data without first locking the mutex. This removes an entire class of bugs where the lock is accidentally skipped before reading or writing.</p>
+
+        <h2 id="channels-and-message-passing">Channels and Message Passing</h2>
+
+        <p>Sharing memory is powerful but prone to contention. As the Go proverb says: "Do not communicate by sharing memory; share memory by communicating."</p>
+
+        <p>Rust's standard library provides <code>std::sync::mpsc</code> (Multi-Producer, Single-Consumer) channels. However, for production applications, the community standard is the <code>crossbeam-channel</code> crate. It is faster, more flexible, and provides Multi-Producer Multi-Consumer (MPMC) support.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+crossbeam-channel = "0.5"</code></pre>
+
+        <h3 id="pipeline-architecture">Pipeline Architecture</h3>
+
+        <p>Channels allow you to decouple producers from consumers. This is ideal for data processing pipelines (e.g., Reader -&gt; Parser -&gt; Writer).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use crossbeam_channel::unbounded;
+use std::thread;
+
+fn main() {
+    let (sender, receiver) = unbounded();
+
+    // Worker thread
+    thread::spawn(move || {
+        while let Ok(msg) = receiver.recv() {
+            println!("Processed: {}", msg);
+        }
+    });
+
+    // Main thread sends work
+    for i in 0..10 {
+        sender.send(i).unwrap();
+    }
+
+    // Drop the sender to close the channel and stop the worker
+    drop(sender);
+}</code></pre>
+
+        <h3 id="the-select-macro">The select! Macro</h3>
+
+        <p>One of crossbeam's most powerful features is the <code>select!</code> macro, which allows a thread to wait on multiple channels simultaneously. This is essential for implementing timeouts or handling shutdown signals.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use crossbeam_channel::{select, tick};
+use std::time::Duration;
+
+fn main() {
+    let ticker = tick(Duration::from_millis(100));
+    let (s, r) = crossbeam_channel::unbounded::&lt;()&gt;();
+
+    loop {
+        select! {
+            recv(ticker) -&gt; _ =&gt; println!("Tick!"),
+            recv(r) -&gt; _ =&gt; {
+                println!("Shutdown received");
+                break;
+            }
+            default(Duration::from_secs(1)) =&gt; println!("Timeout!"),
+        }
+    }
+}</code></pre>
+
+        <h2 id="shared-state-with-rwlock-and-dashmap">Shared State with RwLock and DashMap</h2>
+
+        <p>A <code>Mutex</code> serializes all access. If you have a workload that is 99% reads and 1% writes (like a configuration cache), a <code>Mutex</code> is a bottleneck.</p>
+
+        <h3 id="rwlock">RwLock</h3>
+
+        <p>A <code>RwLock</code> (Read-Write Lock) allows multiple readers or one writer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::RwLock;
+
+let lock = RwLock::new(5);
+
+// Many threads can hold a read lock at once
+{
+    let r1 = lock.read().unwrap();
+    let r2 = lock.read().unwrap();
+    println!("{}", *r1);
+} // Read locks dropped here
+
+// Only one thread can hold a write lock
+{
+    let mut w = lock.write().unwrap();
+    *w += 1;
+}</code></pre>
+
+        <p>Use <code>RwLock</code> when contention is high and reads significantly outnumber writes.</p>
+
+        <h3 id="dashmap">DashMap</h3>
+
+        <p>If you need a concurrent hash map, wrapping a standard <code>HashMap</code> in a <code>RwLock</code> is inefficient because the lock covers the entire map. A single write blocks all reads to any key.</p>
+
+        <p>The <code>dashmap</code> crate implements a concurrent associative array using sharding. It splits the map into many small segments, each with its own lock.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+dashmap = "5.5"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use dashmap::DashMap;
+
+let map = DashMap::new();
+map.insert("key", "value");
+
+// No explicit lock needed for get/insert
+if let Some(v) = map.get("key") {
+    println!("{}", v.value());
+}</code></pre>
+
+        <p><code>DashMap</code> is the go-to data structure for caches and shared state registries in concurrent Rust applications.</p>
+
+        <h2 id="data-parallelism-with-rayon">Data Parallelism with rayon</h2>
+
+        <p>Managing thread handles and channels manually is tedious if all you want to do is "process this vector of 1 million items in parallel."</p>
+
+        <p>The <code>rayon</code> crate introduces data parallelism to Rust. It converts standard iterators into parallel iterators. It manages a global thread pool and uses a technique called "work stealing" to balance the load dynamically.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+rayon = "1.8"</code></pre>
+
+        <h3 id="converting-iterators">Converting Iterators</h3>
+
+        <p>To parallelize a loop, simply change <code>iter()</code> to <code>par_iter()</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use rayon::prelude::*;
+
+fn main() {
+    let numbers: Vec&lt;u64&gt; = (0..1_000_000).collect();
+
+    let sum: u64 = numbers.par_iter()    // Parallel iterator
+        .map(|&amp;x| x * 2)
+        .sum();
+
+    println!("Sum: {}", sum);
+}</code></pre>
+
+        <p>Rayon handles the splitting of the vector, the spawning of tasks, and the aggregation of results. It is often a drop-in replacement that yields linear speedups on multi-core machines.</p>
+
+        <h3 id="sorting">Sorting</h3>
+
+        <p>Sorting is computationally expensive (O(n log n)). Rayon provides parallel sorting.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let mut huge_vec = vec![...];
+huge_vec.par_sort(); // Uses all cores to sort</code></pre>
+
+        <h3 id="thread-pool-configuration">Thread Pool Configuration</h3>
+
+        <p>By default, Rayon creates a thread pool with as many threads as logical CPU cores. For I/O-heavy workloads, you might want to increase this limit or create a custom thread pool to avoid blocking the global pool.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let pool = rayon::ThreadPoolBuilder::new()
+    .num_threads(8)
+    .build()
+    .unwrap();
+
+pool.install(|| {
+    // Code running here uses the custom pool
+    huge_vec.par_iter().for_each(|x| process(x));
+});</code></pre>
+
+        <h2 id="atomic-types-and-lock-free-data-structures">Atomic Types and Lock-Free Data Structures</h2>
+
+        <p>At the bottom of the concurrency stack are atomic primitives. These are CPU instructions that allow reading and writing memory safely without locking. They are the building blocks of <code>Mutex</code> and <code>Arc</code>.</p>
+
+        <p>You generally use atomics for simple global counters or flags.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let c = Arc::clone(&amp;counter);
+        handles.push(thread::spawn(move || {
+            // Atomically increment
+            c.fetch_add(1, Ordering::Relaxed);
+        }));
+    }
+
+    for h in handles { h.join().unwrap(); }
+
+    println!("Count: {}", counter.load(Ordering::Relaxed));
+}</code></pre>
+
+        <h3 id="memory-ordering">Memory Ordering</h3>
+
+        <p>The <code>Ordering</code> argument (Relaxed, SeqCst, Acquire, Release) tells the compiler and CPU how strictly to enforce the order of operations.</p>
+
+        <ul>
+            <li>Relaxed: No guarantees on order, only atomicity. Good for counters.</li>
+            <li>SeqCst (Sequentially Consistent): Strongest guarantee. Operations appear in the same order to all threads. This is the safest default if you are unsure.</li>
+        </ul>
+
+        <p>Unless you are writing a low-level synchronization primitive, prefer <code>Mutex</code> or channels over raw atomics. The cognitive complexity of correct memory ordering is extremely high.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Trust the Compiler: If your concurrent code compiles, it is data-race free.</li>
+            <li>Use std::thread for Long Tasks: Spawning a thread per CPU core is great for CPU-bound work.</li>
+            <li>Use crossbeam-channel for Pipelines: Decouple producers and consumers to build resilient architectures.</li>
+            <li>Use Arc&lt;Mutex&lt;T&gt;&gt; for Shared State: It is the standard, safe way to share mutable data. Use <code>RwLock</code> if reads dominate writes.</li>
+            <li>Use rayon for Data Parallelism: Parallelize iterators with <code>.par_iter()</code> for "free" performance gains on collections.</li>
+            <li>Avoid Raw Atomics: Unless you are building a library, high-level primitives are safer and often just as fast.</li>
+        </ol>
+
+        <p>We have now mastered parallel execution on operating system threads. This model is ideal for CPU bound tasks such as image processing or compilation. However, for I/O bound tasks, such as a web server handling 10,000 concurrent connections, creating 10,000 operating system threads is not practical due to memory overhead. To address this limitation, we need a different execution model.</p>
+
+        <p>In the next chapter, we will introduce Async Rust. We will learn about Futures, the Tokio runtime, and how to write non-blocking code that scales to hundreds of thousands of concurrent tasks.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="06.file-io-serialization-and-data-processing.html">&larr; Chapter 6</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="08.introduction-to-async-rust.html">Chapter 8 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix A: Essential Crates Reference — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="appendices.html">&larr; Appendices</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-b-idiomatic-rust-patterns-catalog.html">Appendix B &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Appendix A: Essential Crates Reference</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#async-runtimes">Async Runtimes</a>
+                    <ul>
+                        <li><a href="#tokio">tokio</a></li>
+                        <li><a href="#futures">futures</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#web-frameworks">Web Frameworks</a>
+                    <ul>
+                        <li><a href="#axum">axum</a></li>
+                        <li><a href="#tower">tower</a></li>
+                        <li><a href="#reqwest">reqwest</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#database-access">Database Access</a>
+                    <ul>
+                        <li><a href="#sqlx">sqlx</a></li>
+                        <li><a href="#redis">redis</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#serialization-and-configuration">Serialization and Configuration</a>
+                    <ul>
+                        <li><a href="#serde">serde</a></li>
+                        <li><a href="#serde-json">serde_json</a></li>
+                        <li><a href="#config">config</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#cli-tooling">CLI Tooling</a>
+                    <ul>
+                        <li><a href="#clap">clap</a></li>
+                        <li><a href="#indicatif">indicatif</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#observability">Observability</a>
+                    <ul>
+                        <li><a href="#tracing">tracing</a></li>
+                        <li><a href="#tracing-subscriber">tracing-subscriber</a></li>
+                        <li><a href="#opentelemetry">opentelemetry</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#error-handling">Error Handling</a>
+                    <ul>
+                        <li><a href="#thiserror">thiserror</a></li>
+                        <li><a href="#anyhow">anyhow</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#cryptography-and-security">Cryptography and Security</a>
+                    <ul>
+                        <li><a href="#argon2">argon2</a></li>
+                        <li><a href="#jsonwebtoken">jsonwebtoken</a></li>
+                        <li><a href="#secrecy">secrecy</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#performance-and-utilities">Performance and Utilities</a>
+                    <ul>
+                        <li><a href="#rayon">rayon</a></li>
+                        <li><a href="#once-cell">once_cell</a></li>
+                        <li><a href="#uuid">uuid</a></li>
+                        <li><a href="#chrono">chrono</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#testing">Testing</a>
+                    <ul>
+                        <li><a href="#mockall">mockall</a></li>
+                        <li><a href="#proptest">proptest</a></li>
+                        <li><a href="#criterion">criterion</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+
+        <p>The Rust standard library, <code>std</code>, is intentionally minimal. It provides core primitives such as vectors, threads, and I/O traits, but leaves higher level functionality to the community ecosystem. This design choice means that for almost any non trivial application, you will need to include third party crates.</p>
+
+        <p>Navigating crates.io can be overwhelming. For every problem, there are often five competing solutions. Which one is maintained? Which one is the industry standard? Which one is deprecated?</p>
+
+        <p>This appendix serves as a curated catalog of the essential crates used in professional Rust development. These are the libraries that have stood the test of time, have active maintainers, and are widely deployed in production.</p>
+
+        <h2 id="async-runtimes">Async Runtimes</h2>
+
+        <p>Rust's async model requires a runtime to execute futures.</p>
+
+        <h3 id="tokio">tokio</h3>
+
+        <ul>
+            <li>Version: 1.x</li>
+            <li>Use Case: The de facto standard for general-purpose async applications (web servers, CLIs, networking).</li>
+            <li>Why use it: It has the largest ecosystem. If a library supports async, it almost certainly supports Tokio. It provides a multi-threaded, work-stealing scheduler, robust I/O drivers, and sync primitives.</li>
+            <li>Alternatives: <code>async-std</code> (mimics std API, smaller ecosystem), <code>smol</code> (minimalist).</li>
+        </ul>
+
+        <h3 id="futures">futures</h3>
+
+        <ul>
+            <li>Version: 0.3</li>
+            <li>Use Case: Utilities for working with <code>Future</code> and <code>Stream</code> traits.</li>
+            <li>Why use it: Provides essential combinators like <code>join!</code>, <code>select!</code>, and <code>StreamExt</code> traits. While <code>tokio</code> provides the runtime, <code>futures</code> provides the vocabulary for manipulating async data flows.</li>
+        </ul>
+
+        <h2 id="web-frameworks">Web Frameworks</h2>
+
+        <h3 id="axum">axum</h3>
+
+        <ul>
+            <li>Version: 0.8</li>
+            <li>Use Case: REST APIs, microservices, and general web servers.</li>
+            <li>Why use it: Built by the Tokio team. It leverages the <code>tower</code> ecosystem, meaning middleware is reusable. It balances ergonomics (macro-free routing) with type safety.</li>
+            <li>Alternatives: <code>actix-web</code> (historically faster, actor-based), <code>warp</code> (filter-based, strong type safety but complex errors), <code>rocket</code> (macro-heavy, opinionated).</li>
+        </ul>
+
+        <h3 id="tower">tower</h3>
+
+        <ul>
+            <li>Version: 0.4</li>
+            <li>Use Case: Middleware and modular networking components.</li>
+            <li>Why use it: The standard abstraction for request/response services. Used to implement timeouts, rate limiting, and retry logic in a framework-agnostic way.</li>
+        </ul>
+
+        <h3 id="reqwest">reqwest</h3>
+
+        <ul>
+            <li>Version: 0.11</li>
+            <li>Use Case: The standard HTTP client.</li>
+            <li>Why use it: ergonomic, supports both async and blocking clients, handles JSON serialization automatically, and supports HTTP/2 and TLS out of the box.</li>
+        </ul>
+
+        <h2 id="database-access">Database Access</h2>
+
+        <h3 id="sqlx">sqlx</h3>
+
+        <ul>
+            <li>Version: 0.8</li>
+            <li>Use Case: Raw SQL with compile-time verification.</li>
+            <li>Why use it: It connects to your database at compile time to check query correctness. It is async-native and supports Postgres, MySQL, SQLite, and MSSQL. It is not an ORM, which appeals to systems programmers who want control.</li>
+            <li>Alternatives: <code>diesel</code> (ORM, synchronous core, heavy DSL), <code>sea-orm</code> (async ORM built on <code>sqlx</code>).</li>
+        </ul>
+
+        <h3 id="redis">redis</h3>
+
+        <ul>
+            <li>Version: 0.23</li>
+            <li>Use Case: Interaction with Redis (caching, pub/sub, queues).</li>
+            <li>Why use it: The low-level driver. Supports both sync and async connections.</li>
+        </ul>
+
+        <h2 id="serialization-and-configuration">Serialization and Configuration</h2>
+
+        <h3 id="serde">serde</h3>
+
+        <ul>
+            <li>Version: 1.0</li>
+            <li>Use Case: The universal framework for serializing and deserializing Rust data structures.</li>
+            <li>Why use it: It is the backbone of the ecosystem. It is fast, zero-copy capable, and supports dozens of formats via plugins.</li>
+        </ul>
+
+        <h3 id="serde-json">serde_json</h3>
+
+        <ul>
+            <li>Version: 1.0</li>
+            <li>Use Case: JSON support for Serde.</li>
+            <li>Why use it: The standard way to handle JSON.</li>
+        </ul>
+
+        <h3 id="config">config</h3>
+
+        <ul>
+            <li>Version: 0.13</li>
+            <li>Use Case: Layered configuration management.</li>
+            <li>Why use it: Merges config files, environment variables, and CLI flags into a single struct. Essential for Twelve-Factor apps.</li>
+        </ul>
+
+        <h2 id="cli-tooling">CLI Tooling</h2>
+
+        <h3 id="clap">clap</h3>
+
+        <ul>
+            <li>Version: 4.4</li>
+            <li>Use Case: Command Line Argument Parser.</li>
+            <li>Why use it: The industry standard. Uses a derive macro to generate CLI logic from struct definitions. Automatically generates help text and shell completions.</li>
+        </ul>
+
+        <h3 id="indicatif">indicatif</h3>
+
+        <ul>
+            <li>Version: 0.17</li>
+            <li>Use Case: Progress bars and spinners.</li>
+            <li>Why use it: Thread-safe, highly customizable, and easy to use.</li>
+        </ul>
+
+        <h2 id="observability">Observability</h2>
+
+        <h3 id="tracing">tracing</h3>
+
+        <ul>
+            <li>Version: 0.1</li>
+            <li>Use Case: Structured, async-aware logging and diagnostics.</li>
+            <li>Why use it: Replaced <code>log</code> for async apps. Allows context (spans) to follow execution across thread boundaries.</li>
+        </ul>
+
+        <h3 id="tracing-subscriber">tracing-subscriber</h3>
+
+        <ul>
+            <li>Version: 0.3</li>
+            <li>Use Case: Configures where <code>tracing</code> logs go (stdout, file, JSON).</li>
+            <li>Why use it: Provides the Registry and Layer system for composing telemetry pipelines.</li>
+        </ul>
+
+        <h3 id="opentelemetry">opentelemetry</h3>
+
+        <ul>
+            <li>Version: 0.21</li>
+            <li>Use Case: Sending traces to distributed tracing backends (Jaeger, Honeycomb).</li>
+            <li>Why use it: The vendor-neutral standard for observability.</li>
+        </ul>
+
+        <h2 id="error-handling">Error Handling</h2>
+
+        <h3 id="thiserror">thiserror</h3>
+
+        <ul>
+            <li>Version: 1.0</li>
+            <li>Use Case: Defining custom error types in libraries.</li>
+            <li>Why use it: Removes boilerplate for <code>Display</code> and <code>Error</code> trait implementations using macros.</li>
+        </ul>
+
+        <h3 id="anyhow">anyhow</h3>
+
+        <ul>
+            <li>Version: 1.0</li>
+            <li>Use Case: Handling errors in applications.</li>
+            <li>Why use it: Provides a dynamic error type (<code>anyhow::Result</code>) that allows easy propagation of errors with added context via <code>.context()</code>.</li>
+        </ul>
+
+        <h2 id="cryptography-and-security">Cryptography and Security</h2>
+
+        <h3 id="argon2">argon2</h3>
+
+        <ul>
+            <li>Version: 0.5</li>
+            <li>Use Case: Password hashing.</li>
+            <li>Why use it: The winner of the Password Hashing Competition. Resistant to GPU brute-forcing.</li>
+        </ul>
+
+        <h3 id="jsonwebtoken">jsonwebtoken</h3>
+
+        <ul>
+            <li>Version: 9.2</li>
+            <li>Use Case: Creating and verifying JWTs.</li>
+            <li>Why use it: Simple, correct implementation of the JWT spec.</li>
+        </ul>
+
+        <h3 id="secrecy">secrecy</h3>
+
+        <ul>
+            <li>Version: 0.8</li>
+            <li>Use Case: Protecting sensitive data in memory.</li>
+            <li>Why use it: Wraps types (like <code>String</code>) to prevent them from being printed in debug logs and zeros memory on drop.</li>
+        </ul>
+
+        <h2 id="performance-and-utilities">Performance and Utilities</h2>
+
+        <h3 id="rayon">rayon</h3>
+
+        <ul>
+            <li>Version: 1.8</li>
+            <li>Use Case: Data parallelism.</li>
+            <li>Why use it: Converts standard iterators into parallel iterators (<code>par_iter</code>) with minimal code changes. Uses work-stealing for efficiency.</li>
+        </ul>
+
+        <h3 id="once-cell">once_cell</h3>
+
+        <ul>
+            <li>Version: 1.18</li>
+            <li>Use Case: Lazy initialization of global/static data.</li>
+            <li>Why use it: Replaces <code>lazy_static</code>. (Note: functionality is moving into <code>std</code> in recent Rust versions using <code>std::sync::OnceLock</code>).</li>
+        </ul>
+
+        <h3 id="uuid">uuid</h3>
+
+        <ul>
+            <li>Version: 1.4</li>
+            <li>Use Case: Generating and parsing UUIDs.</li>
+            <li>Why use it: The standard for unique identifiers. Use features <code>v4</code> and <code>serde</code>.</li>
+        </ul>
+
+        <h3 id="chrono">chrono</h3>
+
+        <ul>
+            <li>Version: 0.4</li>
+            <li>Use Case: Date and time handling.</li>
+            <li>Why use it: Robust handling of timezones and formatting. (Note: <code>time</code> crate is a modern alternative, but <code>chrono</code> is still ubiquitous).</li>
+        </ul>
+
+        <h2 id="testing">Testing</h2>
+
+        <h3 id="mockall">mockall</h3>
+
+        <ul>
+            <li>Version: 0.13</li>
+            <li>Use Case: Mocking traits for unit tests.</li>
+            <li>Why use it: Powerful macro for auto-generating mock structs.</li>
+        </ul>
+
+        <h3 id="proptest">proptest</h3>
+
+        <ul>
+            <li>Version: 1.6</li>
+            <li>Use Case: Property-based testing.</li>
+            <li>Why use it: Generates random inputs to find edge cases that unit tests miss.</li>
+        </ul>
+
+        <h3 id="criterion">criterion</h3>
+
+        <ul>
+            <li>Version: 0.5</li>
+            <li>Use Case: Micro-benchmarking.</li>
+            <li>Why use it: Statistical analysis of performance to detect regressions.</li>
+        </ul>
+
+        <p>This list is not exhaustive, but it represents the core stack commonly used in modern Rust backend and service development. Mastering these crates equips you to build production systems that are fast, reliable, and secure.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="appendices.html">&larr; Appendices</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendix-b-idiomatic-rust-patterns-catalog.html">Appendix B &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appendix D: Performance Profiling Guide — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="appendix-c-production-deployment-checklist.html">&larr; Appendix C</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendices.html">Appendices &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Appendix header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Appendix D: Performance Profiling Guide</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#cpu-profiling-with-cargo-flamegraph">1. CPU Profiling with cargo-flamegraph</a>
+                    <ul>
+                        <li><a href="#prerequisites-and-installation">Prerequisites and Installation</a></li>
+                        <li><a href="#generating-a-profile">Generating a Profile</a></li>
+                        <li><a href="#interpreting-the-flamegraph">Interpreting the Flamegraph</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#heap-profiling-with-dhat">2. Heap Profiling with DHAT</a>
+                    <ul>
+                        <li><a href="#configuration">configuration</a></li>
+                        <li><a href="#running-the-profiler">Running the Profiler</a></li>
+                        <li><a href="#analyzing-the-data">Analyzing the Data</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#async-task-analysis-with-tokio-console">3. Async Task Analysis with tokio-console</a>
+                    <ul>
+                        <li><a href="#enabling-tokio-instrumentation">Enabling Tokio Instrumentation</a></li>
+                        <li><a href="#running-the-application">Running the Application</a></li>
+                        <li><a href="#using-the-console">Using the Console</a></li>
+                        <li><a href="#interpreting-the-metrics">Interpreting the Metrics</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#database-query-profiling">4. Database Query Profiling</a>
+                    <ul>
+                        <li><a href="#enabling-pg-stat-statements">Enabling pg_stat_statements</a></li>
+                        <li><a href="#analyzing-specific-queries-with-explain-analyze">Analyzing Specific Queries with EXPLAIN ANALYZE</a></li>
+                        <li><a href="#common-optimizations">Common Optimizations</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+
+        <p>Performance optimization in Rust is a disciplined process of measurement, analysis, and targeted improvement. While Rust provides high performance by default through zero-cost abstractions and memory safety, logical inefficiencies or resource contention can still degrade application throughput. This appendix provides a practical, step-by-step workflow for diagnosing performance issues using four industry-standard tools.</p>
+
+        <p>These guides assume you are working in a Linux or macOS environment, as these platforms provide the widest support for systems profiling tools.</p>
+
+        <h2 id="cpu-profiling-with-cargo-flamegraph">1. CPU Profiling with cargo-flamegraph</h2>
+
+        <p>When an application consumes high CPU resources or experiences high latency without obvious blocking I/O, a sampling profiler is the primary tool for diagnosis. <code>cargo-flamegraph</code> wraps the Linux <code>perf</code> tool or DTrace on macOS to record stack traces at a high frequency and visualize them as a hierarchical graph.</p>
+
+        <h3 id="prerequisites-and-installation">Prerequisites and Installation</h3>
+
+        <p>To get useful output, your release build must include debug symbols. By default, the release profile strips these symbols to save space, which makes profiling output unreadable.</p>
+
+        <p>Modify your <code>Cargo.toml</code> to enable symbols in release mode:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[profile.release]
+debug = true</code></pre>
+
+        <p>Next, install the tool via Cargo:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install flamegraph</code></pre>
+
+        <h3 id="generating-a-profile">Generating a Profile</h3>
+
+        <p>The tool can execute your binary directly. If your application typically requires command-line arguments, pass them after the <code>--</code> separator.</p>
+
+        <p>Run the following command in your terminal:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># Basic usage
+cargo flamegraph --bin my-app
+
+# With arguments
+cargo flamegraph --bin my-app -- --config production.toml</code></pre>
+
+        <p>The tool will run your application. During this time, you should simulate load against it, for example by sending HTTP requests using a tool such as <code>wrk</code> or <code>hey</code> if you are profiling an API. When you are finished, terminate the application, usually by pressing Ctrl+C. The tool will then generate a file named <code>flamegraph.svg</code> in your project root.</p>
+
+        <h3 id="interpreting-the-flamegraph">Interpreting the Flamegraph</h3>
+
+        <p>Open <code>flamegraph.svg</code> in a web browser. The visualization uses the x-axis to represent population (the amount of time the CPU spent in a function) and the y-axis to represent stack depth.</p>
+
+        <p>Look for "plateaus", wide, flat bars at the top of the stack. These represent functions that are actively running on the CPU and consuming a significant portion of execution time.</p>
+
+        <ul>
+            <li>Width: A wide bar indicates the function was present in many samples. This is your hotspot.</li>
+            <li>Height: A tall stack indicates deep recursion or a complex call chain.</li>
+            <li>Gaps: If you see gaps where the application is running but not utilizing CPU, you likely have an async runtime issue or I/O blocking, which requires different tools (see Section 3).</li>
+        </ul>
+
+        <h2 id="heap-profiling-with-dhat">2. Heap Profiling with DHAT</h2>
+
+        <p>Memory usage impacts performance not just through capacity limits, but through allocator pressure. Frequent short-lived allocations (allocation churn) cause CPU overhead due to the logic required to find and free memory slots. DHAT (Dynamic Heap Allocation Tracker) helps identify where memory is allocated and, crucially, how long it lives.</p>
+
+        <h3 id="configuration">configuration</h3>
+
+        <p>We will use the <code>dhat</code> crate to instrument the global allocator. Add the dependency to your <code>Cargo.toml</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+dhat = "0.3"</code></pre>
+
+        <p>You must configure your application to use the DHAT allocator. This requires adding a specific setup block to your <code>main.rs</code>. This code should typically be behind a feature flag so it does not run in production.</p>
+
+        <p>Add the following to <code>src/main.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(feature = "dhat-heap")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    #[cfg(feature = "dhat-heap")]
+    let _profiler = dhat::Profiler::new_heap();
+
+    // Your application logic starts here
+    println!("Application running with heap profiling...");
+
+    Ok(())
+}</code></pre>
+
+        <h3 id="running-the-profiler">Running the Profiler</h3>
+
+        <p>Compile and run your binary with the feature enabled.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo run --release --features dhat-heap</code></pre>
+
+        <p>Let the application run through its standard workflows, then terminate it. You will see a file named <code>dhat-heap.json</code> generated in your directory.</p>
+
+        <h3 id="analyzing-the-data">Analyzing the Data</h3>
+
+        <p>To view the results, you need the generic viewer provided by the Valgrind suite, or you can use the online viewer provided by the <code>dhat</code> maintainers (often hosted at distinct locations, check the crate documentation for the current URL).</p>
+
+        <p>Focus on these three metrics:</p>
+
+        <ol>
+            <li>Total Blocks: The total count of allocations made. A high number here, even with low total bytes, indicates high churn. Optimization involves reusing buffers or using stack-based structures.</li>
+            <li>Max Heap: The peak memory usage. This determines the hardware requirements of your server.</li>
+            <li>At t-end: Memory that was not freed when the profiler stopped. While some globals are expected here, large values usually indicate memory leaks or accidental strict static retention.</li>
+        </ol>
+
+        <h2 id="async-task-analysis-with-tokio-console">3. Async Task Analysis with tokio-console</h2>
+
+        <p>Standard CPU profilers often struggle with Rust's async model because tasks move between OS threads. A single thread might handle hundreds of concurrent requests, making thread-based profiling noisy. <code>tokio-console</code> is a diagnostics tool designed specifically for the Tokio runtime to visualize task states, poll times, and resource contention.</p>
+
+        <h3 id="enabling-tokio-instrumentation">Enabling Tokio Instrumentation</h3>
+
+        <p>Using <code>tokio-console</code> requires compiling your application with the unstable Tokio tracing features enabled. This is a compile-time configuration.</p>
+
+        <p>First, add <code>console-subscriber</code> to your dependencies:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+console-subscriber = "0.2"
+tokio = { version = "1", features = ["full", "tracing"] }</code></pre>
+
+        <p>Next, initialize the subscriber in your main function. This should replace your standard <code>tracing-subscriber</code> setup during debugging sessions.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    // Only initialize this when specifically debugging
+    console_subscriber::init();
+
+    // Start your application
+    Ok(())
+}</code></pre>
+
+        <h3 id="running-the-application">Running the Application</h3>
+
+        <p>You must explicitly enable the unstable Tokio configuration flags when building.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>RUSTFLAGS="--cfg tokio_unstable" cargo run --release</code></pre>
+
+        <h3 id="using-the-console">Using the Console</h3>
+
+        <p>In a separate terminal window, install and launch the console client:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install tokio-console
+tokio-console</code></pre>
+
+        <p>The console connects to your running application (defaulting to port 6669).</p>
+
+        <h3 id="interpreting-the-metrics">Interpreting the Metrics</h3>
+
+        <p>The interface resembles a standard system monitor but for async tasks.</p>
+
+        <ul>
+            <li>Poll Time: How long a task spends executing Rust code on the CPU. If this is high, you have CPU-bound code blocking the async runtime. These sections should be moved to <code>tokio::task::spawn_blocking</code> or optimized.</li>
+            <li>Scheduled Time: How long a task waits in the queue before the runtime can service it. High scheduled time implies the runtime is overloaded, likely because other tasks have high Poll Times.</li>
+            <li>Lost Wakes: Indicates a task was notified to run but was dropped or cancelled before it could execute. This can indicate logic errors in custom <code>Future</code> implementations.</li>
+        </ul>
+
+        <h2 id="database-query-profiling">4. Database Query Profiling</h2>
+
+        <p>In many web applications, the bottleneck is not the Rust code but the database interactions. Before optimizing code, ensure your queries are efficient using PostgreSQL's native tools.</p>
+
+        <h3 id="enabling-pg-stat-statements">Enabling pg_stat_statements</h3>
+
+        <p>This PostgreSQL extension tracks execution statistics of all SQL statements executed by your server.</p>
+
+        <ol>
+            <li>Add <code>pg_stat_statements</code> to <code>shared_preload_libraries</code> in your <code>postgresql.conf</code>.</li>
+            <li>Restart the PostgreSQL service.</li>
+            <li>Run <code>CREATE EXTENSION pg_stat_statements;</code> in your database.</li>
+        </ol>
+
+        <p>Once enabled, you can query the statistics to find the most expensive operations:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>SELECT
+    query,
+    calls,
+    total_exec_time / calls as avg_time_ms,
+    total_exec_time
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 10;</code></pre>
+
+        <p>This view tells you which queries consume the most aggregate time. Optimize these first.</p>
+
+        <h3 id="analyzing-specific-queries-with-explain-analyze">Analyzing Specific Queries with EXPLAIN ANALYZE</h3>
+
+        <p>Once you identify a slow query, use <code>EXPLAIN ANALYZE</code> to understand its execution plan. This command runs the query and reports the actual time spent in each step.</p>
+
+        <p>Run this in your SQL client:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>EXPLAIN ANALYZE
+SELECT * FROM tasks WHERE project_id = 50 AND status = 'pending';</code></pre>
+
+        <p>Look for the following terms in the output:</p>
+
+        <ul>
+            <li>Seq Scan (Sequential Scan): The database is reading every row in the table. This is fast for small tables but disastrous for large ones. This usually indicates a missing index.</li>
+            <li>Index Scan: The database is using an index to find rows. This is generally what you want for specific lookups.</li>
+            <li>Heap Fetches: If this number is high during an "Index Only Scan," your table may need vacuuming.</li>
+        </ul>
+
+        <h3 id="common-optimizations">Common Optimizations</h3>
+
+        <ul>
+            <li>N+1 Problem: If <code>pg_stat_statements</code> shows a simple query being called thousands of times, you are likely fetching related records in a loop in your Rust code. Rewrite the logic to fetch all related records in a single query using <code>IN (...)</code> or a <code>JOIN</code>.</li>
+            <li>Missing Indexes: If filtering by a column in a <code>WHERE</code> clause always triggers a Seq Scan, add an index to that column.</li>
+            <li>Over-fetching: Ensure your <code>SELECT</code> statements only retrieve the columns defined in your struct. using <code>SELECT *</code> prevents the database from performing "Index Only Scans" if the index covers all required data.</li>
+        </ul>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="appendix-c-production-deployment-checklist.html">&larr; Appendix C</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="appendices.html">Appendices &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

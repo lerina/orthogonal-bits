@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 14: Capstone Project II &ndash; Production REST API Development — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="13.background-jobs-queues-and-event-driven-architecture.html">&larr; Chapter 13</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="IV.quality-performance-and-production-readiness.html">Part IV &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 14: Capstone Project II &ndash; Production REST API Development</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#architecture-and-design-decisions">Architecture and Design Decisions</a>
+                    <ul>
+                        <li><a href="#the-system-topology">The System Topology</a></li>
+                        <li><a href="#technology-stack">Technology Stack</a></li>
+                        <li><a href="#workspace-layout">Workspace Layout</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#database-schema-and-migrations">Database Schema and Migrations</a>
+                    <ul>
+                        <li><a href="#the-schema">The Schema</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#authentication-and-user-management">Authentication and User Management</a>
+                    <ul>
+                        <li><a href="#registration-endpoint">Registration Endpoint</a></li>
+                        <li><a href="#login-and-token-issuance">Login and Token Issuance</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#task-and-project-crud-with-authorization">Task and Project CRUD with Authorization</a>
+                    <ul>
+                        <li><a href="#the-repository-implementation">The Repository Implementation</a></li>
+                        <li><a href="#the-api-handler">The API Handler</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#file-upload-and-async-processing">File Upload and Async Processing</a>
+                    <ul>
+                        <li><a href="#the-upload-handler">The Upload Handler</a></li>
+                        <li><a href="#the-virus-scan-worker">The Virus Scan Worker</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#real-time-updates-via-websocket">Real-Time Updates via WebSocket</a>
+                    <ul>
+                        <li><a href="#the-project-channel">The Project Channel</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#testing-observability-and-documentation">Testing, Observability, and Documentation</a>
+                    <ul>
+                        <li><a href="#integration-tests">Integration Tests</a></li>
+                        <li><a href="#openapi-documentation">OpenAPI Documentation</a></li>
+                    </ul>
+                </li>
+                <li><a href="#running-the-stack">Running the Stack</a></li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>We have now explored the individual components of a modern web service: HTTP routing with Axum, persistence with sqlx, authentication with JWTs, and background processing with Redis. In this chapter, we will bring these threads together to build Taskflow, a complete project management API.</p>
+
+        <p>This is not a "Hello World" example. It is a simulation of the kind of system you would build in a professional environment. It includes:</p>
+
+        <ul>
+            <li>A Workspace Architecture: Separating the API server, the background worker, and shared libraries.</li>
+            <li>Database Migrations: A complete schema for users, projects, tasks, and files.</li>
+            <li>Authentication Flow: Registration, Login, and Token Refresh.</li>
+            <li>Complex Business Logic: Role-Based Access Control (RBAC) for project management.</li>
+            <li>Asynchronous Jobs: Handling file uploads and virus scanning in the background.</li>
+            <li>Real-Time Features: Using WebSockets to notify users when tasks are updated.</li>
+        </ul>
+
+        <h2 id="architecture-and-design-decisions">Architecture and Design Decisions</h2>
+
+        <p>Before writing code, we must architect the system.</p>
+
+        <h3 id="the-system-topology">The System Topology</h3>
+
+        <p>We will use a standard microservices-ready topology, even though we are deploying it as a monolith initially.</p>
+
+        <ol>
+            <li>taskflow-api: The public-facing HTTP server. It handles REST requests and WebSockets.</li>
+            <li>taskflow-worker: The background processor. It consumes jobs from Redis.</li>
+            <li>taskflow-common: A shared library containing domain models, database logic, and error types. This prevents code duplication between the API and the Worker.</li>
+        </ol>
+
+        <h3 id="technology-stack">Technology Stack</h3>
+
+        <ul>
+            <li>Web Framework: Axum</li>
+            <li>Database: PostgreSQL (via sqlx)</li>
+            <li>Message Queue: Redis (via apalis)</li>
+            <li>Serialization: Serde</li>
+            <li>Observability: Tracing + OpenTelemetry</li>
+        </ul>
+
+        <h3 id="workspace-layout">Workspace Layout</h3>
+
+        <p>Create a new directory <code>taskflow</code> and initialize the workspace:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>mkdir taskflow
+cd taskflow
+touch Cargo.toml
+mkdir -p crates/common/src
+mkdir -p crates/api/src
+mkdir -p crates/worker/src</code></pre>
+
+        <p>In <code>Cargo.toml</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[workspace]
+resolver = "2"
+members = ["crates/common", "crates/api", "crates/worker"]
+
+[workspace.dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "uuid", "chrono", "macros", "migrate"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+anyhow = "1"
+thiserror = "1"
+apalis = { version = "0.4", features = ["redis"] }
+apalis-redis = "0.4"</code></pre>
+
+        <h2 id="database-schema-and-migrations">Database Schema and Migrations</h2>
+
+        <p>Our data model is the foundation. We need to store users, projects, tasks within projects, and file attachments.</p>
+
+        <p>Initialize the database:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># In .env
+DATABASE_URL=postgres://postgres:password@localhost:5432/taskflow
+
+sqlx database create
+sqlx migrate add initial_schema</code></pre>
+
+        <h3 id="the-schema">The Schema</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>-- migrations/20251028000000_initial_schema.sql
+
+-- Users
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Projects
+CREATE TABLE projects (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    description TEXT,
+    owner_id UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Tasks
+CREATE TYPE task_status AS ENUM ('todo', 'in_progress', 'done');
+
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT,
+    status task_status NOT NULL DEFAULT 'todo',
+    assignee_id UUID REFERENCES users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Files (Attachments)
+CREATE TABLE files (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    s3_key TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    is_scanned BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);</code></pre>
+
+        <p>Run <code>sqlx migrate run</code>.</p>
+
+        <h2 id="authentication-and-user-management">Authentication and User Management</h2>
+
+        <p>We will implement the Auth logic in <code>crates/common</code> so both the API and Worker can verify user identities if needed.</p>
+
+        <h3 id="registration-endpoint">Registration Endpoint</h3>
+
+        <p>In <code>crates/api</code>, we define the handler.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::{Json, http::StatusCode};
+use taskflow_common::db::UserRepo;
+use taskflow_common::auth::hash_password;
+
+#[derive(Deserialize)]
+struct RegisterRequest {
+    username: String,
+    email: String,
+    password: String,
+}
+
+async fn register(
+    State(state): State&lt;AppState&gt;,
+    Json(payload): Json&lt;RegisterRequest&gt;,
+) -&gt; Result&lt;impl IntoResponse, AppError&gt; {
+    // 1. Hash Password
+    let hash = hash_password(&amp;payload.password)?;
+
+    // 2. Insert User
+    let user = state.users.create(
+        &amp;payload.username,
+        &amp;payload.email,
+        &amp;hash
+    ).await?;
+
+    Ok((StatusCode::CREATED, Json(user)))
+}</code></pre>
+
+        <h3 id="login-and-token-issuance">Login and Token Issuance</h3>
+
+        <p>When a user logs in, we verify the password and issue a JWT pair: Access Token (short-lived) and Refresh Token (long-lived).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn login(
+    State(state): State&lt;AppState&gt;,
+    Json(payload): Json&lt;LoginRequest&gt;,
+) -&gt; Result&lt;Json&lt;AuthResponse&gt;, AppError&gt; {
+    // 1. Find User
+    let user = state.users.find_by_email(&amp;payload.email).await?
+        .ok_or(AppError::Auth("Invalid credentials".into()))?;
+
+    // 2. Verify Password
+    if !verify_password(&amp;payload.password, &amp;user.password_hash)? {
+        return Err(AppError::Auth("Invalid credentials".into()));
+    }
+
+    // 3. Generate Tokens
+    let access_token = create_jwt(&amp;user.id, "access", Duration::minutes(15))?;
+    let refresh_token = create_jwt(&amp;user.id, "refresh", Duration::days(7))?;
+
+    Ok(Json(AuthResponse { access_token, refresh_token }))
+}</code></pre>
+
+        <h2 id="task-and-project-crud-with-authorization">Task and Project CRUD with Authorization</h2>
+
+        <p>Now we implement the core logic. We need to ensure that users can only see projects they own or are members of.</p>
+
+        <h3 id="the-repository-implementation">The Repository Implementation</h3>
+
+        <p>In <code>crates/common/src/db/projects.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub async fn find_by_user(pool: &amp;PgPool, user_id: Uuid) -&gt; Result&lt;Vec&lt;Project&gt;, sqlx::Error&gt; {
+    sqlx::query_as!(
+        Project,
+        r#"
+        SELECT * FROM projects
+        WHERE owner_id = $1
+        ORDER BY created_at DESC
+        "#,
+        user_id
+    )
+    .fetch_all(pool)
+    .await
+}</code></pre>
+
+        <h3 id="the-api-handler">The API Handler</h3>
+
+        <p>In <code>crates/api/src/routes/projects.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn list_projects(
+    auth: AuthUser,  // Extractor from Ch 12
+    State(state): State&lt;AppState&gt;,
+) -&gt; Result&lt;Json&lt;Vec&lt;Project&gt;&gt;, AppError&gt; {
+    let projects = state.projects.find_by_user(auth.user_id).await?;
+    Ok(Json(projects))
+}
+
+async fn create_project(
+    auth: AuthUser,
+    State(state): State&lt;AppState&gt;,
+    Json(payload): Json&lt;CreateProjectRequest&gt;,
+) -&gt; Result&lt;Json&lt;Project&gt;, AppError&gt; {
+    let project = state.projects.create(
+        &amp;payload.title,
+        &amp;payload.description,
+        auth.user_id
+    ).await?;
+
+    Ok(Json(project))
+}</code></pre>
+
+        <p>Notice how clean the handlers are. The <code>AuthUser</code> extractor handles the security check (valid token). The repository handles the SQL. The handler just orchestrates.</p>
+
+        <h2 id="file-upload-and-async-processing">File Upload and Async Processing</h2>
+
+        <p>Handling file uploads in a JSON API is tricky. We generally use <code>multipart/form-data</code>.</p>
+
+        <p>Axum has a <code>Multipart</code> extractor.</p>
+
+        <h3 id="the-upload-handler">The Upload Handler</h3>
+
+        <p>We want to stream the file directly to storage (e.g., S3 or local disk) without loading the whole file into RAM.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::extract::Multipart;
+use tokio::fs::File;
+use tokio::io::AsyncWriteExt;
+
+async fn upload_file(
+    auth: AuthUser,
+    Path(task_id): Path&lt;Uuid&gt;,
+    State(state): State&lt;AppState&gt;,
+    mut multipart: Multipart,
+) -&gt; Result&lt;Json&lt;FileResponse&gt;, AppError&gt; {
+    // 1. Check permissions (omitted for brevity)
+
+    while let Some(field) = multipart.next_field().await.map_err(|_| AppError::BadRequest)? {
+        let filename = field.file_name().unwrap_or("file").to_string();
+        let content_type = field.content_type().unwrap_or("application/octet-stream").to_string();
+
+        // 2. Stream to Disk/S3
+        let file_id = Uuid::new_v4();
+        let path = format!("./uploads/{}", file_id);
+        let mut file = File::create(&amp;path).await?;
+
+        // Stream bytes
+        let mut bytes_written = 0;
+        let mut stream = field;
+        while let Some(chunk) = stream.chunk().await.map_err(|_| AppError::BadRequest)? {
+            file.write_all(&amp;chunk).await?;
+            bytes_written += chunk.len();
+        }
+
+        // 3. Save Metadata to DB
+        let file_record = state.files.create(
+            file_id, task_id, &amp;filename, &amp;path, &amp;content_type, bytes_written
+        ).await?;
+
+        // 4. Trigger Background Scan
+        let job = VirusScanJob { file_id, file_path: path };
+        state.job_queue.push(job).await?;
+
+        return Ok(Json(file_record));
+    }
+
+    Err(AppError::BadRequest("No file provided".into()))
+}</code></pre>
+
+        <h3 id="the-virus-scan-worker">The Virus Scan Worker</h3>
+
+        <p>In <code>crates/worker/src/main.rs</code>, we process the <code>VirusScanJob</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn scan_file(
+    job: Job&lt;VirusScanJob&gt;,
+    db: Data&lt;PgPool&gt;
+) -&gt; Result&lt;(), JobError&gt; {
+    let job = job.into_inner();
+
+    // Simulate scanning (sleep)
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+
+    // In reality: call ClamAV or external API
+    let is_safe = true;
+
+    if is_safe {
+        // Update DB
+        sqlx::query!(
+            "UPDATE files SET is_scanned = true WHERE id = $1",
+            job.file_id
+        )
+        .execute(&amp;**db)
+        .await
+        .map_err(|e| JobError::Failed(e.into()))?;
+
+        // Notify via Redis Pub/Sub (for WebSocket)
+        publish_event(&amp;job.file_id, "file_scanned").await?;
+    } else {
+        // Quarantine / Delete
+    }
+
+    Ok(())
+}</code></pre>
+
+        <h2 id="real-time-updates-via-websocket">Real-Time Updates via WebSocket</h2>
+
+        <p>When the worker finishes scanning, the frontend should update instantly. We reuse the architecture from Chapter 13.</p>
+
+        <h3 id="the-project-channel">The Project Channel</h3>
+
+        <p>Every project will have a Redis channel: <code>project:{id}</code>. When a task is updated or a file scanned, we publish an event to this channel.</p>
+
+        <p>The WebSocket handler subscribes to this channel.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// crates/api/src/routes/ws.rs
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    auth: AuthUser,  // Only authed users can connect
+    Path(project_id): Path&lt;Uuid&gt;,
+    State(state): State&lt;AppState&gt;,
+) -&gt; impl IntoResponse {
+    // Check if user is member of project
+    if !state.projects.is_member(project_id, auth.user_id).await.unwrap() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    ws.on_upgrade(move |socket| handle_project_socket(socket, state, project_id))
+}
+
+async fn handle_project_socket(
+    mut socket: WebSocket,
+    state: AppState,
+    project_id: Uuid
+) {
+    // Subscribe to internal broadcast for this project
+    let mut rx = state.broker.subscribe(project_id);
+
+    while let Ok(msg) = rx.recv().await {
+        let json = serde_json::to_string(&amp;msg).unwrap();
+        if socket.send(Message::Text(json)).await.is_err() {
+            break;
+        }
+    }
+}</code></pre>
+
+        <h2 id="testing-observability-and-documentation">Testing, Observability, and Documentation</h2>
+
+        <h3 id="integration-tests">Integration Tests</h3>
+
+        <p>We write a test that spins up the API, creates a user, creates a project, and verifies it exists.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// crates/api/tests/api_test.rs
+
+#[tokio::test]
+async fn test_create_project() {
+    let (app, db) = spawn_app().await;  // Helper to start app with test DB
+    let client = reqwest::Client::new();
+
+    // 1. Login
+    let token = login(&amp;client, &amp;app.address).await;
+
+    // 2. Create Project
+    let response = client.post(format!("{}/api/projects", app.address))
+        .header("Authorization", format!("Bearer {}", token))
+        .json(&amp;json!({ "title": "Test Project" }))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), 200);
+
+    // 3. Verify in DB
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+        .fetch_one(&amp;db)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}</code></pre>
+
+        <h3 id="openapi-documentation">OpenAPI Documentation</h3>
+
+        <p>We use <code>aide</code> or <code>utoipa</code> to generate OpenAPI specs from our Rust structs.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use utoipa::ToSchema;
+
+#[derive(Deserialize, ToSchema)]
+struct CreateProjectRequest {
+    /// The name of the project
+    #[schema(example = "My Awesome Project")]
+    title: String,
+}</code></pre>
+
+        <p>Adding the <code>ToSchema</code> derive allows us to auto-generate a <code>swagger-ui</code> endpoint, making our API discoverable for frontend developers.</p>
+
+        <h2 id="running-the-stack">Running the Stack</h2>
+
+        <p>To run the full system, we need a <code>docker-compose.yml</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>version: '3'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: taskflow
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://postgres:password@postgres:5432/taskflow
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    depends_on:
+      - postgres
+      - redis</code></pre>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>We have built Taskflow.</p>
+
+        <ol>
+            <li>Architecture: A monolithic repo (workspace) containing microservices-ready components (api, worker).</li>
+            <li>Data: A rigorous SQL schema managed by migrations.</li>
+            <li>Security: Industry-standard JWT auth and Argon2 hashing.</li>
+            <li>Async: Heavy tasks offloaded to Redis queues.</li>
+            <li>Real-Time: Updates pushed to clients via WebSockets.</li>
+        </ol>
+
+        <p>This is a professional architecture. It scales. It is testable. It is type-safe.</p>
+
+        <p>This concludes Part III. You now know how to build the backend of a modern web application.</p>
+
+        <p>In Part IV, we will focus on Quality, Performance, and Production Readiness. We will learn how to write advanced tests, profile our code to find bottlenecks, and optimize our Docker images for deployment. It starts in Chapter 15 with Testing Rust Applications.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="13.background-jobs-queues-and-event-driven-architecture.html">&larr; Chapter 13</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="IV.quality-performance-and-production-readiness.html">Part IV &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

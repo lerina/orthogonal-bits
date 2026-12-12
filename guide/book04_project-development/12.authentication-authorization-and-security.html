@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 12: Authentication, Authorization, and Security — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="11.database-integration-with-sqlx.html">&larr; Chapter 11</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="13.background-jobs-queues-and-event-driven-architecture.html">Chapter 13 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 12: Authentication, Authorization, and Security</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#password-hashing-with-argon2">Password Hashing with argon2</a></li>
+                <li>
+                    <a href="#json-web-tokens-with-jsonwebtoken">JSON Web Tokens with jsonwebtoken</a>
+                    <ul>
+                        <li><a href="#defining-claims">Defining Claims</a></li>
+                        <li><a href="#issuing-tokens">Issuing Tokens</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#authentication-middleware-in-axum">Authentication Middleware in Axum</a>
+                    <ul>
+                        <li><a href="#the-authuser-extractor">The AuthUser Extractor</a></li>
+                        <li><a href="#protecting-routes">Protecting Routes</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#role-based-access-control-rbac">Role-Based Access Control (RBAC)</a>
+                    <ul>
+                        <li><a href="#defining-roles">Defining Roles</a></li>
+                        <li><a href="#implementing-role-guards">Implementing Role Guards</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#defensive-security-practices">Defensive Security Practices</a>
+                    <ul>
+                        <li><a href="#rate-limiting">Rate Limiting</a></li>
+                        <li><a href="#timing-attack-prevention">Timing Attack Prevention</a></li>
+                        <li><a href="#http-security-headers">HTTP Security Headers</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In the previous chapters, we built a web server that can process requests and store data in a database. However, currently, our API is wide open. Anyone can create users, delete projects, and view data. For a production application, this is unacceptable.</p>
+
+        <p>Security is not a feature you add at the end; it is a fundamental architectural constraint. Every endpoint must answer two questions:</p>
+
+        <ol>
+            <li>Authentication: Who are you?</li>
+            <li>Authorization: Are you allowed to do this?</li>
+        </ol>
+
+        <p>In this chapter, we will implement a robust security layer for Taskflow. We will learn how to hash passwords securely using Argon2, how to issue and verify JSON Web Tokens (JWTs) for stateless authentication, and how to implement Role-Based Access Control (RBAC) to ensure that only administrators can perform sensitive actions. We will also cover defensive coding practices to protect against common web vulnerabilities.</p>
+
+        <h2 id="password-hashing-with-argon2">Password Hashing with argon2</h2>
+
+        <p>Storing passwords in plain text is a critical mistake in software engineering. If your database is compromised, attackers instantly gain access to every user account.</p>
+
+        <p>Historically, algorithms like MD5, SHA1, and even SHA256 were used. These are fast hashing algorithms designed for file integrity, not passwords. Their speed makes them vulnerable to brute-force attacks using GPUs.</p>
+
+        <p>The industry standard today is Argon2, the winner of the Password Hashing Competition. It is designed to be memory-hard, making it resistant to GPU and ASIC attacks.</p>
+
+        <h3>Implementing Password Hashing</h3>
+
+        <p>Let's add the <code>argon2</code> crate to our dependencies. We also need <code>rand</code> for salt generation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+argon2 = { version = "0.5", features = ["std"] }
+rand = { version = "0.8", features = ["std_rng"] }
+base64 = "0.21"</code></pre>
+
+        <p>We will create a helper module <code>src/auth/password.rs</code> to handle hashing and verification.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use argon2::{
+    password_hash::{
+        rand_core::OsRng,
+        PasswordHash, PasswordHasher, PasswordVerifier, SaltString
+    },
+    Argon2
+};
+use crate::error::AppError;
+
+pub fn hash_password(password: &amp;str) -&gt; Result&lt;String, AppError&gt; {
+    let salt = SaltString::generate(&amp;mut OsRng);
+
+    // Argon2 with default params (Argon2id)
+    let argon2 = Argon2::default();
+
+    // Hash password to PHC string ($argon2id$v=19$...)
+    let password_hash = argon2.hash_password(password.as_bytes(), &amp;salt)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
+    Ok(password_hash.to_string())
+}
+
+pub fn verify_password(password: &amp;str, password_hash: &amp;str) -&gt; Result&lt;bool, AppError&gt; {
+    let parsed_hash = PasswordHash::new(password_hash)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
+    let argon2 = Argon2::default();
+
+    Ok(argon2.verify_password(password.as_bytes(), &amp;parsed_hash).is_ok())
+}</code></pre>
+
+        <p>When a user signs up, we call <code>hash_password</code> and store the result in the database. The result string includes the algorithm version, parameters, salt, and the hash itself, so we don't need to store the salt separately.</p>
+
+        <h2 id="json-web-tokens-with-jsonwebtoken">JSON Web Tokens with jsonwebtoken</h2>
+
+        <p>Once a user logs in, we need a way to identify them on subsequent requests without asking for their password every time.</p>
+
+        <p>We will use JSON Web Tokens (JWTs). A JWT is a signed JSON object that contains claims about the user (e.g., user ID, role, expiration time). Because it is signed by the server, the client cannot tamper with it. Because it is stateless, the server does not need to query a session table for every request.</p>
+
+        <p>Add the <code>jsonwebtoken</code> crate:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+jsonwebtoken = "9.2"</code></pre>
+
+        <h3 id="defining-claims">Defining Claims</h3>
+
+        <p>We define a struct to represent the data inside the token.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Claims {
+    pub sub: String,  // Subject (User ID)
+    pub role: String, // Role (admin, user)
+    pub exp: usize,   // Expiration time (Unix timestamp)
+    pub iat: usize,   // Issued at
+}</code></pre>
+
+        <h3 id="issuing-tokens">Issuing Tokens</h3>
+
+        <p>We need a secret key to sign the tokens. This key must be kept secret (loaded from environment variables via <code>secrecy</code>).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use jsonwebtoken::{encode, Header, EncodingKey};
+use chrono::{Utc, Duration};
+use crate::config::Settings; // Assuming configuration access
+
+pub fn create_token(
+    user_id: &amp;str,
+    role: &amp;str,
+    secret: &amp;[u8]
+) -&gt; Result&lt;String, AppError&gt; {
+    let expiration = Utc::now()
+        .checked_add_signed(Duration::minutes(60))
+        .expect("valid timestamp")
+        .timestamp();
+
+    let claims = Claims {
+        sub: user_id.to_owned(),
+        role: role.to_owned(),
+        exp: expiration as usize,
+        iat: Utc::now().timestamp() as usize,
+    };
+
+    let token = encode(
+        &amp;Header::default(),
+        &amp;claims,
+        &amp;EncodingKey::from_secret(secret),
+    ).map_err(|e| anyhow::anyhow!(e))?;
+
+    Ok(token)
+}</code></pre>
+
+        <h2 id="authentication-middleware-in-axum">Authentication Middleware in Axum</h2>
+
+        <p>Now we need to protect our routes. We want to inspect the <code>Authorization</code> header (<code>Bearer &lt;token&gt;</code>), verify the JWT, and if valid, inject the user's identity into the request.</p>
+
+        <p>We will implement this as a custom Axum extractor rather than raw middleware. Extractors are more idiomatic for accessing request data.</p>
+
+        <h3 id="the-authuser-extractor">The AuthUser Extractor</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::{
+    extract::FromRequestParts,
+    http::request::Parts,
+    http::header::AUTHORIZATION,
+};
+use jsonwebtoken::{decode, DecodingKey, Validation};
+use crate::state::AppState;
+use crate::error::AppError;
+
+pub struct AuthUser {
+    pub user_id: uuid::Uuid,
+    pub role: String,
+}
+
+impl FromRequestParts&lt;AppState&gt; for AuthUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &amp;mut Parts,
+        state: &amp;AppState
+    ) -&gt; Result&lt;Self, Self::Rejection&gt; {
+        // 1. Get the header
+        let auth_header = parts.headers.get(AUTHORIZATION)
+            .ok_or(AppError::AuthError("Missing Authorization header".into()))?;
+
+        // 2. Parse "Bearer &lt;token&gt;"
+        let token = auth_header.to_str()
+            .map_err(|_| AppError::AuthError("Invalid header format".into()))?
+            .strip_prefix("Bearer ")
+            .ok_or(AppError::AuthError("Missing Bearer prefix".into()))?;
+
+        // 3. Verify Token
+        // In a real app, load the decoding key from state configuration
+        let secret = state.config.auth.secret.expose_secret();
+
+        let token_data = decode::&lt;Claims&gt;(
+            token,
+            &amp;DecodingKey::from_secret(secret.as_bytes()),
+            &amp;Validation::default(),
+        ).map_err(|_| AppError::AuthError("Invalid token".into()))?;
+
+        // 4. Return the extractor
+        let user_id = uuid::Uuid::parse_str(&amp;token_data.claims.sub)
+            .map_err(|_| AppError::AuthError("Invalid user ID in token".into()))?;
+
+        Ok(AuthUser {
+            user_id,
+            role: token_data.claims.role,
+        })
+    }
+}</code></pre>
+
+        <h3 id="protecting-routes">Protecting Routes</h3>
+
+        <p>Now, simply adding <code>AuthUser</code> to a handler's arguments makes it protected.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn get_me(user: AuthUser) -&gt; Json&lt;UserResponse&gt; {
+    // If we are here, the token was valid.
+    // user.user_id is available.
+    Json(UserResponse { id: user.user_id, ... })
+}</code></pre>
+
+        <p>If a request arrives without a valid token, the <code>from_request_parts</code> method returns <code>Err</code>, and Axum automatically converts that <code>AppError</code> into a 401 Unauthorized response (assuming you defined <code>AppError::AuthError</code> to map to 401).</p>
+
+        <h2 id="role-based-access-control-rbac">Role-Based Access Control (RBAC)</h2>
+
+        <p>Authentication says "I know who you are." Authorization says "I know what you are allowed to do."</p>
+
+        <p>We can implement a simple RBAC system using Rust enums and middleware.</p>
+
+        <h3 id="defining-roles">Defining Roles</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(Debug, PartialEq, Eq)]
+pub enum Role {
+    User,
+    Admin,
+}
+
+impl From&lt;&amp;str&gt; for Role {
+    fn from(s: &amp;str) -&gt; Self {
+        match s {
+            "admin" =&gt; Role::Admin,
+            _ =&gt; Role::User,
+        }
+    }
+}</code></pre>
+
+        <h3 id="implementing-role-guards">Implementing Role Guards</h3>
+
+        <p>We don't want to check if <code>user.role == "admin"</code> in every handler. We can create a wrapper struct or a macro, but an explicit check in a function called by the handler is often cleanest for simple apps.</p>
+
+        <p>Better yet, we can verify permissions inside the handler logic for resource-specific checks (e.g., "Can user X edit Project Y?").</p>
+
+        <p>For global checks (e.g., "Only admins can delete users"), we can enforce this in the handler:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn delete_user(
+    auth: AuthUser,
+    Path(target_id): Path&lt;Uuid&gt;
+) -&gt; Result&lt;(), AppError&gt; {
+    if auth.role != "admin" {
+        return Err(AppError::Forbidden("Admins only".into()));
+    }
+    // ... delete logic
+}</code></pre>
+
+        <p>For more complex scenarios, you might implement a <code>Permissions</code> trait and check capabilities rather than raw roles.</p>
+
+        <h2 id="defensive-security-practices">Defensive Security Practices</h2>
+
+        <p>Beyond auth, we must defend against attacks.</p>
+
+        <h3 id="rate-limiting">Rate Limiting</h3>
+
+        <p>Attackers can overwhelm your login endpoint or scrape your data. Use <code>tower_governor</code> to implement rate limiting.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+
+let governor_conf = GovernorConfigBuilder::default()
+    .per_second(2)
+    .burst_size(5)
+    .finish()
+    .unwrap();
+
+let app = Router::new()
+    // ... routes
+    .layer(GovernorLayer::new(governor_conf));</code></pre>
+
+        <h3 id="timing-attack-prevention">Timing Attack Prevention</h3>
+
+        <p>When verifying passwords or signatures, comparing strings usually stops at the first mismatching character. This allows attackers to guess secrets by measuring how long the comparison takes.</p>
+
+        <p><code>argon2</code> handles password verification safely. For other secrets (like API keys), use <code>subtle::ConstantTimeEq</code>.</p>
+
+        <h3 id="http-security-headers">HTTP Security Headers</h3>
+
+        <p>Use middleware to set security headers like <code>Strict-Transport-Security</code> (HSTS), <code>X-Frame-Options</code>, and <code>Content-Security-Policy</code>. <code>tower_http::SetResponseHeaderLayer</code> handles this.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Never Roll Your Own Crypto: Use <code>argon2</code> for passwords and <code>jsonwebtoken</code> for tokens.</li>
+            <li>Stateless Auth: JWTs allow your API to scale without session DB lookups, but make revocation harder. Keep expiration times short.</li>
+            <li>Extractors for Auth: Use Axum extractors (<code>FromRequestParts</code>) to centralize authentication logic. If the extractor fails, the handler never runs.</li>
+            <li>Least Privilege: Default to denying access. Explicitly grant permissions via RBAC checks.</li>
+            <li>Defense in Depth: Rate limit your API and use constant-time comparisons for secrets.</li>
+        </ol>
+
+        <p>We have secured the front door. Now users can log in safely. But what about tasks that take too long for an HTTP request? Sending emails, processing video, or generating PDF reports should not block the web server.</p>
+
+        <p>In the next chapter, we will introduce Background Jobs, Queues, and Event-Driven Architecture. We will learn how to offload heavy work to async workers using Redis.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="11.database-integration-with-sqlx.html">&larr; Chapter 11</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="13.background-jobs-queues-and-event-driven-architecture.html">Chapter 13 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

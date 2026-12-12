@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 9: Capstone Project I &ndash; Production-Grade CLI Application Development — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="08.introduction-to-async-rust.html">&larr; Chapter 8</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="III.rest-apis-databases-and-web-services.html">Part III &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 9: Capstone Project I &ndash; Production-Grade CLI Application Development</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#project-architecture-and-workspace-layout">Project Architecture and Workspace Layout</a>
+                    <ul>
+                        <li><a href="#the-workspace-manifest">The Workspace Manifest</a></li>
+                        <li><a href="#the-crates">The Crates</a></li>
+                    </ul>
+                </li>
+                <li><a href="#defining-the-cli-interface">Defining the CLI Interface</a></li>
+                <li>
+                    <a href="#the-transformation-engine">The Transformation Engine</a>
+                    <ul>
+                        <li><a href="#implementing-a-transformer">Implementing a Transformer</a></li>
+                    </ul>
+                </li>
+                <li><a href="#the-async-enrichment-challenge">The Async Enrichment Challenge</a></li>
+                <li><a href="#parallel-processing-and-progress-reporting">Parallel Processing and Progress Reporting</a></li>
+                <li><a href="#async-enrichment-lookups">Async Enrichment Lookups</a></li>
+                <li><a href="#end-to-end-test-suite">End-to-End Test Suite</a></li>
+                <li>
+                    <a href="#packaging-and-distribution">Packaging and Distribution</a>
+                    <ul>
+                        <li><a href="#cross-compilation-with-cross">Cross-Compilation with cross</a></li>
+                        <li><a href="#binary-optimization">Binary Optimization</a></li>
+                        <li><a href="#shell-completions">Shell Completions</a></li>
+                    </ul>
+                </li>
+                <li><a href="#summary">Summary</a></li>
+            </ul>
+        </nav>
+
+        <p>We have spent the first eight chapters of this book building a toolbox. We have learned how to structure workspaces, handle errors idiomatically, instrument code for observability, manage configuration, parse arguments, process files, parallelize work, and execute asynchronous tasks.</p>
+
+        <p>Now, we will combine every single one of these concepts into a cohesive, production-ready artifact.</p>
+
+        <p>We will build Dataforge.</p>
+
+        <p>Dataforge is a high-performance data transformation utility. It is designed to ingest data from various sources (files, HTTP endpoints), apply a series of transformations (filtering, mapping, enrichment), and export the results to a target format. It is the kind of tool you might build to process server logs, migrate a legacy database, or prepare a dataset for machine learning.</p>
+
+        <p>This project is not a toy. It will feature:</p>
+
+        <ul>
+            <li>A Workspace Architecture: Separating the CLI, the core engine, and the plugins.</li>
+            <li>Parallel Execution: Using <code>rayon</code> to process thousands of files simultaneously.</li>
+            <li>Async Enrichment: Using <code>tokio</code> to perform non-blocking HTTP lookups during processing.</li>
+            <li>Robust Error Handling: A pipeline that accumulates errors without crashing the entire job.</li>
+            <li>Observability: Structured logging and progress bars.</li>
+        </ul>
+
+        <h2 id="project-architecture-and-workspace-layout">Project Architecture and Workspace Layout</h2>
+
+        <p>We will use the workspace topology we defined in Chapter 1. This ensures that our core logic is reusable and testable, independent of the command-line interface.</p>
+
+        <p>Create a new directory named <code>dataforge</code> and initialize the workspace:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>mkdir dataforge
+cd dataforge
+touch Cargo.toml
+mkdir -p crates/core/src
+mkdir -p crates/cli/src
+mkdir -p crates/formats/src</code></pre>
+
+        <h3 id="the-workspace-manifest">The Workspace Manifest</h3>
+
+        <p>In the root <code>Cargo.toml</code>, we define the workspace members and shared dependencies.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># Cargo.toml
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/cli",
+    "crates/formats",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2026"
+authors = ["Your Name &lt;you@example.com&gt;"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+thiserror = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+rayon = "1.8"
+clap = { version = "4.4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+indicatif = "0.17"
+reqwest = { version = "0.11", features = ["json"] }
+csv = "1.3"</code></pre>
+
+        <h3 id="the-crates">The Crates</h3>
+
+        <ol>
+            <li>dataforge-core: The transformation engine. It defines the <code>Pipeline</code>, <code>Transformer</code> traits, and the execution logic. It depends on <code>tokio</code> and <code>rayon</code>.</li>
+            <li>dataforge-formats: Handles parsing and serialization of CSV, JSON, and NDJSON. It depends on <code>serde</code>.</li>
+            <li>dataforge-cli: The binary entry point. It handles <code>clap</code> parsing, <code>tracing</code> setup, and <code>indicatif</code> progress bars. It depends on <code>core</code> and <code>formats</code>.</li>
+        </ol>
+
+        <h2 id="defining-the-cli-interface">Defining the CLI Interface</h2>
+
+        <p>We start from the outside in. How will the user interact with Dataforge?</p>
+
+        <p>We want a syntax that feels like a standard Unix tool:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>dataforge process --input ./data --output ./results --format json --workers 8</code></pre>
+
+        <p>In <code>crates/cli/Cargo.toml</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[package]
+name = "dataforge-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+clap.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+dataforge-core = { path = "../core" }</code></pre>
+
+        <p>In <code>crates/cli/src/main.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use clap::Parser;
+use std::path::PathBuf;
+
+#[derive(Parser, Debug)]
+#[command(author, version, about, long_about = None)]
+struct Cli {
+    /// Input directory or file
+    #[arg(short, long)]
+    input: PathBuf,
+
+    /// Output directory
+    #[arg(short, long)]
+    output: PathBuf,
+
+    /// Output format
+    #[arg(short, long, value_enum, default_value_t = OutputFormat::Json)]
+    format: OutputFormat,
+
+    /// Number of worker threads
+    #[arg(short, long, default_value_t = 4)]
+    workers: usize,
+}
+
+#[derive(clap::ValueEnum, Clone, Debug)]
+enum OutputFormat {
+    Json,
+    Csv,
+}
+
+fn main() -&gt; anyhow::Result&lt;()&gt; {
+    let cli = Cli::parse();
+
+    // Initialize logging
+    tracing_subscriber::fmt::init();
+
+    tracing::info!("Starting Dataforge processing with {} workers", cli.workers);
+
+    // TODO: Hand over to core engine
+    Ok(())
+}</code></pre>
+
+        <p>This gives us a runnable binary immediately. You can run <code>cargo run -p dataforge-cli -- --help</code> to verify.</p>
+
+        <h2 id="the-transformation-engine">The Transformation Engine</h2>
+
+        <p>Now we move to <code>crates/core</code>. This is where the heavy lifting happens. We need a flexible way to define a "Transformation." A transformation takes a record and returns a modified record (or <code>None</code> if it is filtered out).</p>
+
+        <p>To keep things generic, let us say our internal data representation is <code>serde_json::Value</code>. This allows us to process arbitrary JSON data without defining strict structs for every possible input schema.</p>
+
+        <p>In <code>crates/core/src/lib.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde_json::Value;
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+pub enum PipelineError {
+    #[error("Transformation failed: {0}")]
+    TransformError(String),
+    #[error("I/O failed")]
+    IoError(#[from] std::io::Error),
+}
+
+/// A trait for any component that modifies data
+pub trait Transformer: Send + Sync {
+    fn name(&amp;self) -&gt; &amp;str;
+    fn transform(&amp;self, record: Value) -&gt; Result&lt;Option&lt;Value&gt;, PipelineError&gt;;
+}</code></pre>
+
+        <p>We require <code>Send + Sync</code> because these transformers will be shared across <code>rayon</code> threads.</p>
+
+        <h3 id="implementing-a-transformer">Implementing a Transformer</h3>
+
+        <p>Let us implement a simple filter that drops records where the <code>status</code> field is <code>"inactive"</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct ActiveFilter;
+
+impl Transformer for ActiveFilter {
+    fn name(&amp;self) -&gt; &amp;str {
+        "ActiveFilter"
+    }
+
+    fn transform(&amp;self, record: Value) -&gt; Result&lt;Option&lt;Value&gt;, PipelineError&gt; {
+        if let Some(status) = record.get("status").and_then(|v| v.as_str()) {
+            if status == "inactive" {
+                return Ok(None); // Drop record
+            }
+        }
+        Ok(Some(record))
+    }
+}</code></pre>
+
+        <h2 id="the-async-enrichment-challenge">The Async Enrichment Challenge</h2>
+
+        <p>What if a transformer needs to do I/O? For example, looking up a user's geolocation from an IP address via an HTTP API.</p>
+
+        <p>We cannot easily mix <code>rayon</code> (blocking parallelism) with <code>reqwest</code> (async I/O). If we block a <code>rayon</code> thread waiting for HTTP, we kill our throughput.</p>
+
+        <p>To solve this, we will use a hybrid architecture. The <code>rayon</code> pipeline will process CPU-bound tasks. When it encounters an async task, it will spawn a future onto a <code>tokio</code> runtime handle.</p>
+
+        <p>We need to update our <code>Transformer</code> trait to allow async execution. However, <code>async fn</code> in traits is complex (as discussed in Chapter 8). For this project, to keep the engine simple and fast, we will distinguish between <code>SyncTransformer</code> and <code>AsyncTransformer</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use async_trait::async_trait;
+
+#[async_trait]
+pub trait AsyncTransformer: Send + Sync {
+    async fn transform(&amp;self, record: Value) -&gt; Result&lt;Option&lt;Value&gt;, PipelineError&gt;;
+}</code></pre>
+
+        <h2 id="parallel-processing-and-progress-reporting">Parallel Processing and Progress Reporting</h2>
+
+        <p>We will use <code>rayon</code> to iterate over input files in parallel. The pipeline execution flow will be:</p>
+
+        <ol>
+            <li>Scan: Walk the input directory to find files.</li>
+            <li>Load: Read files into memory (or stream them).</li>
+            <li>Process: Apply transformers in parallel.</li>
+            <li>Save: Write results to the output directory.</li>
+        </ol>
+
+        <p>In <code>crates/core/src/engine.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use crate::{Transformer, PipelineError};
+use rayon::prelude::*;
+use serde_json::Value;
+use std::path::Path;
+use std::fs::File;
+use std::io::BufReader;
+use indicatif::ProgressBar;
+
+pub struct Engine {
+    transformers: Vec&lt;Box&lt;dyn Transformer&gt;&gt;,
+}
+
+impl Engine {
+    pub fn new() -&gt; Self {
+        Self { transformers: vec![] }
+    }
+
+    pub fn add_transformer(&amp;mut self, t: Box&lt;dyn Transformer&gt;) {
+        self.transformers.push(t);
+    }
+
+    pub fn run(&amp;self, input_files: Vec&lt;std::path::PathBuf&gt;, output_dir: &amp;Path) -&gt; anyhow::Result&lt;()&gt; {
+        // Setup progress bar
+        let pb = ProgressBar::new(input_files.len() as u64);
+
+        // Rayon parallel iterator
+        input_files.par_iter().for_each(|file_path| {
+            if let Err(e) = self.process_file(file_path, output_dir) {
+                tracing::error!("Failed to process {:?}: {}", file_path, e);
+            }
+            pb.inc(1);
+        });
+
+        pb.finish_with_message("Done!");
+        Ok(())
+    }
+
+    fn process_file(&amp;self, input: &amp;Path, output_dir: &amp;Path) -&gt; Result&lt;(), PipelineError&gt; {
+        let file = File::open(input)?;
+        let reader = BufReader::new(file);
+
+        // Assuming NDJSON input for streaming
+        let records: Vec&lt;serde_json::Result&lt;Value&gt;&gt; = serde_json::Deserializer::from_reader(reader)
+            .into_iter::&lt;Value&gt;()
+            .collect();
+
+        // Process records
+        let mut results = Vec::new();
+        for record in records {
+            let mut current = record.map_err(|e| PipelineError::TransformError(e.to_string()))?;
+
+            let mut drop = false;
+            for t in &amp;self.transformers {
+                match t.transform(current.clone()) {
+                    Ok(Some(v)) =&gt; current = v,
+                    Ok(None) =&gt; {
+                        drop = true;
+                        break;
+                    }
+                    Err(e) =&gt; return Err(e),
+                }
+            }
+
+            if !drop {
+                results.push(current);
+            }
+        }
+
+        // Write output (Simplified for brevity)
+        // In production, we would stream this write too
+        let filename = input.file_name().unwrap();
+        let output_path = output_dir.join(filename);
+        let out_file = File::create(output_path)?;
+        serde_json::to_writer(out_file, &amp;results).map_err(|e| PipelineError::IoError(e.into()))?;
+
+        Ok(())
+    }
+}</code></pre>
+
+        <p>This architecture scales linearly with the number of CPU cores. Because <code>process_file</code> is the unit of parallelism, if we have 100 files and 8 cores, 8 files are processed at once.</p>
+
+        <h2 id="async-enrichment-lookups">Async Enrichment Lookups</h2>
+
+        <p>Now let us integrate the async part. Imagine we want to enrich the data by calling an external API. We cannot do this efficiently inside the <code>rayon</code> loop above because <code>reqwest</code> requires a Tokio runtime.</p>
+
+        <p>We will modify our architecture. Instead of purely using <code>rayon</code>, we will use <code>tokio</code> as the main driver and <code>rayon</code> (via <code>spawn_blocking</code>) for the CPU-heavy JSON parsing.</p>
+
+        <p>This is a Tokio-First architecture, which is generally preferred when I/O is mixed with CPU work.</p>
+
+        <p>In <code>crates/core/src/async_engine.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio::sync::mpsc;
+use tokio::task;
+
+pub async fn run_pipeline(
+    files: Vec&lt;std::path::PathBuf&gt;,
+    output_dir: std::path::PathBuf
+) -&gt; anyhow::Result&lt;()&gt; {
+    // Channel for files to process
+    let (tx, mut rx) = mpsc::channel(32);
+
+    // Spawn the file walker
+    tokio::spawn(async move {
+        for file in files {
+            if tx.send(file).await.is_err() { break; }
+        }
+    });
+
+    // Spawn worker tasks
+    let mut handles = vec![];
+    let num_workers = 8;
+
+    // We use a shared channel. Each worker grabs a file path, processes it, and repeats.
+    // However, MPSC is single consumer. To share work, we need a different pattern or
+    // simply spawn one task per file (if file count is reasonable) or use a semaphore.
+
+    // Better pattern for bounded parallelism in Tokio:
+    let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(num_workers));
+
+    while let Some(file) = rx.recv().await {
+        let permit = semaphore.clone().acquire_owned().await.unwrap();
+        let out = output_dir.clone();
+
+        handles.push(tokio::spawn(async move {
+            // Drop permit when this block finishes
+            let _permit = permit;
+
+            // 1. CPU: Read and Parse (Spawn blocking to avoid stalling runtime)
+            let records = task::spawn_blocking(move || {
+                // ... read file and parse JSON ...
+                vec![serde_json::json!({"ip": "1.1.1.1"})] // Dummy data
+            }).await.unwrap();
+
+            // 2. Async I/O: Enrich
+            let client = reqwest::Client::new();
+            let mut enriched = vec![];
+
+            for mut r in records {
+                if let Some(ip) = r.get("ip").and_then(|v| v.as_str()) {
+                    // Perform HTTP request
+                    // In reality, you'd want to batch these or limit concurrency per file
+                    let geo = client.get(format!("https://api.example.com/{}", ip))
+                        .send().await
+                        .unwrap()
+                        .json::&lt;Value&gt;().await
+                        .unwrap();
+                    r["geo"] = geo;
+                }
+                enriched.push(r);
+            }
+
+            // 3. CPU: Write to disk
+            task::spawn_blocking(move || {
+                // ... write enriched data to `out` ...
+            }).await.unwrap();
+        }));
+    }
+
+    // Await all tasks
+    for h in handles { h.await?; }
+
+    Ok(())
+}</code></pre>
+
+        <p>This hybrid approach leverages Tokio for the orchestration and network I/O, while offloading the heavy JSON serialization/deserialization to the thread pool designed for blocking operations. This ensures the event loop remains responsive.</p>
+
+        <h2 id="end-to-end-test-suite">End-to-End Test Suite</h2>
+
+        <p>A complex pipeline requires rigorous testing. We need to verify that transformers work, that the pipeline handles bad files gracefully, and that the CLI arguments are parsed correctly.</p>
+
+        <p>In <code>crates/core/tests/integration_test.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use dataforge_core::{Engine, Transformer};
+use serde_json::json;
+use std::fs::File;
+use std::io::Write;
+use tempfile::tempdir;
+
+#[test]
+fn test_pipeline_end_to_end() {
+    // 1. Setup Environment
+    let dir = tempdir().unwrap();
+    let input_path = dir.path().join("input.json");
+    let output_dir = dir.path().join("output");
+    std::fs::create_dir(&amp;output_dir).unwrap();
+
+    // 2. Create Input Data
+    let mut f = File::create(&amp;input_path).unwrap();
+    writeln!(f, r#"{{"id": 1, "status": "active"}}"#).unwrap();
+    writeln!(f, r#"{{"id": 2, "status": "inactive"}}"#).unwrap();
+
+    // 3. Configure Engine with a Filter
+    let mut engine = Engine::new();
+    // (Assuming ActiveFilter is available)
+    // engine.add_transformer(Box::new(ActiveFilter));
+
+    // 4. Run
+    engine.run(vec![input_path], &amp;output_dir).unwrap();
+
+    // 5. Verify Output
+    let output_file = output_dir.join("input.json");
+    let content = std::fs::read_to_string(output_file).unwrap();
+
+    // Should contain ID 1 but not ID 2
+    assert!(content.contains(r#""id":1"#));
+    assert!(!content.contains(r#""id":2"#));
+}</code></pre>
+
+        <p>We use <code>tempfile</code> to ensure our tests are hermetic and clean up after themselves. We verify the behavior by inspecting the side effects (files on disk), which gives us high confidence that the code works in the real world.</p>
+
+        <h2 id="packaging-and-distribution">Packaging and Distribution</h2>
+
+        <p>Finally, we need to ship this tool.</p>
+
+        <h3 id="cross-compilation-with-cross">Cross-Compilation with cross</h3>
+
+        <p>We want to provide binaries for Linux, macOS, and Windows. Setting up toolchains for all of these on one machine is painful. We use <code>cross</code>, a drop-in replacement for <code>cargo</code> that runs builds inside Docker containers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cross
+cross build --target x86_64-unknown-linux-gnu --release
+cross build --target x86_64-pc-windows-gnu --release</code></pre>
+
+        <h3 id="binary-optimization">Binary Optimization</h3>
+
+        <p>By default, Rust binaries include debug symbols. For release, we want them small.</p>
+
+        <p>Update <code>Cargo.toml</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[profile.release]
+strip = true      # Automatically strip symbols from the binary
+lto = true        # Link Time Optimization
+codegen-units = 1 # Maximum optimization, slower build</code></pre>
+
+        <p>Running <code>cargo build --release</code> now produces a lean, highly optimized binary ready for distribution.</p>
+
+        <h3 id="shell-completions">Shell Completions</h3>
+
+        <p>As discussed in Chapter 5, we add a <code>build.rs</code> to <code>dataforge-cli</code> to generate shell completions.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// crates/cli/build.rs
+use clap::CommandFactory;
+use clap_complete::{generate_to, shells};
+// ... (Include Cli struct) ...
+
+fn main() {
+    let out = std::env::var("OUT_DIR").unwrap();
+    let mut cmd = Cli::command();
+    generate_to(shells::Bash, &amp;mut cmd, "dataforge", &amp;out).unwrap();
+    // ...
+}</code></pre>
+
+        <p>When users install our package (e.g., via a <code>.deb</code> or <code>.rpm</code>), these completion files are placed in <code>/usr/share/bash-completion/completions</code>, providing an immediate professional feel.</p>
+
+        <h2 id="summary">Summary</h2>
+
+        <p>We have built Dataforge, a multi-threaded, async-capable data processing engine.</p>
+
+        <ol>
+            <li>Architecture: We used a workspace to separate concerns.</li>
+            <li>Concurrency: We used a hybrid Tokio/Rayon model to handle both I/O and CPU efficiently.</li>
+            <li>Observability: We integrated <code>tracing</code> and progress bars.</li>
+            <li>Distribution: We optimized the binary and generated shell artifacts.</li>
+        </ol>
+
+        <p>This concludes Part II. You now possess the skills to build high-performance system utilities in Rust.</p>
+
+        <p>In Part III, we leave the command line and enter the world of long-running services. We will build APIs, connect to databases, and handle authentication. It starts in Chapter 10 with Building REST APIs with Axum.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="08.introduction-to-async-rust.html">&larr; Chapter 8</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="III.rest-apis-databases-and-web-services.html">Part III &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

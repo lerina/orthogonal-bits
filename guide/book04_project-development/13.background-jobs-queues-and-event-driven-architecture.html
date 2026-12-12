@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 13: Background Jobs, Queues, and Event-Driven Architecture — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="12.authentication-authorization-and-security.html">&larr; Chapter 12</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="14.capstone-project-ii-production-rest-api-development.html">Chapter 14 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 13: Background Jobs, Queues, and Event-Driven Architecture</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#why-background-processing">Why Background Processing?</a></li>
+                <li>
+                    <a href="#the-apalis-job-framework">The apalis Job Framework</a>
+                    <ul>
+                        <li><a href="#defining-job-types">Defining Job Types</a></li>
+                        <li><a href="#implementing-processors">Implementing Processors</a></li>
+                        <li><a href="#connecting-worker-pools">Connecting Worker Pools</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#job-reliability-and-retry-logic">Job Reliability and Retry Logic</a>
+                    <ul>
+                        <li><a href="#unprocessed-message-queues-umq">Unprocessed Message Queues (UMQ)</a></li>
+                        <li><a href="#idempotency">Idempotency</a></li>
+                    </ul>
+                </li>
+                <li><a href="#message-queues-with-redis-streams">Message Queues with Redis Streams</a></li>
+                <li>
+                    <a href="#websocket-support-for-real-time-updates">WebSocket Support for Real-Time Updates</a>
+                    <ul>
+                        <li><a href="#the-websocket-handler">The WebSocket Handler</a></li>
+                        <li><a href="#broadcast-channels">Broadcast Channels</a></li>
+                    </ul>
+                </li>
+                <li><a href="#scheduled-tasks">Scheduled Tasks</a></li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In a synchronous web request, the user waits while the server processes their input. For creating a user or fetching a record, this is acceptable because these operations take only milliseconds. But what happens if the user uploads a video that must be transcoded? Or if signing up triggers a welcome email, a CRM update, and an analytics event?</p>
+
+        <p>If you perform these actions inside the HTTP request handler, you degrade the user experience. The spinner spins, the browser hangs, and if the email server is slow, the user's request times out. Worse, if your server crashes during this long operation, the work is lost.</p>
+
+        <p>To build responsive, scalable systems, we must decouple the request (intent) from the fulfillment (execution). We do this by moving heavy lifting into background jobs.</p>
+
+        <p>In this chapter, we will evolve Taskflow into an event-driven system. We will integrate Redis streams for durable message queuing, use the <code>apalis</code> framework to define and process background jobs, and implement real-time updates via WebSockets so the frontend knows when the background work is done.</p>
+
+        <h2 id="why-background-processing">Why Background Processing?</h2>
+
+        <p>The primary rule of API design is: Return fast.</p>
+
+        <p>When an API endpoint receives a request, it should do the absolute minimum validation and persistence required to acknowledge the request, and then return a 202 Accepted or 201 Created. The heavy work happens asynchronously.</p>
+
+        <p>This architecture offers:</p>
+
+        <ol>
+            <li>Resilience: If the email provider is down, the job stays in the queue and retries later. The user never sees an error.</li>
+            <li>Scalability: You can scale your web servers (handling HTTP) independently from your worker servers (processing video).</li>
+            <li>Throttling: You can process millions of incoming webhooks but only process them at a rate your database can handle.</li>
+        </ol>
+
+        <h2 id="the-apalis-job-framework">The apalis Job Framework</h2>
+
+        <p>Rust has several background job libraries (like <code>faktory</code>, <code>lapin</code> for RabbitMQ, <code>sidekiq-rs</code>). For this book, we choose <code>apalis</code>. It is a modern, extensible framework built on <code>tower</code> (just like Axum), supports multiple backends (Redis, Postgres, SQLite), and uses <code>serde</code> for type-safe job definitions.</p>
+
+        <p>We will use Redis as our backend because it is fast and supports pub/sub features we need for real-time updates.</p>
+
+        <p>Add dependencies:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+apalis = { version = "0.4", features = ["redis"] }
+apalis-redis = "0.4"
+serde = { version = "1.0", features = ["derive"] }</code></pre>
+
+        <h3 id="defining-job-types">Defining Job Types</h3>
+
+        <p>A job is simply a struct that implements <code>serde::Serialize</code> and <code>serde::Deserialize</code>. It represents the arguments for the function that will eventually run.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SendEmailJob {
+    pub user_id: Uuid,
+    pub subject: String,
+    pub body: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ProcessUploadJob {
+    pub file_path: String,
+    pub project_id: Uuid,
+}</code></pre>
+
+        <h3 id="implementing-processors">Implementing Processors</h3>
+
+        <p>A processor is an async function that takes the job and executes the logic. It returns <code>Result&lt;(), E&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use apalis::prelude::*;
+use crate::services::EmailService; // Assume this exists
+
+async fn send_email(
+    job: Job&lt;SendEmailJob&gt;,
+    email_service: Data&lt;EmailService&gt;
+) -&gt; Result&lt;(), JobError&gt; {
+    let job_data = job.into_inner();
+
+    email_service.send(
+        job_data.user_id,
+        &amp;job_data.subject,
+        &amp;job_data.body
+    ).await.map_err(|e| JobError::Failed(e.into()))?;
+
+    Ok(())
+}</code></pre>
+
+        <p>The <code>Data&lt;T&gt;</code> extractor works exactly like Axum's <code>State&lt;T&gt;</code>. It injects dependencies into the worker.</p>
+
+        <h3 id="connecting-worker-pools">Connecting Worker Pools</h3>
+
+        <p>In <code>main.rs</code>, we need to spawn the worker alongside the web server.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use apalis::prelude::*;
+use apalis::redis::RedisStorage;
+
+#[tokio::main]
+async fn main() -&gt; anyhow::Result&lt;()&gt; {
+    // 1. Setup Redis Connection
+    let redis_url = std::env::var("REDIS_URL")?;
+    let storage = RedisStorage::new(redis_url).await?;
+
+    // 2. Setup Monitor (Worker Control)
+    let monitor = Monitor::new()
+        .register_with_count(2, move |worker| {
+            // Configure worker for SendEmailJob
+            worker
+                .with_storage(storage.clone())
+                .build_fn(send_email)
+                .data(email_service.clone())
+        });
+
+    // 3. Spawn Monitor in background
+    tokio::spawn(async move {
+        monitor.run().await.expect("Worker monitor failed");
+    });
+
+    // 4. Start Axum Server
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}</code></pre>
+
+        <p>Now, when our API receives a signup, it just pushes a <code>SendEmailJob</code> to Redis. The worker picks it up instantly.</p>
+
+        <h2 id="job-reliability-and-retry-logic">Job Reliability and Retry Logic</h2>
+
+        <p>Jobs fail. Third-party APIs time out. Databases lock.</p>
+
+        <p>By default, job systems retry failed jobs. However, infinite immediate retries are dangerous, as they can unintentionally overwhelm your own infrastructure, sometimes referred to as retry storms.</p>
+
+        <p>We need Exponential Backoff.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use apalis::layers::retry::RetryPolicy;
+
+let worker = WorkerBuilder::new("email-worker")
+    .layer(RetryLayer::new(RetryPolicy::retries(5))) // Retry 5 times
+    .with_storage(storage)
+    .build_fn(send_email);</code></pre>
+
+        <h3 id="unprocessed-message-queues-umq">Unprocessed Message Queues (UMQ)</h3>
+
+        <p>If a job fails 5 times, we should stop retrying. We move it to an "Unprocessed Message Queue" so a human developer can inspect why it failed (e.g., a bug in the code) and potentially replay it later. <code>apalis</code> handles this configuration via storage backends.</p>
+
+        <h3 id="idempotency">Idempotency</h3>
+
+        <p>Retries imply that a job might run more than once. If the job sends money, you don't want to send it twice.</p>
+
+        <p>Your job logic must be idempotent. This means running it multiple times has the same effect as running it once.</p>
+
+        <ul>
+            <li>Bad: <code>UPDATE users SET balance = balance - 10</code></li>
+            <li>Good: <code>UPDATE users SET balance = balance - 10 WHERE last_transaction_id != $1</code></li>
+        </ul>
+
+        <h2 id="message-queues-with-redis-streams">Message Queues with Redis Streams</h2>
+
+        <p>Sometimes we don't just want point-to-point jobs (1 job -&gt; 1 worker). We want Pub/Sub or Stream Processing. For example, "User Uploaded File" might trigger:</p>
+
+        <ol>
+            <li>Virus Scan Worker</li>
+            <li>Thumbnail Generator Worker</li>
+            <li>Audit Log Worker</li>
+        </ol>
+
+        <p>Redis Streams is a powerful data structure for this. It acts like a persistent, append-only log (similar to Apache Kafka, but lighter).</p>
+
+        <p>The <code>redis</code> crate allows low-level interaction, but for simple event broadcasting, we can use Redis Pub/Sub channels.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use redis::AsyncCommands;
+
+pub async fn publish_event(
+    client: &amp;mut redis::Client,
+    channel: &amp;str,
+    payload: &amp;impl Serialize
+) -&gt; anyhow::Result&lt;()&gt; {
+    let msg = serde_json::to_string(payload)?;
+    let mut conn = client.get_async_connection().await?;
+    conn.publish(channel, msg).await?;
+    Ok(())
+}</code></pre>
+
+        <h2 id="websocket-support-for-real-time-updates">WebSocket Support for Real-Time Updates</h2>
+
+        <p>When the background job finishes, how does the user know? Polling an endpoint (<code>GET /jobs/123</code>) every second is inefficient.</p>
+
+        <p>We use WebSockets to push updates to the client.</p>
+
+        <p>Axum has first-class WebSocket support via the <code>axum::extract::ws</code> module.</p>
+
+        <h3 id="the-websocket-handler">The WebSocket Handler</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use axum::{
+    extract::ws::{WebSocketUpgrade, WebSocket, Message},
+    extract::State,
+    response::IntoResponse,
+};
+use tokio::sync::broadcast;
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(state): State&lt;AppState&gt;,
+) -&gt; impl IntoResponse {
+    ws.on_upgrade(|socket| handle_socket(socket, state))
+}
+
+async fn handle_socket(mut socket: WebSocket, state: AppState) {
+    // Subscribe to the global broadcast channel
+    let mut rx = state.tx.subscribe();
+
+    while let Ok(msg) = rx.recv().await {
+        if socket.send(Message::Text(msg)).await.is_err() {
+            // Client disconnected
+            break;
+        }
+    }
+}</code></pre>
+
+        <h3 id="broadcast-channels">Broadcast Channels</h3>
+
+        <p>We need a way to bridge the gap between the Redis Worker and the Axum WebSocket handler. We can use <code>tokio::sync::broadcast</code>.</p>
+
+        <p>In <code>AppState</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct AppState {
+    // ... db, config
+    pub tx: broadcast::Sender&lt;String&gt;,
+}</code></pre>
+
+        <p>When a job finishes, the worker publishes to Redis. A separate specialized Tokio task subscribes to Redis Pub/Sub and forwards messages into the internal <code>broadcast::Sender</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Bridge Task
+tokio::spawn(async move {
+    let mut pubsub = redis_client.get_async_pubsub().await.unwrap();
+    pubsub.subscribe("job_updates").await.unwrap();
+    let mut stream = pubsub.on_message();
+
+    while let Some(msg) = stream.next().await {
+        let payload: String = msg.get_payload().unwrap();
+        // Forward to all connected WebSockets
+        let _ = internal_tx.send(payload);
+    }
+});</code></pre>
+
+        <p>Now, the loop is closed:</p>
+
+        <ol>
+            <li>User triggers action -&gt; API enqueues Job.</li>
+            <li>Worker processes Job -&gt; Publishes "Done" to Redis.</li>
+            <li>Bridge task sees "Done" -&gt; Forwards to internal broadcast.</li>
+            <li>WebSocket handlers see "Done" -&gt; Push to Browser.</li>
+        </ol>
+
+        <h2 id="scheduled-tasks">Scheduled Tasks</h2>
+
+        <p>Some jobs are time-based, not event-based. "Send weekly summary email on Monday at 9 AM."</p>
+
+        <p>We use <code>tokio-cron-scheduler</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+tokio-cron-scheduler = "0.15"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tokio_cron_scheduler::{Job, JobScheduler};
+
+let sched = JobScheduler::new().await?;
+
+// Run every minute
+sched.add(Job::new("0 * * * * *", |_uuid, _l| {
+    println!("Cron tick!");
+})?).await?;
+
+sched.start().await?;</code></pre>
+
+        <p>Integrating this with graceful shutdown is critical. When the app receives SIGTERM, the scheduler should stop accepting new triggers.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Async != Background: <code>async fn</code> is for non-blocking I/O. Background Jobs are for logic that outlives the HTTP request.</li>
+            <li>Durability: Use a persistent backend like Redis (or Postgres) for your job queue. In-memory channels (<code>mpsc</code>) are lost on restart.</li>
+            <li>Idempotency: Design workers assuming they might run the same job twice.</li>
+            <li>Real-Time Feedback: Use WebSockets + Pub/Sub to inform users about the state of long-running operations.</li>
+            <li>Observability: Trace context (Chapter 3) should propagate from the HTTP request into the Background Job so you can visualize the entire lifecycle in Jaeger.</li>
+        </ol>
+
+        <p>We have now built all the components of a modern backend: API, DB, Auth, and Workers.</p>
+
+        <p>In the next chapter, we will combine all of Part III into Taskflow, our second Capstone Project. We will define the full schema, implement complex business logic, and wire up the real-time notification system.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="12.authentication-authorization-and-security.html">&larr; Chapter 12</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="14.capstone-project-ii-production-rest-api-development.html">Chapter 14 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

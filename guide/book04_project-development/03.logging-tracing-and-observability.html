@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 3: Logging, Tracing, and Observability — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="02.idiomatic-error-handling.html">&larr; Chapter 2</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="04.configuration-management.html">Chapter 4 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 3: Logging, Tracing, and Observability</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#the-log-facade-vs-the-tracing-ecosystem">The log Facade vs. the tracing Ecosystem</a>
+                    <ul>
+                        <li><a href="#why-tracing-supersedes-log">Why Tracing Supersedes Log</a></li>
+                        <li><a href="#bridging-the-gap">Bridging the Gap</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#configuring-subscribers-with-tracing-subscriber">Configuring Subscribers with tracing-subscriber</a>
+                    <ul>
+                        <li><a href="#the-basic-fmt-layer">The Basic Fmt Layer</a></li>
+                        <li><a href="#filtering-with-envfilter">Filtering with EnvFilter</a></li>
+                        <li><a href="#structured-json-for-production">Structured JSON for Production</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#instrumentation-with-instrument-and-spans">Instrumentation with #[instrument] and Spans</a>
+                    <ul>
+                        <li><a href="#the-instrument-attribute">The #[instrument] Attribute</a></li>
+                        <li><a href="#customizing-instrumentation">Customizing Instrumentation</a></li>
+                        <li><a href="#the-and-syntax">The % and ? Syntax</a></li>
+                        <li><a href="#structured-events-and-fields">Structured Events and Fields</a></li>
+                        <li><a href="#context-inheritance">Context Inheritance</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#integrating-with-opentelemetry">Integrating with OpenTelemetry</a>
+                    <ul>
+                        <li><a href="#the-architecture-of-otlp-in-rust">The Architecture of OTLP in Rust</a></li>
+                        <li><a href="#setting-up-the-pipeline">Setting Up the Pipeline</a></li>
+                        <li><a href="#running-the-visualization-stack">Running the Visualization Stack</a></li>
+                    </ul>
+                </li>
+                <li><a href="#practical-implementation-a-reusable-telemetry-module">Practical Implementation: A Reusable Telemetry Module</a></li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>When an application runs on your local machine, debugging is often a matter of watching standard output or attaching a debugger. You have complete control over the environment. You can pause execution, inspect variables, and step through logic line by line.</p>
+
+        <p>Production is a hostile environment. You cannot pause a server handling live traffic to inspect a variable. You cannot easily attach a debugger to a container running in a Kubernetes cluster. When a bug manifests in production, often as a latency spike, a 500 error, or silent data corruption, your only window into the system’s behavior is the telemetry it emits.</p>
+
+        <p>If your application only prints unstructured text to standard output, you are flying blind.</p>
+
+        <p>In the world of synchronous, single-threaded programming, logging is linear. Program execution flows from top to bottom, and logs appear in the order they were written. If you see "Start processing" followed by "Error," you can reasonably assume the error happened during the processing.</p>
+
+        <p>In Rust, particularly with the asynchronous ecosystems we will use in this book, this assumption breaks down. An async runtime like Tokio multiplexes thousands of tasks onto a small number of threads. A single thread might start processing Request A, pause to wait for I/O, switch to Request B, log an error for Request B, and then resume Request A. If you rely on simple text logs, you will see an error sandwiched between the start and end of Request A, leading to confusing false correlations.</p>
+
+        <p>To solve this, we must move beyond logging and embrace observability. Observability is not just about recording events; it is about structuring those events so that we can ask questions about the system's internal state. We need to correlate events across tasks, trace the lifecycle of a request as it traverses multiple services, and attach rich, structured context to every emission.</p>
+
+        <p>In this chapter, we will transition from the legacy <code>log</code> crate to the modern <code>tracing</code> ecosystem. We will build a telemetry pipeline that outputs pretty-printed logs for local development and structured JSON for production. We will learn to instrument asynchronous code correctly, ensuring that context is preserved across await points. Finally, we will connect our application to the wider world of OpenTelemetry, allowing us to visualize distributed traces in tools like Jaeger.</p>
+
+        <h2 id="the-log-facade-vs-the-tracing-ecosystem">The log Facade vs. the tracing Ecosystem</h2>
+
+        <p>For many years, the <code>log</code> crate was the undisputed standard for Rust logging. It provided a simple facade with macros like <code>info!</code>, <code>warn!</code>, and <code>error!</code>. Library authors would write logs against this facade, and application authors would choose a backend (like <code>env_logger</code>) to consume them.</p>
+
+        <p>The <code>log</code> crate is excellent for what it does: emitting text messages at a specific severity level. However, it lacks the concepts necessary to model complex, asynchronous systems. It has no concept of a "span" (a period of time), no concept of parent-child relationships between logs, and limited support for structured fields.</p>
+
+        <h3 id="why-tracing-supersedes-log">Why Tracing Supersedes Log</h3>
+
+        <p>The <code>tracing</code> crate, developed by the Tokio team, was designed to fill this gap. It introduces two fundamental concepts: Events and Spans.</p>
+
+        <p>An Event is something that happens at a specific moment in time. This is analogous to a log message. "Database connection established" is an event.</p>
+
+        <p>A Span represents a period of time. It has a start time and an end time. Spans can be nested. A generic "HTTP Request" span might contain a child "Database Query" span, which might contain a child "TCP Connect" span.</p>
+
+        <p>Crucially, <code>tracing</code> separates the recording of data from the processing of data. When you instrument your code, you do not decide whether it prints to the console or sends data to a server. You simply describe what is happening. The Subscriber (the processing layer) decides what to do with that information.</p>
+
+        <h3 id="bridging-the-gap">Bridging the Gap</h3>
+
+        <p>Because the Rust ecosystem is mature, thousands of crates still use the <code>log</code> facade. We cannot rewrite them all. Fortunately, <code>tracing</code> provides a compatibility layer.</p>
+
+        <p>By enabling the <code>log</code> feature in <code>tracing</code> and initializing a <code>LogTracer</code>, we can capture all legacy log events and convert them into tracing events. This allows us to unify our telemetry pipeline.</p>
+
+        <p>To start, we add the necessary dependencies to <code>Cargo.toml</code>. We will use a suite of crates from the <code>tracing</code> family.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-log = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"</code></pre>
+
+        <h2 id="configuring-subscribers-with-tracing-subscriber">Configuring Subscribers with tracing-subscriber</h2>
+
+        <p>In the <code>tracing</code> model, the Subscriber is the component responsible for collecting telemetry data and writing it somewhere. The most powerful implementation is <code>tracing-subscriber</code>, which introduces the concept of a Registry and Layers.</p>
+
+        <p>A Registry does not output logs itself. Instead, it manages the storage of span data and allows you to attach multiple Layers to it. Each layer can perform a different task. One layer might print text to the console, while another sends metrics to a metrics collector, and a third sends traces to Honeycomb.</p>
+
+        <h3 id="the-basic-fmt-layer">The Basic Fmt Layer</h3>
+
+        <p>For local development, we want human-readable output. The <code>fmt</code> layer provided by <code>tracing-subscriber</code> handles this.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tracing::info;
+use tracing_subscriber;
+
+fn main() {
+    // A minimal setup that prints to stdout
+    tracing_subscriber::fmt::init();
+
+    info!("Hello, world!");
+}</code></pre>
+
+        <p>This output looks similar to <code>env_logger</code>, but it is already doing more work behind the scenes. It captures the timestamp, the log level, and the thread ID.</p>
+
+        <h3 id="filtering-with-envfilter">Filtering with EnvFilter</h3>
+
+        <p>In a real application, you do not want to see every log message. You might want to see debug logs for your own code but only warn logs for your dependencies. We control this using the <code>EnvFilter</code>.</p>
+
+        <p>The <code>EnvFilter</code> reads the <code>RUST_LOG</code> environment variable and determines which events pass through to the subscriber.</p>
+
+        <p>The syntax for <code>RUST_LOG</code> is powerful:</p>
+
+        <ul>
+            <li><code>info</code>: Enable info level and above globally.</li>
+            <li><code>my_app=debug</code>: Enable debug level for the <code>my_app</code> crate.</li>
+            <li><code>my_app::module=trace,other_crate=error</code>: Granular control.</li>
+        </ul>
+
+        <p>Let us configure a subscriber with an environment filter:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+pub fn init_telemetry() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "info".into());
+
+    let fmt_layer = tracing_subscriber::fmt::layer()
+        .with_target(true) // Include the module path
+        .with_thread_ids(true);
+
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt_layer)
+        .init();
+}</code></pre>
+
+        <p>This code snippet uses the builder pattern to compose a registry. We define a filter that defaults to "info" if the variable is unset. We define a formatting layer. Then we combine them.</p>
+
+        <h3 id="structured-json-for-production">Structured JSON for Production</h3>
+
+        <p>Text logs are fine for humans, but machines prefer structure. If you are aggregating logs into systems like Elasticsearch, Datadog, or CloudWatch Logs, sending raw text forces the aggregation system to use expensive and brittle regular expressions to extract data.</p>
+
+        <p>Instead, we should emit newline-delimited JSON. Every log line becomes a self-contained JSON object containing the timestamp, level, message, and all associated fields.</p>
+
+        <p>We can toggle between human-readable and JSON output based on the environment. A common pattern is to check for an environment variable like <code>APP_ENV</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub fn init_production_telemetry() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "info".into());
+
+    // The json() formatter creates a layer that outputs JSON
+    let json_layer = tracing_subscriber::fmt::layer()
+        .json()
+        .flatten_event(true); // Put fields at the top level
+
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(json_layer)
+        .init();
+}</code></pre>
+
+        <p>When this is active, a log message like <code>info!(user_id = 42, "login successful")</code> becomes:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>{"timestamp":"2025-10-27T10:00:00Z","level":"INFO","fields":{"user_id":42,"message":"login successful"},"target":"my_app::auth"}</code></pre>
+
+        <p>This is trivial to query. You can ask your log aggregator for <code>fields.user_id == 42</code> and instantly see every action that user took.</p>
+
+        <h2 id="instrumentation-with-instrument-and-spans">Instrumentation with #[instrument] and Spans</h2>
+
+        <p>Configuring the subscriber is the infrastructure work. The work within the application is instrumentation, adding hooks to your code so it can emit diagnostic data.</p>
+
+        <p>The manual way to create a span involves creating it, entering it, and ensuring it is exited when the scope drops.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>fn manual_span_example() {
+    let span = tracing::info_span!("my_span");
+    let _guard = span.enter();
+
+    // Do work...
+    tracing::info!("Inside the span");
+
+    // _guard is dropped here, closing the span
+}</code></pre>
+
+        <p>In async Rust, this manual method is dangerous. The <code>span.enter()</code> guard uses thread-local storage to track the current span. If you <code>.await</code> a future while holding this guard, the runtime might yield execution to the executor. The executor might then pick up a different task on the same thread. Because the guard has not been dropped, the new task will execute inside the span of the suspended task. This creates "span pollution," where logs from different requests get mixed together.</p>
+
+        <h3 id="the-instrument-attribute">The #[instrument] Attribute</h3>
+
+        <p>To solve this, <code>tracing</code> provides the <code>#[instrument]</code> macro. It automatically creates a span for the function and, crucially, handles the async context switching correctly.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use tracing::instrument;
+
+#[instrument]
+async fn fetch_user(user_id: u32) -&gt; Result&lt;User, Error&gt; {
+    tracing::debug!("Querying database");
+    // ...
+}</code></pre>
+
+        <p>When you call <code>fetch_user(42)</code>, the macro creates a span named "fetch_user". It automatically attaches the function arguments as fields to the span. So, the span will have <code>user_id=42</code> attached to it. Every log message generated inside this function (or functions called by it) will inherit this context.</p>
+
+        <h3 id="customizing-instrumentation">Customizing Instrumentation</h3>
+
+        <p>The default behavior of <code>#[instrument]</code> records every argument using its Debug implementation. Sometimes this is undesirable. You might have a large struct argument that clutters the logs, or a sensitive argument (like a password) that must not be recorded.</p>
+
+        <p>You can customize the macro's behavior:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[instrument(
+    name = "process_payment",
+    skip(debit_card, db),
+    fields(
+        card.last4 = %debit_card.last4(),
+        amount = %amount,
+        request_id = %uuid::Uuid::new_v4()
+    )
+)]
+async fn charge_card(debit_card: &amp;DebitCard, db: &amp;DbPool, amount: u64) {
+    // ...
+}</code></pre>
+
+        <ul>
+            <li><code>name</code>: Overrides the span name (defaults to function name).</li>
+            <li><code>skip</code>: Prevents specific arguments from being recorded. Essential for secrets or large objects.</li>
+            <li><code>fields</code>: Defines custom fields. We can compute values here (like generating a UUID or extracting the last 4 digits).</li>
+        </ul>
+
+        <h3 id="the-and-syntax">The % and ? Syntax</h3>
+
+        <p>In the example above, you noticed <code>%debit_card.last4()</code>. <code>tracing</code> uses a specific shorthand for serialization formats:</p>
+
+        <ul>
+            <li><code>%variable</code>: Uses the <code>std::fmt::Display</code> implementation. This is good for numbers, UUIDs, and simple strings.</li>
+            <li><code>?variable</code>: Uses the <code>std::fmt::Debug</code> implementation. This is good for structs, vectors, and complex types.</li>
+        </ul>
+
+        <p>If you omit the sigil, it attempts to use Display if available, or falls back to specific <code>tracing</code> value implementations. Being explicit is preferred.</p>
+
+        <h3 id="structured-events-and-fields">Structured Events and Fields</h3>
+
+        <p>While spans provide the context (the "where" and "how long"), events provide the details (the "what").</p>
+
+        <p>In legacy logging, we often wrote code like this:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Legacy approach
+log::info!("User {} logged in from IP {}", user.id, ip_address);</code></pre>
+
+        <p>This constructs a string. To search for this user's logins later, you have to grep for <code>User * logged in</code>.</p>
+
+        <p>In <code>tracing</code>, we treat the variable data as first-class fields:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Structured approach
+tracing::info!(
+    user.id = %user.id,
+    client.ip = %ip_address,
+    "user logged in"
+);</code></pre>
+
+        <p>The message "user logged in" is static. It never changes. The dynamic data is attached as key-value pairs.</p>
+
+        <h3 id="context-inheritance">Context Inheritance</h3>
+
+        <p>The power of structured logging reveals itself when you combine spans and events.</p>
+
+        <p>Imagine a request handler:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[instrument(skip(req), fields(http.path = %req.path()))]
+async fn handle_request(req: Request) {
+    let user_id = authenticate(&amp;req).await?;
+    // Manually record a field to the *current* span
+    tracing::Span::current().record("user_id", &amp;user_id);
+
+    process_order(user_id).await;
+}
+
+#[instrument]
+async fn process_order(user_id: u32) {
+    tracing::info!("order processed");
+}</code></pre>
+
+        <p>When <code>tracing::info!</code> executes inside <code>process_order</code>, it doesn't just emit "order processed". It emits an event that is a child of the <code>process_order</code> span, which is a child of the <code>handle_request</code> span.</p>
+
+        <p>A sophisticated subscriber can flatten this structure. The final log output for the event in <code>process_order</code> effectively contains:</p>
+
+        <ul>
+            <li>message: "order processed"</li>
+            <li>user_id: 123 (from the argument)</li>
+            <li>http.path: "/api/buy" (inherited from the parent span)</li>
+        </ul>
+
+        <p>This is the "Gold Standard" of debugging. You can find a log message deep in a utility function and immediately see the HTTP path and User ID that caused it, even though the utility function knows nothing about HTTP or users.</p>
+
+        <h2 id="integrating-with-opentelemetry">Integrating with OpenTelemetry</h2>
+
+        <p>Structured logs are powerful, but they are still individual events. To truly understand performance and latency in a distributed system, we need Distributed Tracing.</p>
+
+        <p>Distributed Tracing allows us to track a request as it leaves our Rust API, calls a microservice, queries a database, and returns. It visualizes this as a Gantt chart, showing exactly where time was spent.</p>
+
+        <p>The industry standard for this is OpenTelemetry (OTLP).</p>
+
+        <h3 id="the-architecture-of-otlp-in-rust">The Architecture of OTLP in Rust</h3>
+
+        <p>We do not need to rewrite our instrumentation to support OTLP. We simply add another layer to our <code>tracing-subscriber</code>. This layer listens to the spans we are already creating with <code>#[instrument]</code> and pushes them to an OTLP collector.</p>
+
+        <p>We need a few more dependencies:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+opentelemetry = "0.21"
+opentelemetry_sdk = { version = "0.21", features = ["rt-tokio"] }
+opentelemetry-otlp = "0.14"
+tracing-opentelemetry = "0.22"</code></pre>
+
+        <h3 id="setting-up-the-pipeline">Setting Up the Pipeline</h3>
+
+        <p>This setup is more involved than the basic logger because it involves network connections.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use opentelemetry::global;
+use opentelemetry_sdk::propagation::TraceContextPropagator;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+
+pub fn init_tracing(service_name: &amp;str) {
+    // 1. Configure global propagation
+    // This allows us to extract trace IDs from HTTP headers (e.g., from an upstream load balancer)
+    global::set_text_map_propagator(TraceContextPropagator::new());
+
+    // 2. Set up the OTLP exporter
+    // This connects to a local Jaeger or OTel Collector instance
+    let tracer = opentelemetry_otlp::new_pipeline()
+        .tracing()
+        .with_exporter(
+            opentelemetry_otlp::new_exporter()
+                .tonic()
+        )
+        .with_trace_config(
+            opentelemetry_sdk::trace::config()
+                .with_resource(opentelemetry_sdk::Resource::new(vec![
+                    opentelemetry::KeyValue::new("service.name", service_name.to_string()),
+                ]))
+        )
+        .install_batch(opentelemetry_sdk::runtime::Tokio)
+        .expect("failed to install OpenTelemetry tracer");
+
+    // 3. Create the telemetry layer
+    let telemetry_layer = tracing_opentelemetry::layer().with_tracer(tracer);
+
+    // 4. Create the standard fmt layer (for stdout)
+    let fmt_layer = tracing_subscriber::fmt::layer()
+        .with_target(false);
+
+    // 5. Create the filter
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "info".into());
+
+    // 6. Combine everything
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt_layer)       // Logs to console
+        .with(telemetry_layer) // Traces to Jaeger
+        .init();
+}</code></pre>
+
+        <h3 id="running-the-visualization-stack">Running the Visualization Stack</h3>
+
+        <p>To see this in action, you can run Jaeger using Docker:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>docker run -d -p 16686:16686 -p 4317:4317 jaegertracing/all-in-one:latest</code></pre>
+
+        <p>When you run your Rust application and trigger the instrumented functions, the OTLP layer batches the spans and sends them to port 4317. You can then open <code>http://localhost:16686</code> in your browser.</p>
+
+        <p>You will see a visual representation of your code's execution. If <code>fetch_user</code> takes 200ms, you will see a bar of length 200ms. If it calls <code>db_query</code> and that takes 150ms, you will see the child bar inside it.</p>
+
+        <p>This visualization makes performance bottlenecks obvious. You might discover that you are running 50 database queries sequentially instead of in parallel. You might find that a specific function waits 500ms for a lock. This information is invisible in standard text logs but jumps off the screen in a trace view.</p>
+
+        <h2 id="practical-implementation-a-reusable-telemetry-module">Practical Implementation: A Reusable Telemetry Module</h2>
+
+        <p>For the projects we build in this book, we don't want to copy-paste this initialization logic into every <code>main.rs</code>. We should encapsulate it.</p>
+
+        <p>Here is a robust pattern for a telemetry module that can be dropped into any production application. It handles the cleanup of resources (like flushing the OTLP batch processor) when the application shuts down.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/telemetry.rs
+
+use tracing_subscriber::prelude::*;
+use tracing_subscriber::{EnvFilter, Registry};
+
+pub struct TelemetryGuard;
+
+impl Drop for TelemetryGuard {
+    fn drop(&amp;mut self) {
+        // Ensure any buffered OTLP traces are sent before exit
+        opentelemetry::global::shutdown_tracer_provider();
+    }
+}
+
+pub fn init(service_name: &amp;str) -&gt; TelemetryGuard {
+    let env_filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "info".into());
+
+    // Formatting layer for stdout (logs)
+    let fmt_layer = tracing_subscriber::fmt::layer()
+        .with_file(true)
+        .with_line_number(true);
+
+    // We build the subscriber
+    let subscriber = Registry::default()
+        .with(env_filter)
+        .with(fmt_layer);
+
+    // Conditionally add OTLP if the endpoint is defined
+    if std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").is_ok() {
+        let tracer = opentelemetry_otlp::new_pipeline()
+            .tracing()
+            .with_exporter(opentelemetry_otlp::new_exporter().tonic())
+            .with_trace_config(opentelemetry_sdk::trace::config().with_resource(
+                opentelemetry_sdk::Resource::new(vec![opentelemetry::KeyValue::new(
+                    "service.name",
+                    service_name.to_string(),
+                )]),
+            ))
+            .install_batch(opentelemetry_sdk::runtime::Tokio)
+            .expect("failed to init OTLP");
+
+        let telemetry = tracing_opentelemetry::layer().with_tracer(tracer);
+
+        subscriber.with(telemetry).init();
+    } else {
+        subscriber.init();
+    }
+
+    TelemetryGuard
+}</code></pre>
+
+        <p>In your <code>main.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::main]
+async fn main() {
+    let _guard = telemetry::init("my-service");
+
+    // Application logic...
+}</code></pre>
+
+        <p>This implementation checks if an OTLP endpoint is configured. If it is (production), it enables tracing. If not (local dev), it skips the heavy OTLP setup and just gives you nice console logs. The <code>TelemetryGuard</code> ensures that when <code>main</code> returns and the guard is dropped, the OpenTelemetry provider flushes any remaining traces to the server, preventing data loss at shutdown.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Events vs. Spans: Use events for point-in-time occurrences ("User logged in"). Use spans for durations ("Processing request"). Spans provide the context for events.</li>
+            <li>Instrument Everything: Apply <code>#[instrument]</code> to your major domain functions. It costs very little and provides immense value during debugging.</li>
+            <li>Structure Your Data: Stop writing formatted strings. Use the <code>field = value</code> syntax in macros. This makes your logs queryable.</li>
+            <li>Propagate Context: In async code, always use <code>#[instrument]</code> or <code>Instrument::instrument</code> when spawning tasks to ensure the trace ID follows the execution flow.</li>
+            <li>Separate Creation from Consumption: Your code should only describe what is happening. The configuration (via <code>tracing-subscriber</code>) determines whether that ends up as text on a screen, JSON in a file, or a trace in Jaeger.</li>
+        </ol>
+
+        <p>With robust error handling from Chapter 2 and deep observability from Chapter 3, we have a system that is resilient and transparent. But a system also needs to be configurable. We cannot hardcode database URLs or API keys. In the next chapter, we will look at Configuration Management and how to layer environment variables, configuration files, and CLI flags into a type-safe settings struct.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="02.idiomatic-error-handling.html">&larr; Chapter 2</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="04.configuration-management.html">Chapter 4 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

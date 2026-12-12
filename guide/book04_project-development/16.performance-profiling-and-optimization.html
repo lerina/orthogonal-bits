@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 16: Performance Profiling and Optimization — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="15.testing-rust-applications.html">&larr; Chapter 15</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="17.containerization-and-deployment.html">Chapter 17 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 16: Performance Profiling and Optimization</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#measure-first-optimize-second">Measure First, Optimize Second</a></li>
+                <li><a href="#profiling-with-cargo-flamegraph">Profiling with cargo-flamegraph</a></li>
+                <li>
+                    <a href="#heap-profiling-with-dhat-and-heaptrack">Heap Profiling with DHAT and heaptrack</a>
+                    <ul>
+                        <li><a href="#heaptrack-linux-only">heaptrack (Linux only)</a></li>
+                        <li><a href="#dhat-dynamic-heap-analysis-tool">DHAT (Dynamic Heap Analysis Tool)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#reducing-allocations">Reducing Allocations</a>
+                    <ul>
+                        <li><a href="#cow-str-clone-on-write">Cow&lt;'_, str&gt; (Clone-on-Write)</a></li>
+                        <li><a href="#smallvec-and-arrayvec">SmallVec and ArrayVec</a></li>
+                        <li><a href="#string-interning">String Interning</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#optimizing-serialization">Optimizing Serialization</a>
+                    <ul>
+                        <li><a href="#simd-json">simd-json</a></li>
+                        <li><a href="#rkyv-zero-copy">rkyv (Zero-Copy)</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#async-runtime-tuning">Async Runtime Tuning</a>
+                    <ul>
+                        <li><a href="#worker-thread-sizing">Worker Thread Sizing</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#database-query-optimization">Database Query Optimization</a>
+                    <ul>
+                        <li><a href="#n-1-problem">N+1 Problem</a></li>
+                        <li><a href="#explain-analyze">EXPLAIN ANALYZE</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>Optimizing too early can create unnecessary complexity and distract from building correct, maintainable systems. At the same time, ignoring performance considerations for too long can quietly accumulate technical debt. In systems programming, performance is not an afterthought. When you build high performance tools in Rust, you are making a clear commitment to your users: the software will be fast and it will use resources efficiently.</p>
+
+        <p>However, writing efficient Rust is not just about avoiding <code>clone()</code>. It requires a scientific approach. You must measure before you optimize. You must understand how your code interacts with the CPU cache, the memory allocator, and the kernel scheduler.</p>
+
+        <p>In this chapter, we will learn how to profile Rust applications. We will generate flamegraphs to visualize CPU hotspots. We will track heap allocations to find memory leaks. We will learn how to optimize serialization, reduce allocation overhead, and tune the async runtime for maximum throughput.</p>
+
+        <h2 id="measure-first-optimize-second">Measure First, Optimize Second</h2>
+
+        <p>Optimization without profiling is guessing. You might spend three days optimizing a string parsing function, only to discover it accounts for 0.1% of the runtime, while 90% is spent waiting on a mutex lock you didn't notice.</p>
+
+        <p>The optimization loop is:</p>
+
+        <ol>
+            <li>Establish a Baseline: Create a reproducible load test (from Chapter 15).</li>
+            <li>Profile: Run the application under load and record telemetry.</li>
+            <li>Analyze: Identify the bottleneck (CPU, Memory, I/O, or Lock contention).</li>
+            <li>Hypothesize: Propose a change (e.g., "Replacing String with Cow&lt;str&gt; will reduce allocations").</li>
+            <li>Implement: Apply the fix.</li>
+            <li>Verify: Run the load test again. If performance improved, keep it. If not, revert.</li>
+        </ol>
+
+        <h2 id="profiling-with-cargo-flamegraph">Profiling with cargo-flamegraph</h2>
+
+        <p>A flamegraph is a visualization of the stack traces sampled during execution. The x-axis represents the population of samples (not time), and the y-axis represents the stack depth. Wide bars mean "this function was on the CPU frequently."</p>
+
+        <p>Setup</p>
+
+        <p>We use <code>flamegraph</code>, a Rust wrapper around <code>perf</code> (Linux) or <code>dtrace</code> (macOS).</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install flamegraph</code></pre>
+
+        <p>You must enable debug symbols in your release build so the profiler can resolve function names.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># Cargo.toml
+[profile.release]
+debug = true</code></pre>
+
+        <p>Generating the Graph</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code># Run your binary under the profiler
+cargo flamegraph --bin taskflow-api</code></pre>
+
+        <p>This generates a <code>flamegraph.svg</code>. Open it in a browser.</p>
+
+        <ul>
+            <li>Look for wide plateaus: These are functions consuming the most CPU.</li>
+            <li>Look for "towers": Deep stacks often indicate recursion or excessive abstraction layers.</li>
+            <li>Look for malloc/free: If memory allocation functions are prominent, you are allocating too much.</li>
+        </ul>
+
+        <h2 id="heap-profiling-with-dhat-and-heaptrack">Heap Profiling with DHAT and heaptrack</h2>
+
+        <p>Rust does not have a garbage collector, but memory usage still matters. Excessive allocation causes fragmentation and forces the CPU to spend time managing the heap.</p>
+
+        <h3 id="heaptrack-linux-only">heaptrack (Linux only)</h3>
+
+        <p><code>heaptrack</code> is excellent for finding leaks. It traces every allocation and deallocation.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>heaptrack ./target/release/taskflow-api
+# ... run load test ...
+# Ctrl+C
+heaptrack_gui heaptrack.taskflow-api.XXXXX.gz</code></pre>
+
+        <p>The GUI shows you a graph of memory usage over time and highlights "leaked" memory (allocated but not freed at exit).</p>
+
+        <h3 id="dhat-dynamic-heap-analysis-tool">DHAT (Dynamic Heap Analysis Tool)</h3>
+
+        <p>DHAT is part of the Valgrind suite. It tells you where allocations happen and how long they live.</p>
+
+        <p>To use it, you need to configure your global allocator to use <code>dhat</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+dhat = "0.3"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(feature = "dhat-heap")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+fn main() {
+    #[cfg(feature = "dhat-heap")]
+    let _profiler = dhat::Profiler::new_heap();
+
+    // ... app code ...
+}</code></pre>
+
+        <p>Run with <code>cargo run --features dhat-heap</code>. It produces <code>dhat-heap.json</code>, which you can view at <code>https://nnethercote.github.io/dhat/dh-view.html</code>.</p>
+
+        <p>This view highlights short-lived allocations. If you see millions of allocations that live for microseconds, you have found an optimization target.</p>
+
+        <h2 id="reducing-allocations">Reducing Allocations</h2>
+
+        <p>Memory allocation is not free. It involves a lock (usually) and a search for a free block.</p>
+
+        <h3 id="cow-str-clone-on-write">Cow&lt;'_, str&gt; (Clone-on-Write)</h3>
+
+        <p>Often, you receive a string (like a JSON field) and you might modify it, or you might just read it. If you use <code>String</code>, you allocate immediately. If you use <code>&amp;str</code>, you cannot modify it.</p>
+
+        <p><code>Cow</code> gives you the best of both.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use std::borrow::Cow;
+
+struct UserRequest&lt;'a&gt; {
+    username: Cow&lt;'a, str&gt;,
+}
+
+fn sanitize(input: &amp;str) -&gt; Cow&lt;str&gt; {
+    if input.contains(' ') {
+        // Allocation happens here
+        Cow::Owned(input.replace(' ', ""))
+    } else {
+        // No allocation
+        Cow::Borrowed(input)
+    }
+}</code></pre>
+
+        <h3 id="smallvec-and-arrayvec">SmallVec and ArrayVec</h3>
+
+        <p>If you have a <code>Vec</code> that almost always has fewer than 8 elements (e.g., HTTP headers, path segments), using a standard <code>Vec</code> forces a heap allocation every time.</p>
+
+        <p><code>SmallVec</code> stores data inline on the stack if it fits, and spills to the heap only if it grows.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+smallvec = "1.11"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use smallvec::{SmallVec, smallvec};
+
+// Stores up to 4 usizes on the stack
+let mut v: SmallVec&lt;[usize; 4]&gt; = smallvec![1, 2, 3];
+v.push(4);  // Still on stack
+v.push(5);  // Spills to heap</code></pre>
+
+        <h3 id="string-interning">String Interning</h3>
+
+        <p>If you are parsing logs or JSON where the same strings appear repeatedly (e.g., <code>"status": "active"</code>), you are allocating thousands of identical strings.</p>
+
+        <p>Use a string interner (like <code>lasso</code> or <code>string-interner</code>) to store each unique string once and pass around lightweight integer IDs (<code>Symbol</code>) instead.</p>
+
+        <h2 id="optimizing-serialization">Optimizing Serialization</h2>
+
+        <p>In a web API, serialization often consumes 20-30% of CPU time.</p>
+
+        <h3 id="simd-json">simd-json</h3>
+
+        <p><code>serde_json</code> is fast, but <code>simd-json</code> uses SIMD instructions (AVX2/SSE4.2) to parse JSON at gigabytes per second. It is often a drop-in replacement, but it requires <code>unsafe</code> blocks because it modifies the input buffer in place.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use simd_json;
+
+let mut data = std::fs::read("large.json")?;
+// Safety: We control the buffer
+let value: Value = unsafe { simd_json::from_slice(&amp;mut data)? };</code></pre>
+
+        <h3 id="rkyv-zero-copy">rkyv (Zero-Copy)</h3>
+
+        <p>For internal communication (e.g., between your API and Worker), JSON is wasteful. <code>rkyv</code> guarantees zero-copy deserialization. It lays out the data in memory exactly as it will be serialized. To "deserialize," you just cast a pointer.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use rkyv::{Archive, Serialize, Deserialize};
+
+#[derive(Archive, Serialize, Deserialize)]
+struct Config {
+    items: Vec&lt;String&gt;,
+}
+
+// Writing
+let bytes = rkyv::to_bytes::&lt;_, 256&gt;(&amp;config)?;
+
+// Reading (Instant!)
+let archived = rkyv::check_archived_root::&lt;Config&gt;(&amp;bytes)?;</code></pre>
+
+        <h2 id="async-runtime-tuning">Async Runtime Tuning</h2>
+
+        <p>If your flamegraph shows a lot of time in <code>tokio::runtime</code>, you might need tuning.</p>
+
+        <h3 id="worker-thread-sizing">Worker Thread Sizing</h3>
+
+        <p>Tokio defaults to one worker thread per CPU core. For I/O-heavy workloads, this is fine. For mixed workloads, you might starve the runtime if you have blocking code.</p>
+
+        <p>Use <code>tokio-console</code> to visualize task scheduling.</p>
+
+        <ol>
+            <li>Add <code>console-subscriber</code> to your code.</li>
+            <li>Run your app with <code>TOKIO_CONSOLE_PUBLISHER_ADDR=127.0.0.1:6669</code>.</li>
+            <li>Run the <code>tokio-console</code> CLI tool.</li>
+        </ol>
+
+        <p>It shows you a top-like interface for async tasks. Look for tasks with high "Busy" time. These are tasks that are blocking the thread. Move them to <code>spawn_blocking</code>.</p>
+
+        <h2 id="database-query-optimization">Database Query Optimization</h2>
+
+        <p>Often, the bottleneck is not Rust; it's Postgres.</p>
+
+        <h3 id="n-1-problem">N+1 Problem</h3>
+
+        <p>This is the most common database performance bug.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let users = sqlx::query_as!(User, "SELECT * FROM users").fetch_all(&amp;pool).await?;
+
+for user in users {
+    // BAD: Query inside a loop
+    let posts = sqlx::query!("SELECT * FROM posts WHERE user_id = $1", user.id)
+        .fetch_all(&amp;pool)
+        .await?;
+}</code></pre>
+
+        <p>This runs 1 + N queries. If you have 1000 users, that's 1001 network round trips.</p>
+
+        <p>Fix: Fetch all data in one or two queries.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let users = ...;
+let user_ids: Vec&lt;Uuid&gt; = users.iter().map(|u| u.id).collect();
+
+// Fetch all posts for these users
+let posts = sqlx::query!(
+    "SELECT * FROM posts WHERE user_id = ANY($1)",
+    &amp;user_ids
+).fetch_all(&amp;pool).await?;
+
+// Reassemble in memory using a HashMap</code></pre>
+
+        <h3 id="explain-analyze">EXPLAIN ANALYZE</h3>
+
+        <p>Use <code>sqlx</code> to inspect your query plans. If a query is slow, run <code>EXPLAIN ANALYZE SELECT ...</code> in <code>psql</code>. Look for "Seq Scan" on large tables. This means you are missing an index.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Profile First: Do not optimize without a flamegraph.</li>
+            <li>Allocation is Expensive: Use <code>Cow</code>, <code>SmallVec</code>, and <code>dhat</code> to minimize heap traffic.</li>
+            <li>Zero-Copy: Use <code>rkyv</code> for high-performance internal data transfer.</li>
+            <li>Visualize Async: Use <code>tokio-console</code> to find tasks that block the executor.</li>
+            <li>Batch Database Calls: Never run queries in a loop. Use <code>ANY($1)</code> or joins.</li>
+        </ol>
+
+        <p>We have optimized our code. It runs efficiently. Now we need to deploy it. In the next chapter, we will cover Containerization and Deployment, turning our binary into a secure, minimal Docker image ready for Kubernetes.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="15.testing-rust-applications.html">&larr; Chapter 15</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="17.containerization-and-deployment.html">Chapter 17 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 11: Database Integration with sqlx — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="10.building-rest-apis-with-axum.html">&larr; Chapter 10</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="12.authentication-authorization-and-security.html">Chapter 12 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 11: Database Integration with sqlx</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li><a href="#the-rust-database-ecosystem">The Rust Database Ecosystem</a></li>
+                <li><a href="#setting-up-sqlx-and-a-postgresql-pool">Setting Up sqlx and a PostgreSQL Pool</a></li>
+                <li><a href="#configuring-the-connection-pool">Configuring the Connection Pool</a></li>
+                <li>
+                    <a href="#database-migrations-with-sqlx-migrate">Database Migrations with sqlx migrate</a>
+                    <ul>
+                        <li><a href="#initializing-the-database">Initializing the Database</a></li>
+                        <li><a href="#creating-a-migration">Creating a Migration</a></li>
+                        <li><a href="#embedding-migrations">Embedding Migrations</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#writing-and-executing-queries">Writing and Executing Queries</a>
+                    <ul>
+                        <li><a href="#unchecked-queries-the-old-way">Unchecked Queries (The Old Way)</a></li>
+                        <li><a href="#checked-queries-the-sqlx-way">Checked Queries (The sqlx Way)</a></li>
+                        <li><a href="#offline-mode">Offline Mode</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#transactions-and-error-handling">Transactions and Error Handling</a>
+                    <ul>
+                        <li><a href="#using-pgpoolbegin">Using PgPool::begin</a></li>
+                        <li><a href="#the-executor-trait">The Executor Trait</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#the-repository-pattern">The Repository Pattern</a>
+                    <ul>
+                        <li><a href="#defining-the-trait">Defining the Trait</a></li>
+                        <li><a href="#implementing-for-postgres">Implementing for Postgres</a></li>
+                        <li><a href="#dependency-injection-update">Dependency Injection Update</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#working-with-complex-types">Working with Complex Types</a>
+                    <ul>
+                        <li><a href="#uuids">UUIDs</a></li>
+                        <li><a href="#timestamps">Timestamps</a></li>
+                        <li><a href="#json-and-jsonb">JSON and JSONB</a></li>
+                        <li><a href="#arrays">Arrays</a></li>
+                        <li><a href="#custom-enums">Custom Enums</a></li>
+                        <li><a href="#dealing-with-nulls">Dealing with Nulls</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In Chapter 10, we built a web server that accepts HTTP requests, validates JSON payloads, and handles errors gracefully. However, our application is currently amnesic. If you restart the process, every user created and every task assigned is completely lost. For a production system, state must persist beyond the lifespan of a single process execution.</p>
+
+        <p>In the Rust ecosystem, interacting with a database is a solved problem, but the approach differs significantly from what you might be used to in languages like Python (Django) or Java (Hibernate). Rust brings its obsession with type safety and zero-cost abstractions to the database layer. We do not want to discover that a column name is misspelled or a type doesn't match at runtime, when the server creates a 500 error for a user. We want to know at compile time.</p>
+
+        <p>In this chapter, we will integrate a PostgreSQL database into our Taskflow application. We will define our schema using SQL migrations, manage connections efficiently with pooling, and use the <code>sqlx</code> crate to write queries that are statically verified against our live database schema. We will also explore the Repository pattern to decouple our business logic from the specific database implementation, ensuring our application remains testable and maintainable.</p>
+
+        <h2 id="the-rust-database-ecosystem">The Rust Database Ecosystem</h2>
+
+        <p>Before we commit to a tool, we must understand the landscape. The Rust database ecosystem has three primary contenders, each representing a different philosophy regarding how code should interact with data.</p>
+
+        <h3>Diesel</h3>
+
+        <p>For a long time, Diesel was the standard. It is an Object-Relational Mapper (ORM) and Query Builder that is incredibly robust. It focuses on compile-time safety by mirroring your database schema into Rust code.</p>
+
+        <ul>
+            <li>Pros: Extremely safe. It is almost impossible to write a malformed query.</li>
+            <li>Cons: It is synchronous by default (though async wrappers exist). It relies heavily on a complex Domain Specific Language (DSL) that can be difficult to learn. The compiler error messages generated by deep Diesel trait chains can be intimidating.</li>
+        </ul>
+
+        <h3>SeaORM</h3>
+
+        <p>SeaORM is the modern, async-native ORM. It is built on top of <code>sqlx</code> but provides an abstraction layer that resembles dynamic ORMs found in other languages.</p>
+
+        <ul>
+            <li>Pros: Async-first. Dynamic and flexible. Great for rapid prototyping.</li>
+            <li>Cons: It adds a runtime overhead layer on top of the driver. It moves some safety checks from compile time to runtime compared to Diesel or strict <code>sqlx</code> usage.</li>
+        </ul>
+
+        <h3>sqlx</h3>
+
+        <p><code>sqlx</code> is not an ORM. It is an async, pure Rust SQL driver that provides compile-time verification of raw SQL queries. This is the tool we will use.</p>
+
+        <p>We choose <code>sqlx</code> for production Rust services for three reasons:</p>
+
+        <ol>
+            <li>Async Native: It was designed from the ground up for <code>tokio</code> and <code>async-std</code>. It handles concurrency efficiently without blocking threads.</li>
+            <li>SQL First: Systems programmers generally prefer knowing exactly what SQL is executing. <code>sqlx</code> does not hide the database behind a complex abstraction layer. You write SQL, and <code>sqlx</code> sends SQL.</li>
+            <li>Compile-Time Verification: This is its greatest strength. Through the use of macros (<code>query!</code>, <code>query_as!</code>), <code>sqlx</code> connects to your database during compilation, analyzes your queries, and verifies that the output columns map correctly to your Rust types. If you change a column name in the database but forget to update the Rust code, the project will not compile.</li>
+        </ol>
+
+        <h2 id="setting-up-sqlx-and-a-postgresql-pool">Setting Up sqlx and a PostgreSQL Pool</h2>
+
+        <p>Let us add the necessary dependencies to our <code>Cargo.toml</code>. We need the <code>sqlx</code> crate with the Postgres backend and the Tokio runtime adapter. We also need <code>chrono</code> for time handling and <code>uuid</code> for identifiers.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dependencies]
+sqlx = { version = "0.8", features = [ "runtime-tokio", "tls-native-tls", "postgres", "uuid", "chrono", "macros", "migrate" ] }
+uuid = { version = "1.0", features = ["serde", "v4"] }
+chrono = { version = "0.4", features = ["serde"] }</code></pre>
+
+        <h2 id="configuring-the-connection-pool">Configuring the Connection Pool</h2>
+
+        <p>Establishing a connection to a database is an expensive operation. It involves a TCP handshake, authentication, and session setup. In a high-throughput API, we cannot afford to open a new connection for every request. Instead, we use a Connection Pool.</p>
+
+        <p>A pool maintains a set of open, idle connections. When a request comes in, the application borrows a connection from the pool, uses it, and returns it. <code>sqlx</code> provides <code>PgPool</code> for this purpose.</p>
+
+        <p>We will update our <code>state.rs</code> and <code>main.rs</code> to initialize this pool.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/main.rs
+
+use sqlx::postgres::PgPoolOptions;
+use std::time::Duration;
+
+#[tokio::main]
+async fn main() -&gt; anyhow::Result&lt;()&gt; {
+    // Load configuration (assumed from Chapter 4)
+    let config = configuration::get_configuration()?;
+
+    // Configure the pool
+    let pool = PgPoolOptions::new()
+        .max_connections(50)
+        .min_connections(5)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect(&amp;config.database.connection_string().expose_secret())
+        .await
+        .expect("Failed to connect to Postgres.");
+
+    // Run migrations automatically on startup
+    sqlx::migrate!("./migrations")
+        .run(&amp;pool)
+        .await
+        .expect("Failed to run migrations");
+
+    // ... start server
+    Ok(())
+}</code></pre>
+
+        <p>Key Configuration Parameters:</p>
+
+        <ul>
+            <li><code>max_connections</code>: The hard limit on open connections. This protects your database from being overwhelmed. A good rule of thumb is (core_count * 2) + effective_spindle_count. For modern cloud databases, 50-100 is often a safe starting point for a single instance.</li>
+            <li><code>min_connections</code>: Keeps a few connections open even when idle to ensure the first request after a lull is fast.</li>
+            <li><code>acquire_timeout</code>: How long to wait for a connection to become available before failing. In a highly loaded system, it is better to fail fast (and return a 503 Service Unavailable) than to queue indefinitely.</li>
+        </ul>
+
+        <h2 id="database-migrations-with-sqlx-migrate">Database Migrations with sqlx migrate</h2>
+
+        <p>We do not modify a production database schema by logging into <code>psql</code> and running <code>CREATE TABLE</code>. We use migrations, version controlled files that describe changes to the schema.</p>
+
+        <p>To manage migrations, we need the <code>sqlx</code> command-line tool.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install sqlx-cli --no-default-features --features native-tls,postgres</code></pre>
+
+        <h3 id="initializing-the-database">Initializing the Database</h3>
+
+        <p>First, create a <code>.env</code> file in your project root to tell the CLI where your database is.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>DATABASE_URL=postgres://postgres:password@localhost:5432/taskflow</code></pre>
+
+        <p>Now, create the database:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>sqlx database create</code></pre>
+
+        <h3 id="creating-a-migration">Creating a Migration</h3>
+
+        <p>Let us create our <code>users</code> table.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>sqlx migrate add create_users_table</code></pre>
+
+        <p>This creates a new folder in <code>migrations/</code> with a timestamped name, e.g., <code>20251027120000_create_users_table.sql</code>. <code>sqlx</code> migrations are raw SQL. There is no Rust DSL here. This gives you the full power of PostgreSQL.</p>
+
+        <p>Open the file and define the table:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>-- migrations/20251027120000_create_users_table.sql
+
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    username TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);</code></pre>
+
+        <p>We can run this migration manually:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>sqlx migrate run</code></pre>
+
+        <p>This creates a <code>_sqlx_migrations</code> table in your database to track which migrations have been applied. This ensures that migrations are idempotent, so running them twice does not cause any issues.</p>
+
+        <h3 id="embedding-migrations">Embedding Migrations</h3>
+
+        <p>In the <code>main.rs</code> snippet above, we used <code>sqlx::migrate!("./migrations").run(&amp;pool).await</code>.</p>
+
+        <p>The <code>migrate!</code> macro embeds the migration SQL files directly into your binary at compile time. This is a massive operational advantage. You do not need to copy a <code>migrations/</code> folder into your Docker container or ensure paths are correct on the server. The single binary contains everything it needs to bootstrap the database.</p>
+
+        <h2 id="writing-and-executing-queries">Writing and Executing Queries</h2>
+
+        <p>Now that we have a table, let's write Rust code to interact with it.</p>
+
+        <h3 id="unchecked-queries-the-old-way">Unchecked Queries (The Old Way)</h3>
+
+        <p>You can use <code>sqlx::query</code> to execute raw SQL.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let row: (i64,) = sqlx::query_as("SELECT count(*) FROM users")
+    .fetch_one(&amp;pool)
+    .await?;</code></pre>
+
+        <p>This works, but it is fragile. If you mistype the SQL, you find out at runtime.</p>
+
+        <h3 id="checked-queries-the-sqlx-way">Checked Queries (The sqlx Way)</h3>
+
+        <p>The <code>query!</code> and <code>query_as!</code> macros connect to the database specified in <code>DATABASE_URL</code> at compile time. They prepare the statement and inspect the result types.</p>
+
+        <p>Let us implement a <code>create_user</code> function.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use uuid::Uuid;
+use chrono::{DateTime, Utc};
+
+struct User {
+    id: Uuid,
+    username: String,
+    email: String,
+    created_at: DateTime&lt;Utc&gt;,
+}
+
+async fn create_user(
+    pool: &amp;PgPool,
+    username: &amp;str,
+    email: &amp;str,
+    password_hash: &amp;str
+) -&gt; Result&lt;User, sqlx::Error&gt; {
+    let user = sqlx::query_as!(
+        User,
+        r#"
+        INSERT INTO users (username, email, password_hash)
+        VALUES ($1, $2, $3)
+        RETURNING id, username, email, created_at
+        "#,
+        username,
+        email,
+        password_hash
+    )
+    .fetch_one(pool)
+    .await?;
+
+    Ok(user)
+}</code></pre>
+
+        <p>If we make a mistake, for example if our <code>User</code> struct expects <code>email</code> to be a <code>String</code> but the database column is nullable (<code>TEXT</code>), the compiler will error:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>error: mismatched types
+  --&gt; src/db.rs:25:9
+   |
+25 |         email,
+   |         ^^^^^ expected struct `String`, found enum `Option`</code></pre>
+
+        <p>This forces us to handle nullability correctly in our Rust types.</p>
+
+        <h3 id="offline-mode">Offline Mode</h3>
+
+        <p>You might be wondering: "Does this mean I need a running database just to compile my code? How does this work in CI?"</p>
+
+        <p><code>sqlx</code> solves this with "Offline Mode". You can cache the query metadata in a <code>.sqlx</code> directory.</p>
+
+        <ol>
+            <li>Run <code>cargo sqlx prepare</code>. This connects to your development database, analyzes all queries in your code, and saves the metadata to the <code>.sqlx</code> directory.</li>
+            <li>Commit the <code>.sqlx</code> directory to git.</li>
+            <li>In CI, or on machines without a database, <code>sqlx</code> reads this directory instead of connecting to a DB.</li>
+        </ol>
+
+        <p>This enables the safety of live checks without the operational burden of requiring a database for every compilation.</p>
+
+        <h2 id="transactions-and-error-handling">Transactions and Error Handling</h2>
+
+        <p>Not all operations are single queries. Often, we need to perform multiple steps atomically. For example, creating a project and assigning the creator as the owner. If the assignment fails, the project creation must be rolled back.</p>
+
+        <h3 id="using-pgpoolbegin">Using PgPool::begin</h3>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub async fn create_project_atomic(pool: &amp;PgPool, title: &amp;str, owner_id: Uuid) -&gt; Result&lt;(), sqlx::Error&gt; {
+    // Start a transaction
+    let mut tx = pool.begin().await?;
+
+    // Step 1: Create Project
+    let project_id = sqlx::query!(
+        "INSERT INTO projects (title) VALUES ($1) RETURNING id",
+        title
+    )
+    .fetch_one(&amp;mut *tx) // Pass the transaction, not the pool
+    .await?
+    .id;
+
+    // Step 2: Assign Owner
+    sqlx::query!(
+        "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",
+        project_id,
+        owner_id
+    )
+    .execute(&amp;mut *tx)
+    .await?;
+
+    // Commit the transaction
+    tx.commit().await?;
+
+    Ok(())
+}</code></pre>
+
+        <p>The <code>tx</code> object implements the <code>Acquire</code> trait. If <code>create_project_atomic</code> returns <code>Err</code> (or panics) before <code>tx.commit()</code> is called, the transaction is automatically rolled back when <code>tx</code> is dropped. This "Guard" pattern ensures data integrity by default.</p>
+
+        <h3 id="the-executor-trait">The Executor Trait</h3>
+
+        <p>Notice that in the example above, we had to pass <code>&amp;mut *tx</code>. <code>sqlx</code> defines a trait called <code>Executor</code> which is implemented by <code>&amp;PgPool</code>, <code>&amp;mut PgConnection</code>, and <code>&amp;mut PgTransaction</code>.</p>
+
+        <p>Ideally, our functions should accept <code>impl Executor</code> so they can be reused inside or outside a transaction. However, because of complexities with Rust lifecycles and async traits, writing generic executor functions can be syntactically heavy.</p>
+
+        <p>A pragmatic compromise used in production is to define repository methods on a struct that holds the pool, but allow a transaction to be passed in for specific multi-step workflows, or to use the Repository pattern we discuss next.</p>
+
+        <h2 id="the-repository-pattern">The Repository Pattern</h2>
+
+        <p>Embedding SQL directly in your HTTP handlers (from Chapter 10) is a bad practice. It couples your API layer to your database layer, making unit testing impossible without spinning up a real Postgres instance.</p>
+
+        <p>We should abstract data access behind a Repository Pattern.</p>
+
+        <h3 id="defining-the-trait">Defining the Trait</h3>
+
+        <p>First, we define the behavior we need in <code>crates/core/src/users.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use async_trait::async_trait;
+use uuid::Uuid;
+use crate::models::User;
+
+#[async_trait]
+pub trait UserRepository: Send + Sync {
+    async fn create(&amp;self, username: &amp;str, email: &amp;str, pw_hash: &amp;str) -&gt; anyhow::Result&lt;User&gt;;
+    async fn find_by_id(&amp;self, id: Uuid) -&gt; anyhow::Result&lt;Option&lt;User&gt;&gt;;
+    async fn find_by_email(&amp;self, email: &amp;str) -&gt; anyhow::Result&lt;Option&lt;User&gt;&gt;;
+}</code></pre>
+
+        <h3 id="implementing-for-postgres">Implementing for Postgres</h3>
+
+        <p>Now we implement this trait for a struct holding our <code>PgPool</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>pub struct PostgresUserRepository {
+    pool: PgPool,
+}
+
+impl PostgresUserRepository {
+    pub fn new(pool: PgPool) -&gt; Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl UserRepository for PostgresUserRepository {
+    async fn create(&amp;self, username: &amp;str, email: &amp;str, pw_hash: &amp;str) -&gt; anyhow::Result&lt;User&gt; {
+        let user = sqlx::query_as!(
+            User,
+            r#"
+            INSERT INTO users (username, email, password_hash)
+            VALUES ($1, $2, $3)
+            RETURNING id, username, email, created_at, updated_at
+            "#,
+            username,
+            email,
+            pw_hash
+        )
+        .fetch_one(&amp;self.pool)
+        .await?;
+
+        Ok(user)
+    }
+
+    async fn find_by_id(&amp;self, id: Uuid) -&gt; anyhow::Result&lt;Option&lt;User&gt;&gt; {
+        let user = sqlx::query_as!(
+            User,
+            "SELECT id, username, email, created_at, updated_at FROM users WHERE id = $1",
+            id
+        )
+        .fetch_optional(&amp;self.pool) // Returns Option&lt;User&gt;
+        .await?;
+
+        Ok(user)
+    }
+
+    // ... implement find_by_email
+}</code></pre>
+
+        <h3 id="dependency-injection-update">Dependency Injection Update</h3>
+
+        <p>We now update our <code>AppState</code> (from Chapter 10) to hold the repository, not the raw pool. To allow for swapping implementations (e.g., a mock for testing), we wrap the trait in <code>Box&lt;dyn ...&gt;</code> or <code>Arc&lt;dyn ...&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// src/state.rs
+use std::sync::Arc;
+use crate::repositories::UserRepository;
+
+#[derive(Clone)]
+pub struct AppState {
+    // We use Arc&lt;dyn UserRepository&gt; to allow dynamic dispatch and shared ownership
+    pub users: Arc&lt;dyn UserRepository&gt;,
+}</code></pre>
+
+        <p>In <code>main.rs</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let pool = PgPool::connect(...).await?;
+let user_repo = PostgresUserRepository::new(pool.clone());
+let state = AppState {
+    users: Arc::new(user_repo),
+};</code></pre>
+
+        <p>In your handler:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>async fn get_user(
+    State(state): State&lt;AppState&gt;,
+    Path(id): Path&lt;Uuid&gt;
+) -&gt; Result&lt;Json&lt;User&gt;, AppError&gt; {
+    let user = state.users.find_by_id(id).await
+        .map_err(AppError::from)?
+        .ok_or(AppError::UserNotFound)?;
+
+    Ok(Json(user))
+}</code></pre>
+
+        <p>Now, your handler is completely decoupled from SQL. You can unit test the handler by passing a Mock Repository that returns fixed data.</p>
+
+        <h2 id="working-with-complex-types">Working with Complex Types</h2>
+
+        <p>Real-world applications use more than just text and integers. <code>sqlx</code> handles complex Postgres types transparently, provided you use the right Rust crates.</p>
+
+        <h3 id="uuids">UUIDs</h3>
+
+        <p>We are using <code>uuid::Uuid</code> in Rust. In Postgres, the column type is <code>UUID</code>. <code>sqlx</code> maps these automatically if the <code>uuid</code> feature is enabled.</p>
+
+        <h3 id="timestamps">Timestamps</h3>
+
+        <p>We use <code>chrono::DateTime&lt;Utc&gt;</code> or <code>time::OffsetDateTime</code>. In Postgres, always use <code>TIMESTAMPTZ</code> (Timestamp with Time Zone). <code>sqlx</code> converts UTC timestamps to <code>TIMESTAMPTZ</code> correctly. Avoid <code>TIMESTAMP</code> (without timezone) as it leads to confusion about whether the time is local or UTC.</p>
+
+        <h3 id="json-and-jsonb">JSON and JSONB</h3>
+
+        <p>Postgres has excellent JSON support. To store a Rust struct in a <code>JSONB</code> column, the struct must implement <code>serde::Serialize</code> and <code>serde::Deserialize</code>.</p>
+
+        <p>We use <code>sqlx::types::Json</code> to wrap the struct during the query.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(serde::Serialize, serde::Deserialize)]
+struct UserSettings {
+    theme: String,
+    notifications_enabled: bool,
+}
+
+// In the query
+sqlx::query!(
+    "INSERT INTO user_configs (user_id, settings) VALUES ($1, $2)",
+    user_id,
+    sqlx::types::Json(&amp;settings) // Wraps the struct to signal JSON serialization
+)
+.execute(&amp;pool)
+.await?;</code></pre>
+
+        <p>To read it back, you can define the field in your struct as <code>sqlx::types::Json&lt;UserSettings&gt;</code>, or use <code>query_as!</code> overrides.</p>
+
+        <h3 id="arrays">Arrays</h3>
+
+        <p>Postgres arrays (e.g., <code>TEXT[]</code>) map to <code>Vec&lt;String&gt;</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>let tags = vec!["rust", "api"];
+sqlx::query!("INSERT INTO posts (tags) VALUES ($1)", &amp;tags)
+    .execute(&amp;pool)
+    .await?;</code></pre>
+
+        <h3 id="custom-enums">Custom Enums</h3>
+
+        <p>This is a powerful feature. You can map a Rust enum to a Postgres <code>ENUM</code> type.</p>
+
+        <ol>
+            <li>Create the type in a migration:
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>CREATE TYPE task_status AS ENUM ('todo', 'in_progress', 'done');</code></pre>
+            </li>
+            <li>Define the Rust enum and derive <code>sqlx::Type</code>.
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>#[derive(sqlx::Type, Debug, serde::Serialize, serde::Deserialize)]
+#[sqlx(type_name = "task_status", rename_all = "snake_case")]
+pub enum TaskStatus {
+    Todo,
+    InProgress,
+    Done,
+}</code></pre>
+            </li>
+            <li>Use it in queries directly. <code>sqlx</code> handles the serialization.
+                <pre tabindex="0" role="region" aria-label="Code sample"><code>sqlx::query!("UPDATE tasks SET status = $1", TaskStatus::Done)</code></pre>
+            </li>
+        </ol>
+
+        <h3 id="dealing-with-nulls">Dealing with Nulls</h3>
+
+        <p>In SQL, any column not marked <code>NOT NULL</code> can be null. In Rust, this maps to <code>Option&lt;T&gt;</code>.</p>
+
+        <p>If you use <code>query!</code> and select a nullable column, <code>sqlx</code> infers the type as <code>Option&lt;T&gt;</code>.</p>
+
+        <p>However, sometimes <code>sqlx</code> cannot infer nullability perfectly (e.g., result of a Left Join). If <code>sqlx</code> thinks a column is <code>String</code> but it turns out to be <code>NULL</code> at runtime, you will get an error: <code>UnexpectedNullError</code>.</p>
+
+        <p>You can force nullability in the query using SQL syntax overrides specific to <code>sqlx</code>:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// Force nullable
+sqlx::query!(r#"SELECT title as "title?" FROM projects"#)
+
+// Force not null (panics/errors if null is found)
+sqlx::query!(r#"SELECT title as "title!" FROM projects"#)</code></pre>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Use Connection Pooling: Always use <code>PgPool</code> to manage database connections. It handles reconnection, backpressure, and resource limits.</li>
+            <li>Prefer query! Macros: Use the <code>query!</code> and <code>query_as!</code> macros to verify your SQL against the database schema at compile time. This eliminates a massive class of runtime bugs.</li>
+            <li>Migrations are Code: Manage your schema with <code>sqlx migrate</code>. Embed them in your binary for simple deployment.</li>
+            <li>Repository Pattern: Decouple your business logic from <code>sqlx</code>. Define traits for data access and implement them with the pool. This makes your application testable.</li>
+            <li>Use Transactions for Atomicity: Use <code>pool.begin()</code> for multi-step operations. Rely on the <code>Drop</code> trait to rollback transactions if errors occur.</li>
+            <li>Offline Mode: Use <code>cargo sqlx prepare</code> to enable CI builds without a live database.</li>
+        </ol>
+
+        <p>We now have a persistent storage layer. Our users are saved to disk. But currently, anyone can create a user, and anyone can modify any project. We have no concept of identity or permission.</p>
+
+        <p>In the next chapter, we will secure our application. We will implement Authentication, Authorization, and Security, covering password hashing, JWTs, and role-based access control.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="10.building-rest-apis-with-axum.html">&larr; Chapter 10</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="12.authentication-authorization-and-security.html">Chapter 12 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter 15: Testing Rust Applications — Rust Project Development</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+
+        /* ----- CHAPTER NAVIGATION ----- */
+        .chapter-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            margin: 1rem 0;
+        }
+        .chapter-nav a {
+            text-decoration: none;
+        }
+        .chapter-nav .nav-sep {
+            color: #666;
+        }
+        body.light-mode .chapter-nav .nav-sep {
+            color: #999;
+        }
+
+        /* ----- BOOK TITLE LINE ----- */
+        .book-title {
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .book-title a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (top)">
+        <a href="IV.quality-performance-and-production-readiness.html">&larr; Part IV</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="16.performance-profiling-and-optimization.html">Chapter 16 &rarr;</a>
+    </nav>
+
+    <header role="banner" aria-label="Chapter header">
+        <p class="book-title"><a href="index.html">Rust Project Development</a></p>
+        <h1>Chapter 15: Testing Rust Applications</h1>
+    </header>
+
+    <hr>
+
+    <main id="main-content" role="main">
+        <nav aria-label="Chapter Contents" role="navigation">
+            <h2 class="toc-heading">
+                <button type="button"
+                        class="toc-toggle"
+                        id="toc-toggle"
+                        aria-expanded="false"
+                        aria-controls="toc-list">
+                    <span class="toc-toggle-icon" aria-hidden="true"></span>
+                    Chapter Contents
+                </button>
+            </h2>
+
+            <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+                <li>
+                    <a href="#rusts-testing-model">Rust's Testing Model</a>
+                    <ul>
+                        <li><a href="#the-test-attribute">The #[test] Attribute</a></li>
+                        <li><a href="#running-tests">Running Tests</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#unit-testing-best-practices">Unit Testing Best Practices</a>
+                    <ul>
+                        <li><a href="#testing-private-functions">Testing Private Functions</a></li>
+                    </ul>
+                </li>
+                <li><a href="#test-doubles-and-mocking">Test Doubles and Mocking</a></li>
+                <li>
+                    <a href="#integration-testing-for-apis">Integration Testing for APIs</a>
+                    <ul>
+                        <li><a href="#the-testapp-pattern">The TestApp Pattern</a></li>
+                        <li><a href="#optimizing-database-tests">Optimizing Database Tests</a></li>
+                    </ul>
+                </li>
+                <li><a href="#property-based-testing-with-proptest">Property-Based Testing with proptest</a></li>
+                <li>
+                    <a href="#testing-async-code">Testing Async Code</a>
+                    <ul>
+                        <li><a href="#time-travel">Time Travel</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#test-coverage-and-mutation-testing">Test Coverage and Mutation Testing</a>
+                    <ul>
+                        <li><a href="#cargo-llvm-cov">cargo-llvm-cov</a></li>
+                        <li><a href="#cargo-mutants">cargo-mutants</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a href="#performance-and-load-testing">Performance and Load Testing</a>
+                    <ul>
+                        <li><a href="#micro-benchmarks-with-criterion">Micro-benchmarks with Criterion</a></li>
+                        <li><a href="#load-testing">Load Testing</a></li>
+                    </ul>
+                </li>
+                <li><a href="#key-takeaways">Key Takeaways</a></li>
+            </ul>
+        </nav>
+
+        <p>In the first three parts of this book, we focused on building functionality: CLIs, databases, APIs, and background workers. We wrote code that should work. Now, we must prove that it does work.</p>
+
+        <p>Testing is not an optional phase that happens after development. In a language like Rust, where the compiler eliminates entire classes of memory errors, testing shifts focus to logic errors and integration points. You don't need to test if a string is null (it can't be), but you do need to test if your SQL query returns the correct sum or if your HTTP handler correctly rejects an expired token.</p>
+
+        <p>Rust has a first-class testing story. The test runner is built into <code>cargo</code>, and the language supports unit tests, integration tests, and documentation tests out of the box. In this chapter, we will go beyond the basics. We will explore how to mock dependencies using traits, how to write integration tests for databases and APIs without mocking, and how to use property-based testing to find edge cases you never imagined.</p>
+
+        <h2 id="rusts-testing-model">Rust's Testing Model</h2>
+
+        <p>Rust tests come in three flavors:</p>
+
+        <ol>
+            <li>Unit Tests: Small, focused tests that live inside the same file as the code they test. They can access private functions.</li>
+            <li>Integration Tests: Tests that live in the <code>tests/</code> directory. They treat your crate as a black box, using only its public API.</li>
+            <li>Doc Tests: Code snippets inside your documentation comments (<code>///</code>). <code>cargo test</code> compiles and runs them to ensure your documentation never goes out of date.</li>
+        </ol>
+
+        <h3 id="the-test-attribute">The #[test] Attribute</h3>
+
+        <p>A test is simply a function annotated with <code>#[test]</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_works() {
+        assert_eq!(2 + 2, 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "division by zero")]
+    fn test_panic() {
+        let _ = 1 / 0;
+    }
+}</code></pre>
+
+        <p>The <code>#[cfg(test)]</code> annotation tells the compiler to only compile this module when running <code>cargo test</code>. This ensures your test code does not bloat your production binary.</p>
+
+        <h3 id="running-tests">Running Tests</h3>
+
+        <ul>
+            <li><code>cargo test</code>: Runs all tests.</li>
+            <li><code>cargo test network</code>: Runs only tests with "network" in their name.</li>
+            <li><code>cargo test -- --nocapture</code>: Prints <code>println!</code> output even for successful tests.</li>
+        </ul>
+
+        <h2 id="unit-testing-best-practices">Unit Testing Best Practices</h2>
+
+        <p>Unit tests should be fast and deterministic. They should verify the logic of a single function or module.</p>
+
+        <h3 id="testing-private-functions">Testing Private Functions</h3>
+
+        <p>Because unit tests live in the same module (or a submodule), they can test private logic.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// lib.rs
+fn internal_calculation(x: i32) -&gt; i32 {
+    x * 2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_internal() {
+        assert_eq!(internal_calculation(2), 4);
+    }
+}</code></pre>
+
+        <p>This is controversial in some circles ("test only the public interface!"), but in systems programming, verifying internal state transitions is often necessary for correctness.</p>
+
+        <h2 id="test-doubles-and-mocking">Test Doubles and Mocking</h2>
+
+        <p>When your code depends on external systems (filesystem, network, time), unit testing becomes hard. You don't want your unit tests to fail because the Wi-Fi is down.</p>
+
+        <p>In Rust, we use Traits for dependency injection.</p>
+
+        <p>Suppose we have a function that charges a virtual payment card.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>struct PaymentProcessor;
+
+impl PaymentProcessor {
+    fn charge(&amp;self, amount: u64) -&gt; Result&lt;(), String&gt; {
+        // ... network call ...
+        Ok(())
+    }
+}
+
+fn checkout(processor: &amp;PaymentProcessor, amount: u64) {
+    processor.charge(amount).unwrap();
+}</code></pre>
+
+        <p>To test <code>checkout</code>, we must abstract <code>PaymentProcessor</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// 1. Define the behavior
+pub trait Charger {
+    fn charge(&amp;self, amount: u64) -&gt; Result&lt;(), String&gt;;
+}
+
+// 2. Real Implementation
+impl Charger for PaymentProcessor { ... }
+
+// 3. Code under test accepts the Trait
+fn checkout(charger: &amp;impl Charger, amount: u64) {
+    charger.charge(amount).unwrap();
+}</code></pre>
+
+        <p>Now we can create a mock implementation. We could write a struct manually, or we can use <code>mockall</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dev-dependencies]
+mockall = "0.13"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[cfg(test)]
+use mockall::{automock, predicate::*};
+
+#[cfg_attr(test, automock)]
+pub trait Charger {
+    fn charge(&amp;self, amount: u64) -&gt; Result&lt;(), String&gt;;
+}
+
+#[test]
+fn test_checkout() {
+    let mut mock = MockCharger::new();
+
+    // Expect charge to be called exactly once with 100
+    mock.expect_charge()
+        .with(eq(100))
+        .times(1)
+        .returning(|_| Ok(()));
+
+    checkout(&amp;mock, 100);
+}</code></pre>
+
+        <p><code>mockall</code> generates the boilerplate for recording calls and defining return values.</p>
+
+        <h2 id="integration-testing-for-apis">Integration Testing for APIs</h2>
+
+        <p>Unit tests are great, but they don't test if your SQL queries are valid or if your HTTP router is configured correctly. For this, we need integration tests.</p>
+
+        <p>In integration tests, avoid mocking. Run against a real database. Run against a real HTTP server.</p>
+
+        <h3 id="the-testapp-pattern">The TestApp Pattern</h3>
+
+        <p>We need a harness that spins up our application in a clean state for every test.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// tests/api/helpers.rs
+
+use sqlx::PgPool;
+use std::net::TcpListener;
+use taskflow::configuration::{get_configuration, DatabaseSettings};
+use taskflow::startup::run;
+use uuid::Uuid;
+
+pub struct TestApp {
+    pub address: String,
+    pub db_pool: PgPool,
+}
+
+pub async fn spawn_app() -&gt; TestApp {
+    // 1. Randomize configuration (use a unique DB name)
+    let mut configuration = get_configuration().expect("Failed to read configuration.");
+    configuration.database.database_name = Uuid::new_v4().to_string();
+
+    // 2. Create the Database
+    configure_database(&amp;configuration.database).await;
+
+    // 3. Bind to port 0 (OS picks a random available port)
+    let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
+    let port = listener.local_addr().unwrap().port();
+    let address = format!("127.0.0.1:{}", port);
+
+    // 4. Start the server in the background
+    let pool = PgPool::connect_with(configuration.database.with_db())
+        .await
+        .expect("Failed to connect to DB");
+
+    let server = run(listener, pool.clone()).expect("Failed to bind address");
+    let _ = tokio::spawn(server);
+
+    TestApp { address, db_pool: pool }
+}
+
+async fn configure_database(config: &amp;DatabaseSettings) -&gt; PgPool {
+    // Connect to Postgres instance (no DB) to create the new DB
+    // Run migrations
+    // Return pool
+    // ... logic omitted for brevity ...
+}</code></pre>
+
+        <p>Now, writing a test is declarative:</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// tests/api/users.rs
+
+#[tokio::test]
+async fn signup_works() {
+    let app = spawn_app().await;
+    let client = reqwest::Client::new();
+
+    let response = client.post(&amp;format!("{}/users", app.address))
+        .json(&amp;serde_json::json!({
+            "username": "testuser",
+            "email": "test@example.com",
+            "password": "password123"
+        }))
+        .send()
+        .await
+        .expect("Failed to execute request.");
+
+    assert_eq!(200, response.status().as_u16());
+
+    // Verify side effect
+    let saved = sqlx::query!("SELECT email FROM users WHERE email = 'test@example.com'")
+        .fetch_one(&amp;app.db_pool)
+        .await
+        .expect("Failed to fetch saved user.");
+
+    assert_eq!(saved.email, "test@example.com");
+}</code></pre>
+
+        <p>This test is slow (it creates a database), but it gives you 100% confidence. It tests the route, the JSON serialization, the handler logic, the SQL query, and the database constraints.</p>
+
+        <h3 id="optimizing-database-tests">Optimizing Database Tests</h3>
+
+        <p>Creating a database per test is expensive. A faster approach is:</p>
+
+        <ol>
+            <li>Create one database for the entire test suite.</li>
+            <li>For each test, start a transaction: <code>pool.begin()</code>.</li>
+            <li>Run the test.</li>
+            <li>Rollback the transaction.</li>
+        </ol>
+
+        <p>However, this requires your application code to accept a transaction handle, which can complicate your architecture (as discussed in Chapter 11). The "Database per test" approach is robust and, with Postgres, surprisingly fast (sub-100ms creation time) if you use template databases.</p>
+
+        <h2 id="property-based-testing-with-proptest">Property-Based Testing with proptest</h2>
+
+        <p>Unit tests check specific examples (2 + 2 = 4). Property-based tests verify general rules (a + b = b + a). They generate random inputs to try and break your code.</p>
+
+        <p>If you have a function that parses strings, unit tests might miss edge cases like "empty string", "string with null bytes", or "unicode emoji". Property tests will find them.</p>
+
+        <p>We use the <code>proptest</code> crate.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dev-dependencies]
+proptest = "1.6"</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>use proptest::prelude::*;
+
+fn parse_age(s: &amp;str) -&gt; Option&lt;u8&gt; {
+    s.parse::&lt;u8&gt;().ok()
+}
+
+proptest! {
+    #[test]
+    fn doesnt_crash_on_random_input(s in "\\PC*") {
+        // \PC* generates random unicode strings
+        let _ = parse_age(&amp;s);
+    }
+
+    #[test]
+    fn parses_valid_u8(n in 0u8..255) {
+        let s = n.to_string();
+        assert_eq!(parse_age(&amp;s), Some(n));
+    }
+}</code></pre>
+
+        <p>If <code>proptest</code> finds a failure (e.g., input "12345"), it attempts to shrink the input to the minimal failing case (e.g., "256" causes overflow). This makes debugging easy.</p>
+
+        <h2 id="testing-async-code">Testing Async Code</h2>
+
+        <p>Testing async code requires an async runtime. <code>#[tokio::test]</code> provides this.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::test]
+async fn my_async_test() {
+    let result = my_async_fn().await;
+    assert!(result.is_ok());
+}</code></pre>
+
+        <h3 id="time-travel">Time Travel</h3>
+
+        <p>Testing timeouts or delays is annoying. If you have <code>tokio::time::sleep(Duration::from_secs(60))</code>, you don't want your test to wait 60 seconds.</p>
+
+        <p>Tokio allows you to pause time.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>#[tokio::test]
+async fn test_timeout() {
+    tokio::time::pause();  // Freeze time
+
+    let task = tokio::spawn(async {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        "done"
+    });
+
+    // Advance time instantly
+    tokio::time::advance(Duration::from_secs(60)).await;
+
+    assert_eq!(task.await.unwrap(), "done");
+}</code></pre>
+
+        <h2 id="test-coverage-and-mutation-testing">Test Coverage and Mutation Testing</h2>
+
+        <h3 id="cargo-llvm-cov">cargo-llvm-cov</h3>
+
+        <p>To see what code isn't tested, use <code>cargo-llvm-cov</code>. It uses LLVM's source-based code coverage for highly accurate reports.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cargo-llvm-cov
+cargo llvm-cov --html</code></pre>
+
+        <p>This generates an HTML report showing exactly which lines were hit. Aim for high coverage in business logic modules.</p>
+
+        <h3 id="cargo-mutants">cargo-mutants</h3>
+
+        <p>Coverage only tells you if a line ran, not if it did the right thing. Mutation testing modifies your code (e.g., changing a <code>+ b</code> to <code>a - b</code> or <code>if x &gt; 0</code> to <code>if x &gt;= 0</code>) and runs the tests. If the tests still pass, the mutant "survived," meaning your tests are weak.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>cargo install cargo-mutants
+cargo mutants</code></pre>
+
+        <p>This is computationally expensive but provides the deepest insight into test quality.</p>
+
+        <h2 id="performance-and-load-testing">Performance and Load Testing</h2>
+
+        <p>Functional correctness is useless if the server crashes under load.</p>
+
+        <h3 id="micro-benchmarks-with-criterion">Micro-benchmarks with Criterion</h3>
+
+        <p>To benchmark a specific function (e.g., hashing a password), use <code>criterion</code>.</p>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "hashing_benchmark"
+harness = false</code></pre>
+
+        <pre tabindex="0" role="region" aria-label="Code sample"><code>// benches/hashing_benchmark.rs
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use taskflow_common::auth::hash_password;
+
+pub fn criterion_benchmark(c: &amp;mut Criterion) {
+    c.bench_function("hash_password", |b| b.iter(|| {
+        hash_password(black_box("password123")).unwrap()
+    }));
+}
+
+criterion_group!(benches, criterion_benchmark);
+criterion_main!(benches);</code></pre>
+
+        <p>Run with <code>cargo bench</code>. Criterion provides statistical analysis to tell you if a change truly improved performance or if it was just noise.</p>
+
+        <h3 id="load-testing">Load Testing</h3>
+
+        <p>To test the full system, use a tool like <code>k6</code> or <code>wrk</code>.</p>
+
+        <ol>
+            <li>Start your app in release mode: <code>cargo run --release</code>.</li>
+            <li>Run <code>wrk -t12 -c400 -d30s http://localhost:8080/health_check</code>.</li>
+        </ol>
+
+        <p>This hammers your API and reports requests per second and latency percentiles.</p>
+
+        <h2 id="key-takeaways">Key Takeaways</h2>
+
+        <ol>
+            <li>Test the Interface, Not the Implementation: Rely heavily on integration tests (<code>tests/</code>) that treat your app as a black box. This allows you to refactor internals without breaking tests.</li>
+            <li>Avoid Mocking in Integration: Use real databases. Use TestApp harnesses to manage lifecycle. Only mock external APIs you don't control (e.g., Stripe, AWS).</li>
+            <li>Property Testing: Use <code>proptest</code> for parsing logic and critical algorithms to find edge cases.</li>
+            <li>Async Testing: Use <code>tokio::time::pause()</code> to test time-dependent logic instantly.</li>
+            <li>Measure: Use <code>cargo-llvm-cov</code> for coverage and <code>criterion</code> for benchmarks. Don't guess about performance.</li>
+        </ol>
+
+        <p>We have verified our code works. Now, let's make it fast. In the next chapter, we will dive into Performance Profiling and Optimization. We will learn how to use flamegraphs to visualize CPU usage and track down memory allocations.</p>
+    </main>
+
+    <hr>
+
+    <nav class="chapter-nav" aria-label="Chapter navigation (bottom)">
+        <a href="IV.quality-performance-and-production-readiness.html">&larr; Part IV</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="index.html">Index</a>
+        <span class="nav-sep" aria-hidden="true">&middot;</span>
+        <a href="16.performance-profiling-and-optimization.html">Chapter 16 &rarr;</a>
+    </nav>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+
