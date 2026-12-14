@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debian 13.7 MATE — Keyboard-Only Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root{
+    --paper: #1b1712;
+    --paper-2: #211c16;
+    --paper-3: #171310;
+    --ink: #e9e1d1;
+    --ink-dim: #a99d87;
+    --riso-pink: #ff2e63;
+    --riso-yellow: #d8ff3e;
+    --rule: #4a4136;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  html,body{ margin:0; padding:0; background: var(--paper); color: var(--ink); font-family: 'Space Mono', monospace; }
+
+  .skip-link{
+    position:absolute; left:-9999px; top:0;
+    background: var(--riso-pink); color: var(--paper);
+    padding:10px 16px; font-size:12px; letter-spacing:0.08em; z-index:100;
+  }
+  .skip-link:focus{ left: 10px; top:10px; }
+
+  .sheet{
+    max-width: 960px; margin: 0 auto;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,0.03), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(255,255,255,0.025), transparent 45%),
+      var(--paper);
+    position: relative; overflow: hidden; border: 1px solid #000;
+  }
+  .sheet::before{
+    content:""; position:absolute; inset:0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+    pointer-events:none; mix-blend-mode: overlay;
+  }
+
+  .panels{ display:grid; grid-template-columns: 1fr; }
+  .panel{ padding: 46px 44px; position: relative; scroll-margin-top: 12px; }
+  .panel + .panel{ border-top: 2px dashed var(--rule); }
+  .panel::after{
+    content: attr(data-fold); position: absolute; top: -11px; right: 20px;
+    font-size: 10px; letter-spacing: 0.15em; color: var(--ink-dim);
+    background: var(--paper); padding: 0 8px;
+  }
+
+  .breadcrumb{ font-size: 11px; letter-spacing: 0.1em; color: var(--ink-dim); margin-bottom: 22px; }
+  .breadcrumb a{ color: var(--riso-yellow); text-decoration:none; }
+  .breadcrumb a:hover, .breadcrumb a:focus{ text-decoration: underline; }
+
+  .cover{ padding-top: 50px; padding-bottom: 50px; }
+  .stamp{
+    display:inline-block; border: 2px solid var(--riso-pink); color: var(--riso-pink);
+    font-size: 11px; letter-spacing: 0.2em; padding: 4px 10px; transform: rotate(-3deg); margin-bottom: 24px;
+  }
+  h1.masthead{
+    font-family: 'Anton', sans-serif; font-weight: 400;
+    font-size: clamp(40px, 9vw, 84px); line-height: 0.94; margin: 0;
+    letter-spacing: 0.01em; color: var(--ink); text-shadow: 4px 4px 0 var(--riso-pink);
+  }
+  h1.masthead .sub{ display:block; font-size: clamp(14px, 2.6vw, 20px); color: var(--riso-yellow); text-shadow: none; letter-spacing: 0.08em; margin-top: 10px; font-family:'Space Mono',monospace; font-weight:700; }
+
+  h2.section{ font-family: 'Anton', sans-serif; font-weight: 400; font-size: 27px; color: var(--riso-pink); margin: 0 0 6px 0; letter-spacing: 0.01em; }
+  h3.sub{ font-family: 'Anton', sans-serif; font-weight: 400; font-size: 16px; color: var(--riso-yellow); letter-spacing: 0.03em; margin: 22px 0 6px 0; }
+  h3.sub:first-of-type{ margin-top: 6px; }
+  .kicker{ font-size: 11px; letter-spacing: 0.18em; color: var(--ink-dim); margin-bottom: 20px; }
+  p.copy{ font-size: 14px; line-height: 1.8; max-width: 68ch; color: var(--ink); }
+  p.copy + p.copy{ margin-top: 12px; }
+  .anchor{ color: var(--riso-pink); font-style: italic; }
+
+  pre.code{
+    background: var(--paper-2); border: 1px solid var(--rule); border-left: 3px solid var(--riso-yellow);
+    padding: 12px 16px; margin: 14px 0 18px 0; overflow-x: auto;
+    font-size: 13px; line-height: 1.7; color: var(--riso-yellow);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .pull{
+    margin: 18px 0; padding: 16px 18px; border-left: 3px solid var(--riso-pink);
+    background: var(--paper-2); font-style: italic; color: var(--ink); font-size: 14px; line-height: 1.75;
+  }
+
+  /* method loop steps */
+  .loop{ margin-top: 22px; display:flex; flex-wrap: wrap; gap: 0; }
+  .loop-step{ flex: 1 1 140px; padding: 16px 16px; border: 1px solid var(--rule); background: var(--paper-2); }
+  .loop-step + .loop-step{ border-left: none; }
+  .loop-step .num{ font-family:'Anton', sans-serif; font-size: 12px; color: var(--riso-pink); letter-spacing: 0.1em; display:block; margin-bottom: 8px; }
+  .loop-step .name{ font-size: 13px; color: var(--ink); font-weight: 700; letter-spacing: 0.02em; display:block; margin-bottom:6px; }
+  .loop-step p{ margin:0; font-size: 11.5px; color: var(--ink-dim); line-height: 1.5; }
+  @media (max-width: 760px){ .loop-step{ flex-basis: 45%; border-left: 1px solid var(--rule) !important; } }
+
+  .back{ text-align:center; padding-top: 54px; padding-bottom: 54px; }
+  .back .glyph{ font-family:'Anton', sans-serif; font-size: 16px; color: var(--ink-dim); letter-spacing: 0.28em; }
+  .back .closer{ margin-top: 16px; font-size: 13px; color: var(--ink); line-height: 1.85; max-width: 48ch; margin-left:auto; margin-right:auto; }
+  .pagenav{ margin-top: 30px; display:flex; justify-content:center; align-items:center; gap: 18px; flex-wrap: wrap; }
+  .pagenav a, .pagenav span.disabled{
+    display:inline-flex; align-items:center; gap: 8px;
+    border: 1px solid var(--rule); padding: 10px 18px;
+    font-size: 12px; letter-spacing: 0.08em; text-decoration:none;
+  }
+  .pagenav a{ color: var(--riso-yellow); border-color: var(--riso-yellow); }
+  .pagenav a:hover, .pagenav a:focus{ background: var(--riso-yellow); color: var(--paper); }
+  .pagenav span.disabled{ color: var(--ink-dim); }
+  .pagenav .pagecount{ font-size: 11px; color: var(--ink-dim); letter-spacing: 0.1em; }
+
+  /* ---------- COLLECTABLE TABLE OF CONTENTS ---------- */
+  .toc{ margin-top: 6px; }
+  .toc details{ border: 1px solid var(--rule); background: var(--paper-2); }
+  .toc summary{
+    cursor: pointer; list-style: none; padding: 14px 18px;
+    font-size: 11px; letter-spacing: 0.18em; color: var(--riso-yellow);
+    display: flex; align-items: center; gap: 10px; user-select: none;
+  }
+  .toc summary::-webkit-details-marker{ display: none; }
+  .toc summary::before{ content: "▸"; color: var(--riso-pink); font-size: 12px; }
+  .toc details[open] summary::before{ content: "▾"; }
+  .toc summary:hover, .toc summary:focus{ background: var(--paper-3); outline: none; }
+  .toc summary .hint{ margin-left: auto; font-size: 10px; letter-spacing: 0.12em; color: var(--ink-dim); }
+
+  .toc ol{ list-style: none; margin: 0; padding: 0; }
+  .toc li + li{ border-top: 1px dashed var(--rule); }
+  .toc a{
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 12px 18px; text-decoration: none; color: var(--ink);
+    font-size: 13px; letter-spacing: 0.02em; line-height: 1.5;
+  }
+  .toc a:hover, .toc a:focus{ background: var(--paper-3); color: var(--riso-yellow); }
+  .toc .n{
+    font-family: 'Anton', sans-serif; font-size: 12px; color: var(--riso-pink);
+    letter-spacing: 0.1em; flex: 0 0 2.6ch;
+  }
+  .toc .t{ flex: 1 1 auto; }
+  .toc .tag{
+    font-size: 10px; letter-spacing: 0.14em; color: var(--ink-dim);
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .toc a:hover .tag, .toc a:focus .tag{ color: var(--riso-pink); }
+
+  /* ---------- SHORTCUT TABLES ---------- */
+  .keys{
+    list-style: none; margin: 14px 0 18px; padding: 0;
+    border: 1px solid var(--rule); background: var(--paper-2);
+  }
+  .keys li{
+    display: flex; gap: 14px; align-items: baseline;
+    padding: 10px 16px; font-size: 12.5px; line-height: 1.6;
+  }
+  .keys li + li{ border-top: 1px dashed rgba(74,65,54,0.75); }
+  .keys .k{ flex: 0 0 40%; color: var(--riso-yellow); font-weight: 700; letter-spacing: 0.01em; }
+  .keys .d{ flex: 1 1 auto; color: var(--ink-dim); }
+  @media (max-width: 560px){
+    .keys li{ flex-direction: column; gap: 2px; }
+    .keys .k{ flex: none; }
+  }
+
+  /* inline code inside prose */
+  p.copy code, .pull code, .keys code, .closer code{
+    background: var(--paper-3); border: 1px solid var(--rule);
+    color: var(--riso-yellow); font-size: 0.92em;
+    padding: 1px 5px; border-radius: 2px; font-family: 'Space Mono', monospace;
+  }
+
+  /* targeted section highlight */
+  section.panel:target{ background: rgba(216,255,62,0.025); }
+
+  @media (max-width: 640px){ .panel{ padding: 32px 20px; } }
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<div class="sheet">
+  <div class="panels">
+
+    <!-- ============================================================
+         COVER
+         ============================================================ -->
+    <header class="panel cover" data-fold="COVER" role="banner">
+      <div class="breadcrumb">
+        <a href="./index.html">&larr; index</a> / DEBIAN 13.7 MATE
+      </div>
+      <div class="stamp">NO MOUSE REQUIRED</div>
+      <h1 class="masthead">
+        KEYBOARD-ONLY
+        <span class="sub">DEBIAN 13.7 MATE &mdash; FIELD GUIDE</span>
+      </h1>
+    </header>
+
+    <main id="main-content">
+
+    <!-- ============================================================
+         COLLECTABLE TABLE OF CONTENTS
+         ============================================================ -->
+    <section class="panel" id="toc" aria-labelledby="toc-h" data-fold="CONTENTS">
+      <div class="kicker">COLLECTED CONTENTS</div>
+      <h2 class="section" id="toc-h">Table of Contents</h2>
+      <p class="copy">Seven sections, collected in one place. Open the drawer and jump straight to the shortcuts you need &mdash; every entry is a live anchor to the panel below.</p>
+
+      <div class="toc">
+        <details open>
+          <summary>
+            ALL SECTIONS
+            <span class="hint">7 ITEMS</span>
+          </summary>
+          <ol>
+            <li>
+              <a href="#panel-desktop">
+                <span class="n">01</span>
+                <span class="t">MATE Desktop</span>
+                <span class="tag">Desktop</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-terminal">
+                <span class="n">02</span>
+                <span class="t">MATE Terminal</span>
+                <span class="tag">Shell</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-caja">
+                <span class="n">03</span>
+                <span class="t">Caja (File Manager)</span>
+                <span class="tag">Files</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-firefox">
+                <span class="n">04</span>
+                <span class="t">Firefox</span>
+                <span class="tag">Web</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-editors">
+                <span class="n">05</span>
+                <span class="t">Helix and Pluma</span>
+                <span class="tag">Editors</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-tty">
+                <span class="n">06</span>
+                <span class="t">Switch to a Text Console (TTY)</span>
+                <span class="tag">Recovery</span>
+              </a>
+            </li>
+            <li>
+              <a href="#panel-mousekeys">
+                <span class="n">07</span>
+                <span class="t">Mouse Keys (Optional)</span>
+                <span class="tag">Optional</span>
+              </a>
+            </li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="pull">Control your desktop and applications without a mouse using built-in keyboard shortcuts.</div>
+    </section>
+
+    <!-- ============================================================
+         01 — MATE DESKTOP
+         ============================================================ -->
+    <section class="panel" id="panel-desktop" aria-labelledby="panel-a-h" data-fold="SECTION 01">
+      <div class="kicker">01 / DESKTOP</div>
+      <h2 class="section" id="panel-a-h">MATE Desktop</h2>
+      <p class="copy">The desktop itself is fully navigable. The <code>Alt</code> key is the gateway to the panel, the run dialog and window management.</p>
+
+      <ul class="keys">
+        <li><span class="k">Alt + F1</span><span class="d">Applications menu &mdash; then navigate with arrow keys</span></li>
+        <li><span class="k">Alt + F2</span><span class="d">Run application &mdash; type its command, press Enter</span></li>
+        <li><span class="k">Ctrl + Alt + T</span><span class="d">Open Terminal</span></li>
+        <li><span class="k">Alt + Tab</span><span class="d">Switch windows</span></li>
+        <li><span class="k">Ctrl + Alt + Tab</span><span class="d">Switch panels</span></li>
+        <li><span class="k">Alt + F10</span><span class="d">Maximize / restore</span></li>
+        <li><span class="k">Alt + F9</span><span class="d">Minimize</span></li>
+        <li><span class="k">Alt + F4</span><span class="d">Close window</span></li>
+        <li><span class="k">Ctrl + Alt + Left / Right</span><span class="d">Switch workspaces</span></li>
+      </ul>
+
+      <div class="pull">Most MATE applications also support menu accelerators through the <code>Alt</code> key.</div>
+    </section>
+
+    <!-- ============================================================
+         02 — MATE TERMINAL
+         ============================================================ -->
+    <section class="panel" id="panel-terminal" aria-labelledby="panel-b-h" data-fold="SECTION 02">
+      <div class="kicker">02 / SHELL</div>
+      <h2 class="section" id="panel-b-h">MATE Terminal</h2>
+      <p class="copy">Tabs, copy and paste all live behind the <code>Shift</code> modifier, keeping the plain <code>Ctrl</code> combinations free for the shell.</p>
+
+      <ul class="keys">
+        <li><span class="k">Ctrl + Shift + T</span><span class="d">New tab</span></li>
+        <li><span class="k">Ctrl + PageDown / PageUp</span><span class="d">Next / previous tab</span></li>
+        <li><span class="k">Ctrl + Shift + W</span><span class="d">Close tab</span></li>
+        <li><span class="k">Ctrl + Shift + C</span><span class="d">Copy selection</span></li>
+        <li><span class="k">Ctrl + Shift + V</span><span class="d">Paste</span></li>
+      </ul>
+
+      <h3 class="sub">LAUNCH GRAPHICAL APPLICATIONS FROM TERMINAL</h3>
+      <pre class="code">pluma filename &amp;
+caja . &amp;
+firefox &amp;</pre>
+
+      <p class="copy">The <code>&amp;</code> returns control to the terminal immediately, so the shell prompt comes back while the application keeps running.</p>
+    </section>
+
+    <!-- ============================================================
+         03 — CAJA
+         ============================================================ -->
+    <section class="panel" id="panel-caja" aria-labelledby="panel-c-h" data-fold="SECTION 03">
+      <div class="kicker">03 / FILES</div>
+      <h2 class="section" id="panel-c-h">Caja (File Manager)</h2>
+      <p class="copy">Caja behaves like a file tree with a cursor: arrows move, Enter opens, and <code>Alt</code> plus an arrow climbs or steps through history.</p>
+
+      <ul class="keys">
+        <li><span class="k">Arrow keys</span><span class="d">Navigate items</span></li>
+        <li><span class="k">Enter</span><span class="d">Open item</span></li>
+        <li><span class="k">Alt + Up</span><span class="d">Parent directory</span></li>
+        <li><span class="k">Alt + Left / Right</span><span class="d">Back / forward</span></li>
+        <li><span class="k">Ctrl + L</span><span class="d">Go to location</span></li>
+        <li><span class="k">F2</span><span class="d">Rename</span></li>
+        <li><span class="k">Ctrl + Shift + N</span><span class="d">New folder</span></li>
+        <li><span class="k">Ctrl + H</span><span class="d">Toggle hidden files</span></li>
+        <li><span class="k">F3</span><span class="d">Toggle dual-pane view</span></li>
+        <li><span class="k">F6 or Tab</span><span class="d">Switch panes</span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================
+         04 — FIREFOX
+         ============================================================ -->
+    <section class="panel" id="panel-firefox" aria-labelledby="panel-d-h" data-fold="SECTION 04">
+      <div class="kicker">04 / WEB</div>
+      <h2 class="section" id="panel-d-h">Firefox</h2>
+      <p class="copy">Firefox has its own keyboard layer: quick-find for links, quick-find for text, and Caret Browsing when you need a real cursor inside the page.</p>
+
+      <ul class="keys">
+        <li><span class="k">' (apostrophe)</span><span class="d">Find links &mdash; type link text, Enter</span></li>
+        <li><span class="k">/</span><span class="d">Find page text &mdash; type search text</span></li>
+        <li><span class="k">F7</span><span class="d">Toggle Caret Browsing</span></li>
+        <li><span class="k">Ctrl + L</span><span class="d">Address bar</span></li>
+        <li><span class="k">Ctrl + T</span><span class="d">New tab</span></li>
+        <li><span class="k">Ctrl + W</span><span class="d">Close tab</span></li>
+        <li><span class="k">Ctrl + Shift + T</span><span class="d">Reopen closed tab</span></li>
+        <li><span class="k">Ctrl + Tab</span><span class="d">Switch tabs</span></li>
+        <li><span class="k">Space</span><span class="d">Scroll down</span></li>
+        <li><span class="k">Shift + Space</span><span class="d">Scroll up</span></li>
+        <li><span class="k">Home / End</span><span class="d">Top / bottom of page</span></li>
+      </ul>
+
+      <div class="pull">Caret Browsing provides a movable text cursor for selecting and copying webpage text.</div>
+    </section>
+
+    <!-- ============================================================
+         05 — HELIX AND PLUMA
+         ============================================================ -->
+    <section class="panel" id="panel-editors" aria-labelledby="panel-e-h" data-fold="SECTION 05">
+      <div class="kicker">05 / EDITORS</div>
+      <h2 class="section" id="panel-e-h">Helix and Pluma</h2>
+      <p class="copy">Two editors, two philosophies: Helix is modal and selection-driven, Pluma is a conventional GUI editor with familiar <code>Ctrl</code> shortcuts.</p>
+
+      <h3 class="sub">HELIX</h3>
+      <p class="copy">Helix is a modal terminal editor. Its normal editing workflow uses selections and actions.</p>
+      <ul class="keys">
+        <li><span class="k">Esc</span><span class="d">Normal mode</span></li>
+        <li><span class="k">i</span><span class="d">Insert mode</span></li>
+        <li><span class="k">h, j, k, l</span><span class="d">Move &mdash; or use arrow keys</span></li>
+        <li><span class="k">w</span><span class="d">Move to next word</span></li>
+        <li><span class="k">x</span><span class="d">Select line</span></li>
+        <li><span class="k">d</span><span class="d">Delete selection</span></li>
+        <li><span class="k">Space, then f</span><span class="d">File picker</span></li>
+        <li><span class="k">Space, then /</span><span class="d">Search across files</span></li>
+        <li><span class="k">:write</span><span class="d">Save</span></li>
+        <li><span class="k">:quit</span><span class="d">Quit</span></li>
+        <li><span class="k">:wq</span><span class="d">Save and quit</span></li>
+      </ul>
+
+      <h3 class="sub">PLUMA</h3>
+      <ul class="keys">
+        <li><span class="k">Ctrl + N</span><span class="d">New file</span></li>
+        <li><span class="k">Ctrl + O</span><span class="d">Open file</span></li>
+        <li><span class="k">Ctrl + S</span><span class="d">Save</span></li>
+        <li><span class="k">Ctrl + W</span><span class="d">Close tab</span></li>
+        <li><span class="k">Ctrl + F</span><span class="d">Find</span></li>
+        <li><span class="k">Ctrl + H</span><span class="d">Find and replace</span></li>
+        <li><span class="k">Ctrl + I</span><span class="d">Go to line</span></li>
+        <li><span class="k">F9</span><span class="d">Toggle side pane</span></li>
+      </ul>
+
+      <div class="pull">Some shortcuts may vary with application versions and configuration.</div>
+    </section>
+
+    <!-- ============================================================
+         06 — TEXT CONSOLE (TTY)
+         ============================================================ -->
+    <section class="panel" id="panel-tty" aria-labelledby="panel-f-h" data-fold="SECTION 06">
+      <div class="kicker">06 / RECOVERY</div>
+      <h2 class="section" id="panel-f-h">Switch to a Text Console (TTY)</h2>
+      <p class="copy">TTY provides a full-screen command-line environment outside the graphical desktop. It is the fallback when the session or the display manager misbehaves.</p>
+
+      <ul class="keys">
+        <li><span class="k">Ctrl + Alt + F3</span><span class="d">Open console &mdash; F3 through F6</span></li>
+        <li><span class="k">Ctrl + Alt + F1 or F2</span><span class="d">Return to graphical session, depending on the display manager</span></li>
+      </ul>
+
+      <p class="copy">Log in with your username and password.</p>
+    </section>
+
+    <!-- ============================================================
+         07 — MOUSE KEYS
+         ============================================================ -->
+    <section class="panel" id="panel-mousekeys" aria-labelledby="panel-g-h" data-fold="SECTION 07">
+      <div class="kicker">07 / OPTIONAL</div>
+      <h2 class="section" id="panel-g-h">Mouse Keys (Optional)</h2>
+      <p class="copy">Mouse Keys lets you control the pointer using the numeric keypad.</p>
+
+      <h3 class="sub">ENABLE IT FROM TERMINAL</h3>
+      <pre class="code">gsettings set org.mate.accessibility-keyboard mousekeys-enable true</pre>
+
+      <h3 class="sub">DISABLE IT</h3>
+      <pre class="code">gsettings set org.mate.accessibility-keyboard mousekeys-enable false</pre>
+
+      <p class="copy">Make sure Num Lock is off.</p>
+
+      <h3 class="sub">NUMERIC KEYPAD CONTROLS</h3>
+      <ul class="keys">
+        <li><span class="k">8, 2, 4, 6</span><span class="d">Move up, down, left and right</span></li>
+        <li><span class="k">7, 9, 1, 3</span><span class="d">Move diagonally</span></li>
+        <li><span class="k">5</span><span class="d">Left-click</span></li>
+        <li><span class="k">/</span><span class="d">Select left mouse button</span></li>
+        <li><span class="k">*</span><span class="d">Select middle mouse button</span></li>
+        <li><span class="k">-</span><span class="d">Select right mouse button</span></li>
+        <li><span class="k">0</span><span class="d">Hold mouse button</span></li>
+        <li><span class="k">.</span><span class="d">Release mouse button</span></li>
+      </ul>
+
+      <div class="pull">Mouse Keys is optional. Most desktop and application tasks can be completed directly through keyboard navigation without controlling the pointer.</div>
+    </section>
+
+    </main>
+
+    <!-- ============================================================
+         FOOTER + PAGE NAV
+         ============================================================ -->
+    <footer class="panel back" data-fold="END" role="contentinfo">
+      <div class="glyph">END OF TRANSMISSION</div>
+      <p class="closer">Every panel above is reachable from the contents drawer. Bookmark the anchors, collect the shortcuts you use, and keep your hands on the keys.</p>
+
+      <nav class="pagenav" aria-label="Page navigation">
+        <a href="./index.html">&larr; INDEX</a>
+        <span class="pagecount">SINGLE PAGE</span>
+        <a href="#main-content">TOP &uarr;</a>
+      </nav>
+    </footer>
+
+  </div>
+</div>
+
+</body>
+</html>
