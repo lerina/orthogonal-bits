@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Braille 1 and QWERTY mnemonics</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle &nbsp; hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+        #toc-list ul {
+            margin: 0.25rem 0;
+            padding-left: 1.25rem;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <header role="banner" aria-label="Book header">
+             <span class="brand">andrana_jadona <span class="muted">~</span><a href="../index.html" aria-label="Home (top level)"> /resources</a>
+        </span>
+        <h1>Braille 1 and QWERTY mnemonics</h1>
+        <h2>Accessible Edition</h2>
+        <p><strong>Standard Braille alphabet, using dot numbers 1–6, and QWERTY mnemonics</strong></p>
+        <p>Compiled Drills</p>
+    </header>
+
+    <hr>
+
+    <!--
+      Navigation: collapsible Table of Contents
+      ----------------------------------------
+      Disclosure pattern:
+        • The <button> carries aria-expanded + aria-controls.
+        • The controlled <ul> uses the `hidden` attribute when collapsed,
+          which removes it from BOTH the visual layout and the
+          accessibility tree &nbsp; so screen-reader users aren't forced to
+          wade through a long list on page load.
+        • The button is wrapped in the <h2>, so "Table of Contents" still
+          appears in the heading list for quick heading navigation.
+        • The decorative triangle is aria-hidden.
+    -->
+    <nav aria-label="Table of Contents" role="navigation">
+        <h2 class="toc-heading">
+            <button type="button"
+                    class="toc-toggle"
+                    id="toc-toggle"
+                    aria-expanded="false"
+                    aria-controls="toc-list">
+                <span class="toc-toggle-icon" aria-hidden="true"></span>
+                Table of Contents
+            </button>
+        </h2>
+
+        <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+            <li>
+                <a href="#braille-alphabet">standard Braille alphabet</a>
+                <ul>
+                    <li><a href="#braille-a-k-u">a k u</a></li>
+                    <li><a href="#braille-b-l-v">b l v</a></li>
+                    <li><a href="#braille-c-m-x">c m x</a></li>
+                    <li><a href="#braille-d-n-y">d n y</a></li>
+                    <li><a href="#braille-e-o-z">e o z</a></li>
+                    <li><a href="#braille-f-p">f p</a></li>
+                    <li><a href="#braille-g-q">g q</a></li>
+                    <li><a href="#braille-h-r">h r</a></li>
+                    <li><a href="#braille-i-s">i s</a></li>
+                    <li><a href="#braille-j-t-w">j t w</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#qwerty-mnemonics">QWERTY mnemonics</a>
+                <ul>
+                    <li><a href="#qwerty-left">Left</a></li>
+                    <li><a href="#qwerty-right">right</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+        <section aria-labelledby="braille-alphabet">
+            <h2 id="braille-alphabet">standard Braille alphabet, using dot numbers 1–6.</h2>
+
+            <section aria-labelledby="braille-a-k-u">
+                <h3 id="braille-a-k-u">a k u</h3>
+                <ul>
+                    <li><strong>a</strong> &nbsp; <span class="mono">1</span> &nbsp; left-pinky center</li>
+                    <li><strong>k</strong> &nbsp; <span class="mono">1 3</span> &nbsp; right-middle center</li>
+                    <li><strong>u</strong> &nbsp; <span class="mono">1 3 6</span> &nbsp; right-index top</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-b-l-v">
+                <h3 id="braille-b-l-v">b l v</h3>
+                <ul>
+                    <li><strong>b</strong> &nbsp; <span class="mono">1 2</span> &nbsp; left-index bottom</li>
+                    <li><strong>l</strong> &nbsp; <span class="mono">1 2 3</span> &nbsp; right-ring center</li>
+                    <li><strong>v</strong> &nbsp; <span class="mono">1 2 3 6</span> &nbsp; left-index bottom</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-c-m-x">
+                <h3 id="braille-c-m-x">c m x</h3>
+                <ul>
+                    <li><strong>c</strong> &nbsp; <span class="mono">1 4</span> &nbsp; left-middle bottom</li>
+                    <li><strong>m</strong> &nbsp; <span class="mono">1 3 4</span> &nbsp; right-index bottom</li>
+                    <li><strong>x</strong> &nbsp; <span class="mono">1 3 4 6</span> &nbsp; left-ring bottom</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-d-n-y">
+                <h3 id="braille-d-n-y">d n y</h3>
+                <ul>
+                    <li><strong>d</strong> &nbsp; <span class="mono">1 4 5</span> &nbsp; left-middle center</li>
+                    <li><strong>n</strong> &nbsp; <span class="mono">1 3 4 5</span> &nbsp; right-index bottom</li>
+                    <li><strong>y</strong> &nbsp; <span class="mono">1 3 4 5 6</span> &nbsp; right-index top</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-e-o-z">
+                <h3 id="braille-e-o-z">e o z</h3>
+                <ul>
+                    <li><strong>e</strong> &nbsp; <span class="mono">1 5</span> &nbsp; left-middle top</li>
+                    <li><strong>o</strong> &nbsp; <span class="mono">1 3 5</span> &nbsp; right-ring top</li>
+                    <li><strong>z</strong> &nbsp; <span class="mono">1 3 5 6</span> &nbsp; left-pinky bottom</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-f-p">
+                <h3 id="braille-f-p">f p</h3>
+                <ul>
+                    <li><strong>f</strong> &nbsp; <span class="mono">1 2 4</span> &nbsp; left-index center</li>
+                    <li><strong>p</strong> &nbsp; <span class="mono">1 2 3 4</span> &nbsp; right-pinky top</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-g-q">
+                <h3 id="braille-g-q">g q</h3>
+                <ul>
+                    <li><strong>g</strong> &nbsp; <span class="mono">1 2 4 5</span> &nbsp; left-index center</li>
+                    <li><strong>q</strong> &nbsp; <span class="mono">1 2 3 4 5</span> &nbsp; left-pinky top</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-h-r">
+                <h3 id="braille-h-r">h r</h3>
+                <ul>
+                    <li><strong>h</strong> &nbsp; <span class="mono">1 2 5</span> &nbsp; right-index center</li>
+                    <li><strong>r</strong> &nbsp; <span class="mono">1 2 3 5</span> &nbsp; left-index top</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-i-s">
+                <h3 id="braille-i-s">i s</h3>
+                <ul>
+                    <li><strong>i</strong> &nbsp; <span class="mono">2 4</span> &nbsp; right-middle top</li>
+                    <li><strong>s</strong> &nbsp; <span class="mono">2 3 4</span> &nbsp; left-ring center</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="braille-j-t-w">
+                <h3 id="braille-j-t-w">j t w</h3>
+                <ul>
+                    <li><strong>j</strong> &nbsp; <span class="mono">2 4 5</span> &nbsp; right-index center</li>
+                    <li><strong>t</strong> &nbsp; <span class="mono">2 3 4 5</span> &nbsp; left-index top</li>
+                    <li><strong>w</strong> &nbsp; <span class="mono">2 3 5 6</span> &nbsp; left-ring top</li>
+                </ul>
+            </section>
+        </section>
+
+        <section aria-labelledby="qwerty-mnemonics">
+            <h2 id="qwerty-mnemonics">QWERTY mnemonics</h2>
+
+            <section aria-labelledby="qwerty-left">
+                <h3 id="qwerty-left">Left</h3>
+                <ul>
+                    <li>left-pinky: Quick Access Zone. Quick Access Zone. Quick Access Zone.</li>
+                    <li>left-ring: Whisper Secret X. Whisper Secret X. Whisper Secret X.</li>
+                    <li>left-middle: Every Drone Counts. Every Drone Counts. Every Drone Counts.</li>
+                    <li>left-index: Really Fast Vector. Really Fast Vector. Really Fast Vector.</li>
+                    <li>left-index: To Get Better. To Get Better. To Get Better.</li>
+                </ul>
+            </section>
+
+            <section aria-labelledby="qwerty-right">
+                <h3 id="qwerty-right">right</h3>
+                <ul>
+                    <li>right-index: Your Home Now. Your Home Now. Your Home Now.</li>
+                    <li>right-index: Upon Just Moving. Upon Just Moving. Upon Just Moving.</li>
+                    <li>right-middle: Insert Key Comma. Insert Key Comma. Insert Key Comma.</li>
+                    <li>right-ring: Over Large Period. Over Large Period. Over Large Period.</li>
+                    <li>right-pinky: Put Semi Slash. Put Semi Slash. Put Semi Slash.</li>
+                </ul>
+            </section>
+        </section>
+    </main>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+
