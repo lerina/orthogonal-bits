@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bao, Mantou, Baozi — Recipe Notes &amp; Adaptations</title>
+    <style>
+        /* ----- DARK MODE (default) ----- */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        a {
+            color: #88c0ff;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        a:hover, a:focus {
+            color: #aaccff;
+            text-decoration: none;
+            background-color: #2a2a2a;
+            border-radius: 2px;
+            padding: 0 0.2rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: #f0f0f0;
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+        }
+        h1 { font-size: 2.2rem; }
+        h2 { font-size: 1.8rem; border-bottom: 1px solid #444; }
+        h3 { font-size: 1.4rem; }
+        hr {
+            border: 0;
+            border-top: 2px solid #444;
+            margin: 2rem 0;
+        }
+        code, .mono {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: #1e1e1e;
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            color: #d4d4d4;
+        }
+
+        /* Global safety net: never let a display rule defeat [hidden] */
+        [hidden] { display: none !important; }
+
+        /* ----- KEYBOARD-ACCESSIBLE <pre tabindex="0" role="region" aria-label="Code sample"> ----- */
+        pre {
+            background: #1e1e1e;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 400px;          /* scrollable */
+            tab-size: 4;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            transition: outline 0.1s;
+        }
+        pre:focus-visible {
+            outline-color: #88c0ff;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+
+        /* ----- RECIPE CARD ----- */
+        .recipe-card {
+            background: #1e1e1e;
+            border-left: 4px solid #88c0ff;
+            border-radius: 0 6px 6px 0;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0;
+        }
+        .recipe-card li {
+            margin: 0.25rem 0;
+        }
+
+        /* ----- TABLES ----- */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.98rem;
+        }
+        caption {
+            text-align: left;
+            font-weight: 600;
+            padding-bottom: 0.5rem;
+            color: inherit;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid #444;
+            vertical-align: top;
+        }
+        th { font-weight: 600; }
+
+        /* ----- COLLAPSIBLE TABLE OF CONTENTS (disclosure pattern) ----- */
+        .toc-heading {
+            margin-top: 1.5em;
+            margin-bottom: 0.5em;
+            border-bottom: 1px solid #444;
+        }
+        /* The <button> lives inside the <h2>, so the heading itself stays
+           in the heading list for screen-reader heading navigation. */
+        .toc-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+            margin: 0;
+            padding: 0.35rem 0;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;              /* inherits the h2 size/weight */
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .toc-toggle:hover {
+            color: #aaccff;
+        }
+        .toc-toggle:focus-visible {
+            outline: 2px solid #88c0ff;
+            outline-offset: 3px;
+        }
+        /* Decorative triangle — hidden from assistive tech */
+        .toc-toggle-icon {
+            flex: none;
+            width: 0;
+            height: 0;
+            border-left: 0.42em solid transparent;
+            border-right: 0.42em solid transparent;
+            border-top: 0.55em solid currentColor;
+            transition: transform 0.2s ease;
+        }
+        .toc-toggle[aria-expanded="true"] .toc-toggle-icon {
+            transform: rotate(-180deg);
+        }
+        #toc-list {
+            margin: 0.5rem 0 0;
+            padding-left: 1.5rem;
+        }
+        #toc-list ul {
+            margin: 0.3rem 0;
+            padding-left: 1.25rem;
+        }
+        #toc-list li {
+            margin: 0.3rem 0;
+        }
+
+        /* ----- LIGHT MODE ----- */
+        body.light-mode {
+            background-color: #f9f9f9;
+            color: #111;
+        }
+        body.light-mode a {
+            color: #0055cc;
+        }
+        body.light-mode a:hover,
+        body.light-mode a:focus {
+            color: #003399;
+            background-color: #e6e6e6;
+        }
+        body.light-mode h1,
+        body.light-mode h2,
+        body.light-mode h3,
+        body.light-mode h4,
+        body.light-mode h5,
+        body.light-mode h6 {
+            color: #111;
+        }
+        body.light-mode h2 {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-heading {
+            border-bottom-color: #ccc;
+        }
+        body.light-mode .toc-toggle:hover {
+            color: #003399;
+        }
+        body.light-mode .toc-toggle:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode hr {
+            border-top-color: #ccc;
+        }
+        body.light-mode code,
+        body.light-mode .mono {
+            background: #eee;
+            color: #111;
+        }
+        body.light-mode pre {
+            background: #eee;
+        }
+        body.light-mode pre:focus-visible {
+            outline-color: #0055cc;
+        }
+        body.light-mode pre code {
+            background: transparent;
+        }
+        body.light-mode .recipe-card {
+            background: #eee;
+            border-left-color: #0055cc;
+        }
+        body.light-mode th,
+        body.light-mode td {
+            border-bottom-color: #ccc;
+        }
+
+        /* ----- THEME TOGGLE BUTTON (scrolls with page) ----- */
+        .theme-toggle-wrap {
+            margin-bottom: 1.5rem;
+            text-align: right;
+        }
+        .theme-toggle {
+            display: inline-block;
+            background: #555;
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 0.6rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .theme-toggle:hover {
+            background: #777;
+        }
+        .theme-toggle:active {
+            transform: scale(0.95);
+        }
+        body.light-mode .theme-toggle {
+            background: #333;
+            color: #fff;
+        }
+        body.light-mode .theme-toggle:hover {
+            background: #555;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            color: #fff;
+            padding: 0.5rem 1rem;
+            z-index: 1000;
+            border-radius: 0 0 8px 8px;
+        }
+        .skip-link:focus {
+            top: 0;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* Respect reduced-motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            .toc-toggle-icon,
+            .theme-toggle,
+            body,
+            pre {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Skip link for keyboard users -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Toggle button (scrolls with page) -->
+    <div class="theme-toggle-wrap">
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">
+            ☀️ Light
+        </button>
+    </div>
+
+    <header role="banner" aria-label="Book header">
+        <h1>Bao, Mantou, Baozi</h1>
+        <h2>Recipe Notes &amp; Adaptations</h2>
+        <p><strong>One base dough, three questions answered: less sugar, no milk, and active dry yeast.</strong></p>
+    </header>
+
+    <hr>
+
+    <!--
+      Navigation: collapsible Table of Contents
+      ----------------------------------------
+      Disclosure pattern:
+        • The <button> carries aria-expanded + aria-controls.
+        • The controlled <ul> uses the `hidden` attribute when collapsed,
+          which removes it from BOTH the visual layout and the
+          accessibility tree.
+        • The button is wrapped in the <h2>, so "Table of Contents" still
+          appears in the heading list for quick heading navigation.
+    -->
+    <nav aria-label="Table of Contents" role="navigation">
+        <h2 class="toc-heading">
+            <button type="button"
+                    class="toc-toggle"
+                    id="toc-toggle"
+                    aria-expanded="false"
+                    aria-controls="toc-list">
+                <span class="toc-toggle-icon" aria-hidden="true"></span>
+                Table of Contents
+            </button>
+        </h2>
+
+        <ul id="toc-list" aria-labelledby="toc-toggle" hidden>
+            <li><a href="#recipe">The Base Recipe</a></li>
+            <li><a href="#quick-answers">Quick Answers</a></li>
+            <li><a href="#sugar">Reducing the Sugar</a>
+                <ul>
+                    <li><a href="#sugar-why">Why it works</a></li>
+                    <li><a href="#sugar-expect">What to expect</a></li>
+                    <li><a href="#sugar-bottom-line">Bottom line</a></li>
+                </ul>
+            </li>
+            <li><a href="#milk">Substituting Water for Milk</a>
+                <ul>
+                    <li><a href="#milk-contributes">What milk contributes</a></li>
+                    <li><a href="#milk-water">If you use water instead</a></li>
+                    <li><a href="#milk-substitution">Practical substitution</a></li>
+                    <li><a href="#milk-bottom-line">Bottom line</a></li>
+                </ul>
+            </li>
+            <li><a href="#yeast">Adapting for Active Dry Yeast</a>
+                <ul>
+                    <li><a href="#yeast-ingredients">Adapted ingredients</a></li>
+                    <li><a href="#yeast-changes">Key changes and why</a></li>
+                    <li><a href="#yeast-method">Method</a></li>
+                    <li><a href="#yeast-bottom-line">Bottom line</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+
+    <hr>
+
+    <!-- Main content starts here -->
+    <main id="main-content" role="main">
+
+        <!-- ============================================================ -->
+        <section aria-labelledby="recipe">
+            <h2 id="recipe">The Base Recipe</h2>
+
+            <p>These are the base quantities. Every section that follows
+                describes one change you can safely make to this dough, what
+                it changes, and what to watch for.</p>
+
+            <ul class="recipe-card">
+                <li>2 cups all-purpose flour</li>
+                <li>1.5 teaspoons sugar</li>
+                <li>1 Tablespoon instant (rapid-rise) yeast</li>
+                <li>1 teaspoon baking powder</li>
+                <li>1 Tablespoon vegetable oil</li>
+                <li>1/2 cup plus 2 Tablespoons whole milk</li>
+            </ul>
+        </section>
+
+        <hr>
+
+        <!-- ============================================================ -->
+        <section aria-labelledby="quick-answers">
+            <h2 id="quick-answers">Quick Answers</h2>
+
+            <table>
+                <caption>Short version — details further down.</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Question</th>
+                        <th scope="col">Short answer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">Can I cut the sugar to 1.5 teaspoons?</th>
+                        <td>Yes. It is still enough to feed the yeast. Expect
+                            a leaner, more traditional bun and a slightly
+                            longer rise.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Can I use water instead of milk?</th>
+                        <td>Yes, 1:1 by volume. The buns will be less rich,
+                            less soft, and slightly less white — closer to
+                            the leanest northern-style mantou.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Can I use active dry yeast instead of instant?</th>
+                        <td>Yes. Proof it in the warm milk first, then allow
+                            extra time for both rises.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <hr>
+
+        <!-- ============================================================ -->
+        <section aria-labelledby="sugar">
+            <h2 id="sugar">Reducing the Sugar</h2>
+
+            <p>Reducing the sugar from 3 Tablespoons to 1.5 teaspoons moves
+                the dough away from a “southern style” sweet bun and closer to
+                a more traditional, leaner dough — while still keeping enough
+                sugar to benefit the yeast.</p>
+
+            <h3 id="sugar-why">Why it works</h3>
+            <ul>
+                <li><strong>Sugar is still in the “promoting” range.</strong>
+                    1.5 teaspoons is about <strong>0.6% of the flour weight</strong>
+                    by baker’s percentage — well within the <strong>0–5% range</strong>
+                    that actively promotes yeast fermentation without creating
+                    enough osmotic pressure to inhibit it. It gives the yeast
+                    a small, readily available food source.</li>
+                <li><strong>Sugar is optional in traditional recipes.</strong>
+                    Many traditional, northern-style mantou recipes use
+                    <strong>no sugar at all</strong>. Your small amount is a
+                    happy medium: a hint of flavor, a little help with
+                    browning and gluten development, but the dough stays
+                    savory and wheat-forward.</li>
+                <li><strong>Baking powder adds extra lift.</strong> The baking
+                    powder provides a secondary, chemical leavening boost,
+                    helping ensure the buns are fluffy even if the yeast
+                    fermentation is slightly slower.</li>
+            </ul>
+
+            <h3 id="sugar-expect">What to expect and watch for</h3>
+            <ul>
+                <li><strong>Slightly longer rise time.</strong> With less sugar
+                    the yeast has less simple food immediately available, so
+                    the dough may take a little longer to double. Rely on the
+                    visual cue of the dough doubling, not on a strict timer.</li>
+                <li><strong>Less sweetness.</strong> The flavor will be
+                    dominated by the wheat and the richness from the milk and
+                    oil — exactly what you would expect from a more traditional
+                    style.</li>
+                <li><strong>Texture.</strong> The oil and milk still contribute
+                    to a tender crumb. The reduced sugar may make the crust
+                    slightly less prone to browning, but since these are
+                    steamed, browning is not a goal anyway.</li>
+            </ul>
+
+            <h3 id="sugar-bottom-line">Bottom line</h3>
+            <p>A <strong>sound, balanced approach</strong>. It produces a less
+                sweet, more traditionally flavored steamed bun. Just watch the
+                dough during the rising stage and give it the time it needs to
+                double.</p>
+        </section>
+
+        <hr>
+
+        <!-- ============================================================ -->
+        <section aria-labelledby="milk">
+            <h2 id="milk">Substituting Water for Milk</h2>
+
+            <p>The milk is <strong>not necessary</strong>. You can make this
+                recipe with water instead and still get a successful steamed
+                bun — but milk changes the final result in a few noticeable
+                ways, so it helps to know what you are trading off.</p>
+
+            <h3 id="milk-contributes">What milk contributes</h3>
+            <p>Milk is a <strong>functional ingredient</strong> in mantou, not
+                just a liquid. Its main roles are:</p>
+            <ul>
+                <li><strong>Tenderness and softness.</strong> The fat in whole
+                    milk coats gluten strands, making the dough more tender and
+                    the final bun softer. Whole milk’s fat content “contributes
+                    to a softer texture and brighter color” in mantou.</li>
+                <li><strong>Flavor and aroma.</strong> Milk adds a subtle,
+                    rich dairy note — the “奶香” (milky fragrance) that
+                    water-based dough lacks.</li>
+                <li><strong>Color.</strong> Milk proteins and fat help the dough
+                    steam to a <strong>whiter</strong> appearance, which is
+                    often prized in mantou. As one baker puts it: “If you love
+                    your mantou softer, fluffier and whiter, then use milk
+                    instead of water.”</li>
+                <li><strong>Yeast nutrition.</strong> Milk contains B vitamins
+                    and amino acids that can support yeast activity,
+                    potentially giving a slightly more vigorous fermentation.</li>
+            </ul>
+
+            <h3 id="milk-water">If you use water instead</h3>
+            <ul>
+                <li><strong>Less rich, less soft.</strong> As one baozi recipe
+                    puts it: “Can I use water instead of milk? Yes, but the
+                    baos won’t be as soft or rich compared to milk-based
+                    dough.”</li>
+                <li><strong>Less white.</strong> The buns may be slightly less
+                    bright white, though the difference is often subtle in
+                    home steaming.</li>
+                <li><strong>No dairy aroma.</strong> The flavor will be cleaner
+                    and more purely wheat-forward — actually closer to the
+                    leanest traditional northern-style mantou.</li>
+                <li><strong>Slightly less tender crumb.</strong> The fat from
+                    the milk is gone, so the texture may be a touch less soft,
+                    though the recipe’s 1 Tablespoon of oil still provides some
+                    tenderness.</li>
+            </ul>
+
+            <h3 id="milk-substitution">Practical substitution</h3>
+            <p>Substitute water <strong>1:1 by volume</strong> for the milk in
+                the recipe — 1/2 cup plus 2 Tablespoons water. Because milk is
+                not 100% water, you may need slightly <em>more</em> milk than
+                water to achieve the same dough hydration, so using the same
+                amount of water may give you a slightly firmer dough, which is
+                generally easier to handle.</p>
+
+            <h3 id="milk-bottom-line">Bottom line</h3>
+            <p>Milk is an <strong>enhancement, not a requirement</strong>. If
+                you are out of milk or want a more austere, traditional result,
+                water is a perfectly valid substitute. If you want the softest,
+                whitest, most tender bun the recipe can produce, keep the
+                milk.</p>
+        </section>
+
+        <hr>
+
+        <!-- ============================================================ -->
+        <section aria-labelledby="yeast">
+            <h2 id="yeast">Adapting for Active Dry Yeast</h2>
+
+            <p>Yes, you can adapt this recipe for traditional baker’s yeast
+                (active dry yeast). The main differences are that active dry
+                yeast <strong>needs to be proofed</strong> in warm liquid first,
+                and the dough will <strong>take longer to rise</strong>.</p>
+
+            <h3 id="yeast-ingredients">Adapted ingredients</h3>
+            <ul class="recipe-card">
+                <li>2 cups all-purpose flour</li>
+                <li>1.5 teaspoons sugar</li>
+                <li><strong>1 Tablespoon active dry yeast</strong> (see
+                    “Yeast amount” below)</li>
+                <li>1 teaspoon baking powder</li>
+                <li>1 Tablespoon vegetable oil</li>
+                <li>1/2 cup plus 2 Tablespoons whole milk,
+                    <strong>warmed to about 110°F (43°C)</strong></li>
+            </ul>
+
+            <h3 id="yeast-changes">Key changes and why</h3>
+            <ul>
+                <li><strong>Yeast amount.</strong> You can substitute
+                    <strong>1:1 by volume</strong> — use the same 1 Tablespoon
+                    of active dry yeast. Some sources suggest slightly more
+                    (about 1¼ teaspoons active dry per teaspoon of instant),
+                    but a 1:1 swap is widely accepted and simplest. The
+                    trade-off is a slower rise, not a failed dough.</li>
+                <li><strong>Proof the yeast first.</strong> Unlike instant
+                    yeast, active dry yeast should be dissolved in the warm
+                    liquid and left for <strong>5–10 minutes</strong> until it
+                    looks foamy. This confirms the yeast is alive and gives it
+                    a head start.</li>
+                <li><strong>Warm the milk gently.</strong> The milk should be
+                    warm to the touch (about 110°F/43°C), not hot — the ideal
+                    temperature to wake active dry yeast without killing it.</li>
+                <li><strong>Expect a longer rise.</strong> Active dry yeast is
+                    slower than instant. The initial dough rise and the final
+                    proofing of the shaped buns may each take
+                    <strong>15–20 minutes longer</strong>. Rely on the visual
+                    cue of the dough doubling in size, not a strict timer.</li>
+            </ul>
+
+            <h3 id="yeast-method">Method</h3>
+            <ol>
+                <li><strong>Proof the yeast.</strong> Warm the milk to about
+                    110°F (43°C). Stir in the sugar and the active dry yeast.
+                    Let it sit for <strong>5–10 minutes</strong> until the
+                    surface is foamy.</li>
+                <li><strong>Make the dough.</strong> Combine the flour and
+                    baking powder in a large bowl. Add the foamy yeast-milk
+                    mixture and the oil. Mix until a shaggy dough forms.</li>
+                <li><strong>Knead and rest.</strong> Knead the dough on a clean
+                    surface for about <strong>10 minutes</strong> until smooth.
+                    Cover and let it rest for <strong>3–5 minutes</strong>.</li>
+                <li><strong>Shape and proof.</strong> Shape the dough into buns
+                    and place them in a steamer. Cover and let them proof until
+                    they are <strong>noticeably puffed and doubled in
+                    size</strong>. This step will likely take longer with active
+                    dry yeast.</li>
+                <li><strong>Steam and cool.</strong> Steam over high heat for
+                    <strong>15 minutes</strong>. Turn off the heat and crack
+                    the lid to vent for <strong>5 minutes</strong> before
+                    opening fully.</li>
+            </ol>
+
+            <h3 id="yeast-bottom-line">Bottom line</h3>
+            <p>The recipe works perfectly with traditional baker’s yeast. Just
+                <strong>proof the yeast in the warm milk first</strong>, and
+                <strong>give the dough extra time to rise</strong> at both
+                stages. The final buns will have the same soft, fluffy texture
+                — active dry yeast simply works a little more slowly than the
+                rapid-rise kind.</p>
+        </section>
+
+    </main>
+
+    <script>
+    (function () {
+        /* ---------- Theme toggle ---------- */
+        const toggleBtn = document.getElementById('themeToggle');
+        const body = document.body;
+
+        // Check localStorage for saved preference; default to dark
+        const stored = localStorage.getItem('theme');
+        if (stored === 'light') {
+            body.classList.add('light-mode');
+            toggleBtn.textContent = '🌙 Dark';   // currently light → show "Dark"
+        } else {
+            // default: dark
+            body.classList.remove('light-mode');
+            toggleBtn.textContent = '☀️ Light';  // currently dark → show "Light"
+        }
+
+        toggleBtn.addEventListener('click', function () {
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            toggleBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        });
+
+        /* ---------- Collapsible Table of Contents ---------- */
+        const tocToggle = document.getElementById('toc-toggle');
+        const tocList = document.getElementById('toc-list');
+
+        tocToggle.addEventListener('click', function () {
+            const isExpanded = tocToggle.getAttribute('aria-expanded') === 'true';
+
+            // Flip the announced state…
+            tocToggle.setAttribute('aria-expanded', String(!isExpanded));
+
+            // …and actually show/hide the list. `hidden` removes the list
+            // from the accessibility tree as well as the visual layout.
+            tocList.hidden = isExpanded;
+        });
+    })();
+    </script>
+</body>
+</html>
+
